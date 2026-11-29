@@ -313,6 +313,8 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
             ensure: options => held.stats.ensure(options),
             append: (records, options) => held.stats.append('stats', records, options),
             matchesIncomplete: record => held.stats.matchesIncomplete('stats', record),
+            noteGenerationEnded: options => client.noteGenerationEnded(options),
+            clearGenerationHandoff: () => client.clearGenerationHandoff(),
         };
         held.attributes = tables(['attribute']);
         held.attributeStore = createAttributeStore({ tables: held.attributes, chatId: id,

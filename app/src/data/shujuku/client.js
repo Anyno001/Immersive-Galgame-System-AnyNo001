@@ -1,3 +1,12 @@
+import {
+    clearHostGenerationHandoff,
+    isHostTableFillBusy,
+    markHostTableFillStarted,
+    markHostTableUpdated,
+    noteHostGenerationEnded,
+    waitForHostTableFillIdle,
+} from './table-fill-gate.js';
+
 // 批量写的单条写入：不发通知、不做写后合并刷新；调用方批末统一 refresh()。旧版数据库插件忽略 skipRefresh。
 export const BATCH_WRITE_OPTIONS = Object.freeze({ skipNotify: true, skipRefresh: true });
 
@@ -123,6 +132,30 @@ export function createShujukuClient(api) {
         unregisterCallback(cb) {
             if (api && typeof api.unregisterTableUpdateCallback === 'function')
                 api.unregisterTableUpdateCallback(cb);
+        },
+
+        isTableFillBusy(options) {
+            return isHostTableFillBusy(api, options);
+        },
+
+        waitForTableFillIdle(options) {
+            return waitForHostTableFillIdle(api, options);
+        },
+
+        noteGenerationEnded(options) {
+            return noteHostGenerationEnded(api, options);
+        },
+
+        clearGenerationHandoff() {
+            clearHostGenerationHandoff(api);
+        },
+
+        markTableFillStarted() {
+            markHostTableFillStarted(api);
+        },
+
+        markTableUpdated(data) {
+            markHostTableUpdated(api, data);
         },
     };
 }

@@ -1339,6 +1339,7 @@ export function createStatsRuntime({
     const onTableFillStart = () => {
         closeFillWindow();
         fillOpen = true;
+        try { getPushClient()?.markTableFillStarted?.(); } catch { /* */ }
         // 兜底超时也留余波：慢填表在超时后才到的更新仍按 AI 填表处理（宁可盖回，不误采纳）。
         fillTimer = setTimeout(() => { fillTimer = null; fillOpen = false; fillGraceUntil = Date.now() + FILL_GRACE; }, FILL_WINDOW_MAX);
     };
@@ -1450,6 +1451,7 @@ export function createStatsRuntime({
             }
             return;
         }
+        try { getPushClient()?.markTableUpdated?.(liveData !== undefined ? liveData : data); } catch { /* */ }
         const waitingState = [
             'combat-table-not-ready', 'combat-table-runtime-not-ready', 'not-ready', 'missing-api',
             'igs-layout-conflict', 'igs-layout-unconfirmed',
@@ -3113,7 +3115,25 @@ export function createStatsRuntime({
         return null;
     }
 
-    function onFinished() {
+    function notifyHostFillHandoff() {
+        try { getPushClient()?.noteGenerationEnded?.(); } catch { /* */ }
+        try {
+            const raw = statsTables ? statsTables() : null;
+            raw?.noteGenerationEnded?.();
+            raw?.client?.noteGenerationEnded?.();
+        } catch { /* */ }
+    }
+
+    function clearHostFillHandoff() {
+        try { getPushClient()?.clearGenerationHandoff?.(); } catch { /* */ }
+        try {
+            const raw = statsTables ? statsTables() : null;
+            raw?.clearGenerationHandoff?.();
+            raw?.client?.clearGenerationHandoff?.();
+        } catch { /* */ }
+    }
+
+    function onFinished({ ended = true } = {}) {
         if (background()) return;
         const g = generating;
         generating = null;
@@ -3124,6 +3144,8 @@ export function createStatsRuntime({
         pendingCardOverwriteRestore = false;
         clearPrompt();
         const latestAi = latestAiFloor(cNow);
+        // 真实正文回复落地瞬间先记录短暂让路窗口，让数据库插件 MESSAGE_RECEIVED 排队的自动填表先入队。
+        if (ended && latestAi) notifyHostFillHandoff();
         if (!active() && settings().enabled && latestFloorHasVisibleIgsTag()) {
             autoEnable();
             if (!g) {
@@ -3219,6 +3241,7 @@ export function createStatsRuntime({
     }
 
     function onChatChanged() {
+        clearHostFillHandoff();
         awaitingTableReload = false;
         sameChatTableCleared = false;
         pendingCardOverwriteRestore = false;
@@ -3272,8 +3295,8 @@ export function createStatsRuntime({
             offs.push(() => (typeof source.removeListener === 'function' ? source.removeListener(name, wrapped) : source.off && source.off(name, wrapped)));
         };
         bind(types.GENERATION_STARTED, onStarted);
-        bind(types.GENERATION_ENDED, onFinished);
-        bind(types.GENERATION_STOPPED, onFinished);
+        bind(types.GENERATION_ENDED, () => onFinished({ ended: true }));
+        bind(types.GENERATION_STOPPED, () => onFinished({ ended: false }));
         bind(types.MESSAGE_SWIPED, onSwiped);
         bind(types.MESSAGE_DELETED, onDeleted);
         bind(types.MESSAGE_UPDATED, onUpdated);

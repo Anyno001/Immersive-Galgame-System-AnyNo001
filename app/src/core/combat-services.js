@@ -6,6 +6,7 @@
 //   - 成长监听者只在有效状态签名变化时才被通知（内部缓存照常更新）；
 //   - 同一事件内账本有效状态只取一次并传递。
 import { createCachedTableClient, createCombatTables } from '../data/shujuku/combat-tables.js';
+import { clearHostGenerationHandoff, noteHostGenerationEnded } from '../data/shujuku/table-fill-gate.js';
 import { createTableReadiness } from '../data/shujuku/table-readiness.js';
 import { createOriginStore } from '../data/shujuku/origin-store.js';
 import { createPointsStore } from '../data/shujuku/points-store.js';
@@ -260,6 +261,7 @@ export function createCombatServices(options = {}) {
             if (hostStreamIgnoredDepth > 0) { hostStreamIgnoredDepth -= 1; return; }
             if (!hostStreaming) return;
             hostStreaming = false;
+            noteHostGenerationEnded(global.AutoCardUpdaterAPI);
             queueMicrotask(() => flushDeferredStreamPrep());
         };
         bind('GENERATION_ENDED', onStreamDone);
@@ -274,6 +276,7 @@ export function createCombatServices(options = {}) {
             hostStreamIgnoredDepth = 0;
             protagonistDeferredByStream = false;
             pendingAutoPrepareFloor = null;
+            clearHostGenerationHandoff(global.AutoCardUpdaterAPI);
         });
     }
     ensureHostStreamWatch();

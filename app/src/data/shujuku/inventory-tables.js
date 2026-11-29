@@ -348,12 +348,22 @@ export function createInventoryTables({ api, client = createCachedTableClient({ 
             const alive = () => leaseActive(shouldStart);
             const support = probe();
             if (!support.ok) return support;
+            let fillDefers = 0;
             for (let attempt = 0; attempt < 2; attempt += 1) {
                 if (!alive()) return { ok: false, reason: 'request-stale' };
                 client.invalidate?.();
                 const current = client.readTables();
                 if (!current.ok) return { ok: false, reason: 'inventory-table-read-failed', detail: current.reason };
-                if (!current.data || typeof current.data !== 'object' || !Object.keys(current.data).length) return { ok: false, reason: 'inventory-table-not-ready' };
+                if (!current.data || typeof current.data !== 'object' || !Object.keys(current.data).length) {
+                    if (fillDefers < 2 && client.isTableFillBusy?.()) {
+                        fillDefers += 1;
+                        const settled = await client.waitForTableFillIdle({ shouldStart: alive });
+                        if (!settled?.ok || !alive()) return { ok: false, reason: 'request-stale' };
+                        attempt -= 1;
+                        continue;
+                    }
+                    return { ok: false, reason: 'inventory-table-not-ready' };
+                }
                 const tables = parseTablesMemo(current.data);
                 const templateRead = client.getTableTemplate();
                 if (!templateRead.ok && templateRead.reason === 'missing-api') {
@@ -367,6 +377,15 @@ export function createInventoryTables({ api, client = createCachedTableClient({ 
                 const plan = planInventoryTemplate(baseTemplate, tables, { includeGear, manageInventory });
                 if (!plan.ok) return plan;
                 if (!plan.changes.length) return { ok: true, changes: [] };
+                // 确实需要调用 importTemplateFromData 补表/补列时，避让正在进行或刚触发的数据库自动填表，
+                // 等其完成后再重读最新活跃表与模板，避免与数据库首轮自动填表撞窗。
+                if (fillDefers < 2 && client.isTableFillBusy?.()) {
+                    fillDefers += 1;
+                    const settled = await client.waitForTableFillIdle({ shouldStart: alive });
+                    if (!settled?.ok || !alive()) return { ok: false, reason: 'request-stale' };
+                    attempt -= 1;
+                    continue;
+                }
                 // 用户模板与已有表集合不一致时不导入，避免覆盖用户的表
                 const existingNames = new Set(tables.map((table) => table.name));
                 const plannedNames = parseTables(plan.template).map((table) => table.name);

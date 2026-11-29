@@ -3,6 +3,13 @@
 // 与 v0.39 的差别只在读写路径：表读取按版本号缓存、解码按 sheet 惰性进行、flush 一批只读一次表。
 import { parseTables } from './table-parser.js';
 import { BATCH_WRITE_OPTIONS } from './client.js';
+import {
+    acquireHostFillGate,
+    clearHostGenerationHandoff,
+    isHostTableFillBusy,
+    noteHostGenerationEnded,
+    waitForHostTableFillIdle,
+} from './table-fill-gate.js';
 
 // 数据库插件必须提供的 5 个函数，缺任何一个都不能启用战斗扩展。
 export const COMBAT_TABLE_REQUIRED_API = Object.freeze([
@@ -295,6 +302,7 @@ export function createCachedTableClient({ api, now = Date.now, ttlMs = TABLE_CAC
     const shared = sharedStateOf(api);
     let entry = null; // { version, at, data, sheets, decoded: Map }
     let subscribed = false;
+    const releaseFillGate = acquireHostFillGate(api);
     const stats = { exports: 0, hits: 0, decodes: 0, invalidations: 0 };
 
     const bump = () => { shared.version += 1; entry = null; stats.invalidations += 1; };
@@ -361,6 +369,7 @@ export function createCachedTableClient({ api, now = Date.now, ttlMs = TABLE_CAC
         readSheets,
         decodeKind,
         dispose() {
+            releaseFillGate();
             if (subscribed && api && typeof api.unregisterTableUpdateCallback === 'function') {
                 try { api.unregisterTableUpdateCallback(onTableUpdated); } catch { /* */ }
             }
@@ -441,6 +450,18 @@ export function createCachedTableClient({ api, now = Date.now, ttlMs = TABLE_CAC
         },
         unregisterCallback(callback) {
             if (api && typeof api.unregisterTableUpdateCallback === 'function') api.unregisterTableUpdateCallback(callback);
+        },
+        isTableFillBusy(options) {
+            return isHostTableFillBusy(api, { now, ...options });
+        },
+        waitForTableFillIdle(options) {
+            return waitForHostTableFillIdle(api, { now, ...options });
+        },
+        noteGenerationEnded(options) {
+            return noteHostGenerationEnded(api, { now, ...options });
+        },
+        clearGenerationHandoff() {
+            clearHostGenerationHandoff(api);
         },
     };
 }
@@ -577,18 +598,37 @@ export function createCombatTables({ api, cellMax = DEFAULT_COMBAT_CELL_MAX, cli
         return serial(async () => {
             const support = probe();
             if (!support.ok) return support;
+            let fillDefers = 0;
             for (let attempt = 0; attempt < 2; attempt += 1) {
                 if (!shouldStart()) return { ok: false, reason: 'request-stale' };
                 client.invalidate?.();
                 const rawRead = client.readTables();
                 if (!rawRead.ok) return { ok: false, reason: 'combat-table-read-failed', detail: rawRead.reason };
                 const liveRaw = rawRead.data;
-                if (!liveRaw || typeof liveRaw !== 'object' || !Object.keys(liveRaw).length) return { ok: false, reason: 'combat-table-not-ready' };
+                if (!liveRaw || typeof liveRaw !== 'object' || !Object.keys(liveRaw).length) {
+                    if (fillDefers < 2 && client.isTableFillBusy?.()) {
+                        fillDefers += 1;
+                        const settled = await client.waitForTableFillIdle({ shouldStart });
+                        if (!settled?.ok || !shouldStart()) return { ok: false, reason: 'request-stale' };
+                        attempt -= 1;
+                        continue;
+                    }
+                    return { ok: false, reason: 'combat-table-not-ready' };
+                }
                 const loaded = loadSheets(client);
                 if (!loaded.ok) return loaded;
                 const summary = summarizeSheets(client, loaded.sheets, [], specs);
                 const wanted = [...summary.missing, ...summary.optionalMissing].filter(kind => kinds.includes(kind));
                 if (!wanted.length) return { ok: true, created: [] };
+                // 确实需要建表（调用 importTemplateFromData）时，避让数据库正在进行或刚排队的自动填表，
+                // 等其完成后再重读最新活跃表与模板，避免与数据库首轮自动填表撞窗。
+                if (fillDefers < 2 && client.isTableFillBusy?.()) {
+                    fillDefers += 1;
+                    const settled = await client.waitForTableFillIdle({ shouldStart });
+                    if (!settled?.ok || !shouldStart()) return { ok: false, reason: 'request-stale' };
+                    attempt -= 1;
+                    continue;
+                }
                 const templateRead = client.getTableTemplate();
                 if (!templateRead.ok && templateRead.reason === 'missing-api') {
                     return { ok: false, reason: 'combat-table-template-unavailable', detail: templateRead.reason };

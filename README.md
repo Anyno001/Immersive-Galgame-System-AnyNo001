@@ -22,7 +22,7 @@ JS-Slash-Runner（酒馆助手）Immersive Galgame System 项目。
 
 ## 当前状态
 
-当前版本：`0.41.44`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
+当前版本：`0.41.45`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
 
 ### 未发布 / 版本不详
 
@@ -35,6 +35,7 @@ JS-Slash-Runner（酒馆助手）Immersive Galgame System 项目。
 
 ### 0.41.x
 
+- `0.41.45`：协调 IGS 首轮建表与 SP数据库自动填表时序：新增按宿主 `AutoCardUpdaterAPI` 共享的填表协调门控（`table-fill-gate.js`），在真实 `GENERATION_ENDED` 后提供短暂让路窗口并在数据库填表期间延迟 `combat-tables` / `inventory-tables` 的 `importTemplateFromData`（支持 `registerTableFillStartCallback`、`registerTableUpdateCallback`、`isTableFillInProgress()` 回落恢复与租约/切聊天取消），避免与数据库首轮自动填表撞窗导致首轮自动填表被跳过。未真机验证。
 - `0.41.44`：修复论坛体三处问题：全文显示模式下流式结束、过场结束后不再自动滚到最下面，停在版头；双语台词同时显示原文与译文时，论坛体里按一整行普通文字显示，不再缩成小字或分成两行，切换双语显示方式时已显示的楼层会立即刷新；资料、地图、卡组、战斗等大面板打开时，论坛纸面自动让开，不再把面板内容压在纸面上只露出版头。
 - `0.41.43`：修复开场主界面在较旧的安卓系统 WebView 上崩坏（封面不显示、按钮堆在左上角、文字互相叠住）的问题。旧内核不认容器单位和 tan() 时，改用脚本量出的尺寸兜底。仅覆盖开场主界面，未真机验证。
 - `0.41.42`：修复论坛安科 CoC 检定里「灵感」「知识」「幸运」和直接写属性名的检定，主角有调查员档时被技能表兜底成 1 的问题：灵感取智力、知识取教育、幸运取幸运值，属性名直接取档里的属性值。未真机验证。
@@ -1116,6 +1117,14 @@ projects/Immersive Galgame System/
 ### v0.34.73 - 新手引导新增工具栏按钮管理（内测）
 
 - **新手引导**：「对话框外观」之后新增「工具栏按钮管理」一步，带你到「阅读器 › 界面」的按钮管理列表；觉得哪个图标累赘就关掉它的眼睛隐藏，也能调整顺序。引导步骤总数从 10 步变为 11 步。
+### v0.41.45 - 2026-11-29
+
+- **协调首轮建表与数据库自动填表时序**：
+  - 新增 `app/src/data/shujuku/table-fill-gate.js`：按宿主 `AutoCardUpdaterAPI` 实例共享填表协调状态，监听 `registerTableFillStartCallback` / `registerTableUpdateCallback` 并结合 `isTableFillInProgress()` 轮询回落检测（填表异常中止未发更新回调时也能快速恢复）。
+  - `combat-tables.js` 与 `inventory-tables.js` 仅在确实缺失受管表/列需要调用 `importTemplateFromData` 时避让进行中或刚触发的数据库自动填表，待其完成后重读最新活跃表与模板再补表；表已齐全时零等待返回。
+  - `stats-runtime.js`、`combat-services.js`、`igs-chat-store.js` 与 `client.js` 在真实 `GENERATION_ENDED` 后记录短暂让路窗口（`150ms`），并在 `CHAT_CHANGED` 时清理。
+- 验证：新增 `app/tests/table-fill-coordination.test.js`（7/7 通过），以及 12 个相关行为/回归测试共 143/143 通过；未在真实酒馆与手机端终验。
+
 ### v0.41.44 - 2026-11-28
 
 - **全文显示不再滚到底**：论坛体全文显示时，流式结束和过场结束后补进来的内容不再触发跟滚，进入楼层仍回到顶部。逐批显示模式不变。
