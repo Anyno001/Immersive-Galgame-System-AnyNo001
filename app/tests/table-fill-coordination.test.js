@@ -4,6 +4,8 @@ import { createCachedTableClient, createCombatTables } from '../src/data/shujuku
 import { createInventoryTables } from '../src/data/shujuku/inventory-tables.js';
 import { createIgsChatStore } from '../src/data/shujuku/igs-chat-store.js';
 import { createShujukuClient } from '../src/data/shujuku/client.js';
+import { pushStats } from '../src/data/shujuku/stats-push.js';
+import { migrateTables } from '../src/data/shujuku/table-migrate.js';
 import {
     clearHostGenerationHandoff,
     isHostTableFillBusy,
@@ -282,4 +284,132 @@ test('端到端：stats-runtime 在 GENERATION_ENDED 后首轮落盘时等待数
 
     rt.dispose?.();
     chatStore.dispose();
+});
+
+test('数据库填表进行中时 combat-tables.flush 延后 insertRow，避免改写边界 V2 frame 引发指纹冲突', async () => {
+    const api = createCoordinatedHostApi();
+    const client = createCachedTableClient({ api });
+    const tables = createCombatTables({ api, client });
+
+    assert.equal((await tables.ensure({ kinds: ['ledger'] })).ok, true);
+    api.events.length = 0;
+    api.calls.insertRow = 0;
+    const origInsert = api.insertRow.bind(api);
+    api.insertRow = (opts) => {
+        api.events.push('igs:insertRow');
+        return origInsert(opts);
+    };
+
+    api.startHostFill();
+    let settled = false;
+    const appendPromise = tables.append('ledger', {
+        id: 'log-1',
+        type: 'exp',
+        character: 'pc-1',
+        anchor: { messageId: 2 },
+        createdAt: 1,
+        payload: { amount: 10, reason: '开场记录' },
+    }).then((res) => { settled = true; return res; });
+
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(settled, false);
+    assert.equal(api.calls.insertRow, 0);
+
+    api.finishHostFill({ writeNpc: true });
+    const result = await appendPromise;
+    assert.equal(result.ok, true);
+    assert.deepEqual(api.events, ['db:fillStart', 'db:fillDone', 'igs:insertRow']);
+    client.dispose();
+});
+
+test('数据库填表进行中时 inventory 写入、pushStats 与 migrateTables 均等待填表完成后再写入', async () => {
+    const api = createCoordinatedHostApi();
+    api.tables.sheet_inv = {
+        uid: 'sheet_inv',
+        name: '背包物品表',
+        content: [['row_id', '物品名称', '数量', '描述/效果', '类别']],
+        updateConfig: { updateFrequency: 0 },
+        exportConfig: {},
+        orderNo: 2,
+    };
+    api.tables.sheet_hero = {
+        uid: 'sheet_hero',
+        name: '主角信息表',
+        content: [['row_id', '姓名', '基础属性'], ['1', '阿明', '力量:12']],
+        updateConfig: { updateFrequency: 1 },
+        exportConfig: {},
+        orderNo: 3,
+    };
+    api.tables.sheet_rel = {
+        uid: 'sheet_rel',
+        name: '角色数值表',
+        content: [['row_id', '姓名', '好感'], ['1', '林汐', '10']],
+        updateConfig: { updateFrequency: 0 },
+        exportConfig: {},
+        orderNo: 4,
+    };
+    api.updateCell = (opts) => {
+        api.events.push('igs:updateCell');
+        const sheet = Object.values(api.tables).find((s) => s && s.name === opts.tableName);
+        if (!sheet) return false;
+        const col = sheet.content[0].indexOf(opts.colIdentifier);
+        if (col < 0 || !sheet.content[opts.rowIndex]) return false;
+        sheet.content[opts.rowIndex][col] = opts.value;
+        return true;
+    };
+    const origInsert = api.insertRow.bind(api);
+    api.insertRow = (opts) => {
+        api.events.push(`igs:insertRow:${opts.tableName}`);
+        return origInsert(opts);
+    };
+
+    const cachedClient = createCachedTableClient({ api });
+    const pushClient = createShujukuClient(api);
+    const inventory = createInventoryTables({ api, client: cachedClient });
+    assert.equal((await inventory.ensure({ includeGear: true, manageInventory: true })).ok, true);
+    api.events.length = 0;
+
+    api.startHostFill();
+    let invDone = false;
+    let pushDone = false;
+    let migrateDone = false;
+
+    const invPromise = inventory.changeQuantities([{ name: '铁剑', delta: 1, category: '武器' }]).then((res) => {
+        invDone = true;
+        return res;
+    });
+    const pushPromise = pushStats(pushClient, {
+        protagonist: { bars: { stamina: 100, money: 0, points: 0, stress: 0 }, skills: {} },
+        characters: { 林汐: { dims: { 好感: 25 } } },
+    }).then((res) => {
+        pushDone = true;
+        return res;
+    });
+    const migratePromise = migrateTables(pushClient, {
+        mate: { type: 'chatSheets', version: 1 },
+        sheet_hero: { uid: 'sheet_hero', name: '主角信息表', sourceData: { note: '主角' }, content: [['row_id', '姓名']] },
+        sheet_rel: { uid: 'sheet_rel', name: '角色数值表', sourceData: { note: '数值' }, content: [['row_id', '姓名', '好感']] },
+        sheet_skill: { uid: 'sheet_skill', name: '才艺技能表', sourceData: { note: '技能' }, content: [['row_id', '角色姓名', '技能', '数值']] },
+    }, { backup: async () => ({ ok: true }) }).then((res) => {
+        migrateDone = true;
+        return res;
+    });
+
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(invDone, false);
+    assert.equal(pushDone, false);
+    assert.equal(migrateDone, false);
+    assert.deepEqual(api.events, ['db:fillStart']);
+
+    api.finishHostFill({ writeNpc: true });
+    const [invRes, pushRes, migrateRes] = await Promise.all([invPromise, pushPromise, migratePromise]);
+    assert.equal(invRes.ok, true);
+    assert.equal(pushRes.ok, true);
+    assert.equal(migrateRes.ok, true, JSON.stringify(migrateRes));
+    const doneIdx = api.events.indexOf('db:fillDone');
+    assert.ok(doneIdx > 0);
+    assert.ok(api.events.indexOf('igs:insertRow:背包物品表') > doneIdx);
+    assert.ok(api.events.indexOf('igs:updateCell') > doneIdx);
+    assert.ok(api.events.indexOf('igs:importTemplate') > doneIdx);
+    cachedClient.dispose();
 });

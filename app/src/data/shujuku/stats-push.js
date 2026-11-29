@@ -202,6 +202,11 @@ export function planStatsPush(state, tables, mappings, { characterKey = (name) =
 // client 为 createShujukuClient(api)。读失败与「没有可写的格子」分开报告（契约：失败不当空）；一批写完只刷新一次。
 // overridesByFingerprint：按模板指纹保存的映射覆盖（§8B 第 5 条），切换模板时自动换成该模板的映射。
 export async function pushStats(client, state, { overrides, overridesByFingerprint, characterKey, rowOffset = SHUJUKU_ROW_OFFSET, baseAttributes = null, currency = null, walletExtra = 0, isHero = null, skillValues = null, heroName = '', skillCanon = null, shouldStart = () => true } = {}) {
+    if (!shouldStart()) return { ok: false, reason: 'request-stale', wrote: 0 };
+    if (client.isTableFillBusy?.()) {
+        const settled = await client.waitForTableFillIdle?.({ shouldStart });
+        if (settled?.ok === false || !shouldStart()) return { ok: false, reason: 'request-stale', wrote: 0 };
+    }
     const read = client.readTables();
     if (!read.ok) return { ok: false, reason: 'stats-push-read-failed', detail: read.reason, wrote: 0 };
     const tables = parseTables(read.data);

@@ -694,6 +694,11 @@ export function createCombatTables({ api, cellMax = DEFAULT_COMBAT_CELL_MAX, cli
             if (queue.length) {
                 const support = probe();
                 if (!support.ok) return { ...support, pending: pending() };
+                // 数据库自动/手动填表（含跨根 staging）进行中或刚进入让路窗口时延后写入，
+                // 避免并发 insertRow 改写目标楼层 V2 frame 触发 boundary 指纹冲突或 revision 竞争。
+                if (queue.some(requestStillValid) && client.isTableFillBusy?.()) {
+                    await client.waitForTableFillIdle({ shouldStart: () => queue.some(requestStillValid) });
+                }
                 writing = true;
                 try {
                     // 写前判重必须读新数据：缓存里的旧快照可能漏掉别处刚写入的同键记录，或掩盖当前的读取失败。

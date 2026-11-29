@@ -182,6 +182,10 @@ export function planTableMigration(oldTables, newTables, { rowOffset = SHUJUKU_R
 // 完整迁移流程。fetched：新模板 JSON；backup(text)：写入 chatMetadata 的回调，返回 { ok }。
 // 失败的步骤带 reason，成功返回写入与新增的数量、提示与诊断；不自动重试。
 export async function migrateTables(client, fetched, { backup } = {}) {
+    if (client.isTableFillBusy?.()) {
+        const settled = await client.waitForTableFillIdle?.();
+        if (settled?.ok === false) return { ok: false, reason: 'migrate-aborted' };
+    }
     const read = client.readTables();
     if (!read.ok) return { ok: false, reason: 'migrate-read-failed', detail: read.reason };
     const oldTables = parseTables(read.data);

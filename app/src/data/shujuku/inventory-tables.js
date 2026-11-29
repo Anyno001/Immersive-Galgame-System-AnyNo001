@@ -491,6 +491,10 @@ export function createInventoryTables({ api, client = createCachedTableClient({ 
             if (!alive()) return { ok: false, reason: 'request-stale', applied: [] };
             const support = probe();
             if (!support.ok) return support;
+            if (client.isTableFillBusy?.()) {
+                const settled = await client.waitForTableFillIdle({ shouldStart: alive });
+                if (!settled?.ok || !alive()) return { ok: false, reason: 'request-stale', applied: [] };
+            }
             client.invalidate?.();
             let snapshot = readInventoryTables(client);
             if (!snapshot.ok) return snapshot;
@@ -523,6 +527,10 @@ export function createInventoryTables({ api, client = createCachedTableClient({ 
             if (!alive()) return { ok: false, reason: 'request-stale' };
             const support = probe();
             if (!support.ok) return support;
+            if (client.isTableFillBusy?.()) {
+                const settled = await client.waitForTableFillIdle({ shouldStart: alive });
+                if (!settled?.ok || !alive()) return { ok: false, reason: 'request-stale' };
+            }
             client.invalidate?.();
             const snapshot = readInventoryTables(client);
             if (!snapshot.ok) return snapshot;
@@ -611,6 +619,10 @@ export function createInventoryTables({ api, client = createCachedTableClient({ 
             if (!alive()) return { ok: false, reason: 'request-stale' };
             const support = probe();
             if (!support.ok) return support;
+            if (client.isTableFillBusy?.()) {
+                const settled = await client.waitForTableFillIdle({ shouldStart: alive });
+                if (!settled?.ok || !alive()) return { ok: false, reason: 'request-stale' };
+            }
             client.invalidate?.();
             const snapshot = readInventoryTables(client);
             const checked = inspectRename(snapshot, guard);

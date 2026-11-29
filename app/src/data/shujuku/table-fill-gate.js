@@ -4,7 +4,7 @@
 
 // 正文生成结束后的短暂让路窗口（毫秒）：给数据库插件 MESSAGE_RECEIVED -> setTimeout(0)
 // 自动填表派发先入队并广播 fillStart / 置位 isTableFillInProgress 的机会。
-export const FILL_HANDOFF_GRACE_MS = 150;
+export const FILL_HANDOFF_GRACE_MS = 250;
 // 等待数据库填表完成的安全上限（毫秒），防止宿主异常未广播更新事件时永久阻塞。
 export const FILL_WAIT_TIMEOUT_MS = 120000;
 // 宿主提供 isTableFillInProgress() 时的状态轮询间隔（毫秒），用于填表失败/中止未发更新回调时快速恢复。
