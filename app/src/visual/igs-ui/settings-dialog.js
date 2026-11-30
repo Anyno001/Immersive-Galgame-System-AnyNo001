@@ -53,7 +53,9 @@ function nativeFallback(globalObj) {
             }
             const clean = normalizeCurrencyEditInput({ name: values.name, rate: values.rate,
                 table: Object.fromEntries(MONEY_TIERS.map(tier => [tier, values[tier]])), base: 'form' });
-            return clean ? { name: clean.name, table: clean.table, rate: clean.rate } : null;
+            if (!clean) return null;
+            const hasInitial = fields.some(field => field.key === 'initial');
+            return { name: clean.name, table: clean.table, rate: clean.rate, ...(hasInitial && { initial: values.initial }) };
         }
         // 数字表单退回逐项输入框；有一项取消或不合格就整体作废。
         if (kind === 'numbers') {
@@ -410,7 +412,13 @@ export function createSettingsDialogs({ getContainer = () => null, global: globa
                 numberError.hidden = false;
                 return;
             }
-            settle(entry, { name: clean.name, table: clean.table, rate: clean.rate });
+            const wantsInitial = entry.fields.some(field => field.key === 'initial');
+            if (wantsInitial && !(Number.isSafeInteger(values.initial) && values.initial >= 0 && values.initial <= clean.table.巨额 * 10)) {
+                numberError.textContent = '初始金额须为非负整数，且不超过「巨额」价格的 10 倍。';
+                numberError.hidden = false;
+                return;
+            }
+            settle(entry, { name: clean.name, table: clean.table, rate: clean.rate, ...(wantsInitial && { initial: values.initial }) });
         };
         const accept = () => entry.kind === 'currency' ? acceptCurrency() : entry.kind === 'numbers' ? acceptNumbers()
             : entry.kind === 'form' ? acceptForm()
@@ -542,10 +550,11 @@ export function createSettingsDialogs({ getContainer = () => null, global: globa
                 note: String(f.note || ''),
                 placeholder: String(f.placeholder || ''),
             }))),
-        currency: config => open('currency', '修改货币', '', { okLabel: '保存' }, [], [], [
+        currency: (config, { withInitial = false } = {}) => open('currency', withInitial ? '手动设定货币' : '修改货币', '', { okLabel: '保存' }, [], [], [
             { key: 'name', label: '货币名称', value: config.name },
             ...MONEY_TIERS.map(key => ({ key, label: key, value: config.table[key], min: 1, max: Number.MAX_SAFE_INTEGER })),
             { key: 'rate', label: '兑换比例（1积分）', value: config.rate, min: CURRENCY_RATE_MIN, max: CURRENCY_RATE_MAX, step: 0.01 },
+            ...(withInitial ? [{ key: 'initial', label: '初始金额', value: config.initial ?? 0, min: 0, max: Number.MAX_SAFE_INTEGER }] : []),
         ]),
         remount(container) {
             const el = mount(container || getContainer());

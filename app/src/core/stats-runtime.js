@@ -54,7 +54,7 @@ import {
     buildHeroSkillRequest, buildStartRelationRequest, parseBackfillReply, parseHeroSkillReply, parseSheetReply, parseStartRelationReply, sheetAttributeInput, sheetFromTiers, SKILL_TIERS, bandValue,
 } from '../scene/stats/stat-sheets.js';
 import { parseDiceCommand } from '../choices/dice-check.js';
-import { CURRENCY_CATEGORY, CURRENCY_DESCRIPTION, currencyBalanceOf, normalizeCurrencyConfig, normalizeCurrencyRecord, normalizeCurrencySettlement } from '../scene/stats/stat-currency.js';
+import { CURRENCY_CATEGORY, CURRENCY_DESCRIPTION, CURRENCY_INITIAL_FACTOR, currencyBalanceOf, normalizeCurrencyConfig, normalizeCurrencyRecord, normalizeCurrencySettlement } from '../scene/stats/stat-currency.js';
 import { buildHeroInitRequest, describeHeroInitFailure, heroInitRequestFailure, parseHeroInitReply } from '../scene/stats/stat-hero-init.js';
 import { currencyEditRecord, normalizeCurrencyEditInput } from '../scene/stats/stat-currency-edit.js';
 import { createCurrencyEditIntents } from '../storage/currency-edit-intents.js';
@@ -719,7 +719,13 @@ export function createStatsRuntime({
 
     async function ensureHeroAttributeReadable(access, heroName, alive) {
         if (!alive()) return { ok: false, stage: 'read', reason: 'request-stale' };
-        const st = access.status();
+        let st = access.status();
+        if (!st.ok && st.reason === 'stats-attribute-save-pending' && typeof access.recover === 'function') {
+            const rec = await access.recover({ shouldStart: alive });
+            if (!alive()) return { ok: false, stage: 'read', reason: 'request-stale' };
+            if (rec?.ok) refreshAttributeRecovery();
+            st = access.status();
+        }
         if (!st.ok) return { ...st, stage: 'read' };
         let read = access.readHero(heroName);
         if (!read.ok && (read.reason === 'combat-attribute-table-missing' || read.reason === 'igs-layout-unconfirmed')) {
@@ -752,7 +758,7 @@ export function createStatsRuntime({
     }
 
     // 主角统一初始化（P4）：先恢复未完成意图；若未决定自动/手填则等待玩家选择；否则读取权威六维、擅长技能、初始特质与货币判定缺项，全缺一次请求、部分已有只补缺项，分阶段保存并读回确认。
-    function ensureHeroInit({ force = false, requireBio = false, includeSkills = false } = {}) {
+    function ensureHeroInit({ force = false, requireBio = false, includeSkills = false, manualCurrency = null } = {}) {
         const hasAttr = Boolean(attributeAccess);
         const hasInv = Boolean(inventoryOf());
         if (!active() || (!hasAttr && !hasInv)) return null;
@@ -1019,6 +1025,20 @@ export function createStatsRuntime({
                     return recoverCurrencyWrites(alive);
                 }
                 return { ok: true };
+            }
+            if (manualCurrency && needCurrency) {
+                const createdAt = Date.now();
+                const operationId = `hi-${hash32(JSON.stringify({ chatId, createdAt, currency: manualCurrency })).toString(36)}`;
+                const manualIntent = {
+                    version: 1, chatId, layout, operationId, stage: 'result-saved',
+                    needAttributes: false, needCurrency: true, needSkills: false, needTraits: false, hasTraits: false,
+                    attributes: null, attributeRecordId: null,
+                    currency: { ...manualCurrency.config, initial: manualCurrency.initial },
+                    skills: null, traits: null, bio: '', seed: null, createdAt,
+                };
+                const savedManual = heroInitIntents.save(chatId, manualIntent);
+                if (!savedManual.ok) return { ok: false, stage: 'result-saved', reason: savedManual.reason };
+                return commitIntent(manualIntent);
             }
             const request = requester();
             if (!request) return { ok: false, stage: 'request', reason: 'stats-no-model' };
@@ -4914,6 +4934,15 @@ export function createStatsRuntime({
         if (op === 'set-worlds') return setWorlds(payload && payload.worlds);
         if (op === 'money-config-read') return readCurrencyConfig();
         if (op === 'money-config') return setCurrencyConfig(payload);
+        if (op === 'money-config-manual') {
+            const config = normalizeCurrencyConfig({ name: payload?.name, table: payload?.table, rate: payload?.rate });
+            const initial = Number(payload?.initial);
+            if (!config || !Number.isSafeInteger(initial) || initial < 0 || initial > config.table.巨额 * CURRENCY_INITIAL_FACTOR)
+                return { ok: false, stage: 'edit', reason: 'stats-currency-config-invalid' };
+            if (currency) return { ok: false, stage: 'edit', reason: 'stats-currency-edit-conflict' };
+            return ensureHeroInit({ force: true, manualCurrency: { config, initial } })
+                || { ok: false, stage: 'edit', reason: 'stats-currency-no-inventory' };
+        }
         if (op === 'expenses-read') return { ok: true, expenses: catalog.expenses.map((e) => ({ ...e })) };
         if (op === 'expenses-set') { catalog = sanitizeCatalog({ ...catalog, expenses: payload && payload.expenses }); persist(); return { ok: true }; }
         if (op === 'money-set') return setMoneyBalance(name, payload && payload.value);
@@ -5019,7 +5048,7 @@ export function createStatsRuntime({
             if (!recovered.ok) { if (alive()) settleCurrencyNotice(recovered); return recovered; }
             const state = currencyEditor.read(alive);
             if (!state.ok) return state;
-            if (!currency?.seeded) return { ok: false, stage: 'edit', reason: 'stats-currency-unset' };
+            if (!currency) return { ok: false, stage: 'edit', reason: 'stats-currency-unset' };
             return { ok: true, config: { name: currency.name, table: { ...currency.table }, rate: currency.rate }, base: currencyEditor.baseOf(state) };
         });
     }

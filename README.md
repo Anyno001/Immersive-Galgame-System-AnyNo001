@@ -22,7 +22,7 @@ JS-Slash-Runner（酒馆助手）Immersive Galgame System 项目。
 
 ## 当前状态
 
-当前版本：`0.41.47`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
+当前版本：`0.41.48`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
 
 ### 未发布 / 版本不详
 
@@ -35,6 +35,7 @@ JS-Slash-Runner（酒馆助手）Immersive Galgame System 项目。
 
 ### 0.41.x
 
+- `0.41.48`：「属性修改尚未确认」不再频繁卡住——读取主角属性遇到未确认标记时先自动核对恢复；货币识别失败时「修改货币」可直接改名称、四档价格与兑换比例；货币未设定时新增「手动设定货币」。
 - `0.41.47`：论坛体「新角色首次出场，登记代号」弹窗卡片新增「使用原名」按钮，一键沿用角色原名作代号。路人回帖写了昵称时楼层头部显示昵称（原先一律「无名氏」）；点代号卡片读不到登记时用渲染时的登记兜底，避免点击无反应。
 - `0.41.46`：补齐 IGS 全部写表与迁移路径的数据库填表门控等待：`combat-tables.js:flush`、`inventory-tables.js`（`changeQuantities` / `setGearRow` / `rename`）、`stats-push.js:pushStats` 与 `table-migrate.js:migrateTables` 在数据库自动/手动填表进行中均等待填表完成后再写入，避免并发改写边界楼层 V2 frame 引发指纹冲突或版本竞争；将 `FILL_HANDOFF_GRACE_MS` 微调至 `250ms`。
 - `0.41.45`：协调 IGS 首轮建表与 SP数据库自动填表时序：新增按宿主 `AutoCardUpdaterAPI` 共享的填表协调门控（`table-fill-gate.js`），在真实 `GENERATION_ENDED` 后提供短暂让路窗口并在数据库填表期间延迟 `combat-tables` / `inventory-tables` 的 `importTemplateFromData`（支持 `registerTableFillStartCallback`、`registerTableUpdateCallback`、`isTableFillInProgress()` 回落恢复与租约/切聊天取消），避免与数据库首轮自动填表撞窗导致首轮自动填表被跳过。未真机验证。
@@ -514,6 +515,13 @@ projects/Immersive Galgame System/
 修改前先读 `AGENTS.md`（协作与验证规则）和目标模块的 `CONTRACT.md`；涉及打包、发布、loader 时读 `docs/PACKAGING_WORKFLOW.md` 与 `docs/RELEASE.md`。项目变更只记在本 README 的更新日志里。
 
 ## 更新日志
+
+### v0.41.48 - 2026-11-30
+
+- **属性待确认自动恢复**：`ensureHeroAttributeReadable` 遇到 `stats-attribute-save-pending` 先自动核对恢复一次，成功则继续，不再直接报「货币余额读取失败」「主角初始化读取失败」。表格数据被别处改过导致的冲突仍需手动恢复。
+- **识别失败也能改货币**：「修改货币」不再要求余额可读，货币已定义但未入账时也可修改。
+- **手动设定货币**：货币未设定时新增按钮，填名称、四档价格、兑换比例、初始金额后直接入账，不请求模型。
+- 验证：`stats-wallet.test.js` 58/58；未在真实酒馆与手机验证。
 
 ### v0.36.74 - 场景继承、等待过场与检查清单精简
 

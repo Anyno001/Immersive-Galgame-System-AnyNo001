@@ -1240,6 +1240,9 @@ export function createSettingsHost(deps) {
                         || tiers.some((key) => values.table[key] !== cur.table[key]))
                         ? await op('relation', 'money-config', '', { ...values, base: model.base }) : { ok: true, cancelled: true };
                 }
+            } else if (kind === 'money-config-manual') {
+                const values = await settingsDialogs.currency({ name: '', table: { 少量: 10, 普通: 100, 昂贵: 1000, 巨额: 10000 }, rate: 1, initial: 1000 }, { withInitial: true });
+                result = values ? await op('relation', 'money-config-manual', '', values) : { ok: true, cancelled: true };
             } else if (kind === 'expenses-toggle') {
                 const open = state.activeSettings.asyncState.advancedOpen || {};
                 state.activeSettings.asyncState.advancedOpen = { ...open, 'stats-expenses': !open['stats-expenses'] };
@@ -1296,7 +1299,7 @@ export function createSettingsHost(deps) {
         } catch (error) {
             result = { ok: false, reason: 'stats-op-threw', thrown: error };
         }
-        if (['currency-retry', 'money-config'].includes(kind) && result?.ok === false) {
+        if (['currency-retry', 'money-config', 'money-config-manual'].includes(kind) && result?.ok === false) {
             if (state.activeSettings === panel && result.reason !== 'request-stale' && typeof settingsDialogs.alert === 'function')
                 await settingsDialogs.alert(describeCurrencyFailure(result));
         } else if (result && result.ok === false && result.reason && !result.cancelled && typeof settingsDialogs.alert === 'function') {

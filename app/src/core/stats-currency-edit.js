@@ -105,7 +105,7 @@ export function createCurrencyEditor({ tables, inventory, intents, chatId, chat,
         if (!state.ok) return state;
         if (baseOf(state) !== input.base) return fail('stats-currency-edit-stale');
         const before = state.merged.currency;
-        if (!before?.seeded) return fail('stats-currency-unset');
+        if (!before) return fail('stats-currency-unset');
         const after = normalizeCurrencyRecord({ ...before, name: input.name, table: input.table, rate: input.rate });
         if (!after) return fail('stats-currency-config-invalid');
         if (currencyRevision(before) === currencyRevision(after)) return { ok: true, cancelled: true };
