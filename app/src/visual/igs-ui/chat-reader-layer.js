@@ -1,4 +1,5 @@
 import { MANGA_SYMBOL_SVG } from './fx-symbols.js';
+import { rowAtMiddle, setStyleVar, unwatchDialogFoot, watchDialogFoot } from './reader-layout-sync.js';
 import { peekSpriteHead, probeSpriteHead } from './fx-anchor.js';
 import { LOG_LOOP_LIMIT, clampLogAdjust, logAvatarCrop, logNameHue } from './log-reader-model.js';
 import { CHAT_AVATAR_BOX, isChatCont } from './chat-reader-model.js';
@@ -598,15 +599,7 @@ function reportSceneRow(overlay, scroll) {
     const rows = scroll.querySelectorAll('.igs-cr-item');
     if (!rows.length) return;
     let index = Number(rows[rows.length - 1].dataset.index);
-    if (scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 4) {
-        const box = scroll.getBoundingClientRect();
-        const mid = box.top + box.height / 2;
-        index = Number(rows[0].dataset.index);
-        for (const row of rows) {
-            if (row.getBoundingClientRect().top > mid) break;
-            index = Number(row.dataset.index);
-        }
-    }
+    if (scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 4) index = Number(rowAtMiddle(scroll, rows).dataset.index);
     if (index !== s.sceneRow) { s.sceneRow = index; s.view.onSceneRow(index); }
 }
 
@@ -650,7 +643,7 @@ function applyAttrs(overlay, root, view) {
     set('data-thought', st.thoughtClear ? 'clear' : 'solid');
     set('data-av', st.avatar);
     set('data-mood-size', st.moodSize);
-    if (view.hidden) set('data-hidden', ''); else root.removeAttribute('data-hidden');
+    if (view.hidden) set('data-hidden', ''); else if (root.hasAttribute('data-hidden')) root.removeAttribute('data-hidden');
     const theme = st.followTheme && view.theme ? view.theme : null;
     const left = theme ? theme.left : st.leftColor;
     const right = theme ? theme.right : st.rightColor;
@@ -663,10 +656,8 @@ function applyAttrs(overlay, root, view) {
         ['--igs-cr-gap', `${CHAT_READER_GAPS[st.groupGap]}px`], ['--igs-cr-font', (theme && theme.font) || fonts.text || ''],
         ['--igs-cr-name-font', fonts.name || ''], ['--igs-cr-narr-font', fonts.narration || ''], ['--igs-cr-shadow', fx.shadow || ''],
     ];
-    for (const [prop, value] of vars) if (value) root.style.setProperty(prop, value); else root.style.removeProperty(prop);
-    const dialog = overlay.querySelector('#igs-dialog');
-    const foot = dialog && dialog.offsetHeight > 0 ? `${dialog.offsetHeight}px` : '';
-    if (foot) { root.style.setProperty('--igs-log-foot', foot); overlay.style.setProperty('--igs-log-foot', foot); }
+    for (const [prop, value] of vars) setStyleVar(root, prop, value);
+    watchDialogFoot(overlay, root, [root, overlay]);
 }
 
 // view：{ floorKey, rows, upto（含）, batchStart, live（这次要出现的行号，-1 表示瞬间补齐）, settings（normalizeChatReaderSettings 加 adjust）, skin, tone,
@@ -678,6 +669,7 @@ export function syncChatReader(overlay, view) {
     if (!view) {
         overlay.removeAttribute('data-igs-chat-reader');
         overlay.removeAttribute('data-igs-log-reader');
+        unwatchDialogFoot(overlay.querySelector('#igs-chat-reader'));
         return { revealing: null };
     }
     const root = ensureRoot(overlay);

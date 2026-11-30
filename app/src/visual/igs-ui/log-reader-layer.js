@@ -1,4 +1,5 @@
 import { MANGA_SYMBOL_SVG } from './fx-symbols.js';
+import { rowAtMiddle, setStyleVar, unwatchDialogFoot, watchDialogFoot } from './reader-layout-sync.js';
 import { peekSpriteHead, probeSpriteHead } from './fx-anchor.js';
 import { LOG_AVATAR_BOX, LOG_LOOP_LIMIT, clampLogAdjust, isContinuation, logAvatarCrop, logNameHue } from './log-reader-model.js';
 
@@ -515,15 +516,7 @@ function reportSceneRow(overlay, scroll) {
     const rows = scroll.querySelectorAll('.igs-log-row');
     if (!rows.length) return;
     let index = Number(rows[rows.length - 1].dataset.index);
-    if (scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 4) {
-        const box = scroll.getBoundingClientRect();
-        const mid = box.top + box.height / 2;
-        index = Number(rows[0].dataset.index);
-        for (const row of rows) {
-            if (row.getBoundingClientRect().top > mid) break;
-            index = Number(row.dataset.index);
-        }
-    }
+    if (scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 4) index = Number(rowAtMiddle(scroll, rows).dataset.index);
     if (index !== s.sceneRow) { s.sceneRow = index; s.view.onSceneRow(index); }
 }
 
@@ -563,18 +556,13 @@ function applyLogAttrs(overlay, log, view) {
     set('data-user-side', view.settings.userSide);
     set('data-veil', String(view.settings.veil));
     set('data-density', String(view.settings.density));
-    if (view.hidden) set('data-hidden', ''); else log.removeAttribute('data-hidden');
+    if (view.hidden) set('data-hidden', ''); else if (log.hasAttribute('data-hidden')) log.removeAttribute('data-hidden');
     const fonts = view.fonts || {};
     const fx = view.textEffect || {};
     for (const [prop, value] of [['--igs-log-font', fonts.text], ['--igs-log-name-font', fonts.name], ['--igs-log-narr-font', fonts.narration], ['--igs-log-fs', fonts.size],
-        ['--igs-log-stroke', fx.stroke], ['--igs-log-shadow', fx.shadow]]) {
-        if (value) log.style.setProperty(prop, value); else log.style.removeProperty(prop);
-    }
-    const dialog = overlay.querySelector('#igs-dialog');
-    const foot = dialog && dialog.offsetHeight > 0 ? `${dialog.offsetHeight}px` : '';
-    if (foot) log.style.setProperty('--igs-log-foot', foot);
+        ['--igs-log-stroke', fx.stroke], ['--igs-log-shadow', fx.shadow]]) setStyleVar(log, prop, value);
     // 页码进度条挂在 overlay 上，同样要知道底栏高度才能抬到工具栏上方。
-    if (foot) overlay.style.setProperty('--igs-log-foot', foot);
+    watchDialogFoot(overlay, log, [log, overlay]);
 }
 
 // view：{ floorKey, rows, upto（含）, batchStart, live（这次要出字的行号，-1 表示瞬间补齐）, running, more（本楼还有没出的行）,
@@ -582,7 +570,11 @@ function applyLogAttrs(overlay, log, view) {
 // 返回 { revealing }：live 行出字完成时 resolve。
 export function syncLogReader(overlay, view) {
     if (!overlay) return { revealing: null };
-    if (!view) { overlay.removeAttribute('data-igs-log-reader'); return { revealing: null }; }
+    if (!view) {
+        overlay.removeAttribute('data-igs-log-reader');
+        unwatchDialogFoot(overlay.querySelector('#igs-log'));
+        return { revealing: null };
+    }
     const log = ensureLog(overlay);
     if (!log) return { revealing: null };
     if (overlay.getAttribute('data-igs-log-reader') !== 'on') overlay.setAttribute('data-igs-log-reader', 'on');

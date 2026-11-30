@@ -160,7 +160,7 @@ ${ON}.igs-options-visible #igs-log :is(.igs-log-scroll,.igs-log-veil){opacity:0;
 #igs-log .igs-log-card span{color:var(--igs-log-sub);}
 /* 流水展开：每个字淡入，错开播放。 */
 #igs-log .igs-log-fl{opacity:0;animation:igs-log-fl .26s ease-out forwards;}
-@keyframes igs-log-fl{0%{opacity:0;filter:blur(2px);}100%{opacity:1;filter:none;}}
+@keyframes igs-log-fl{0%{opacity:0;}100%{opacity:1;}}
 #igs-log .igs-log-fade{animation:igs-log-fade .42s ease-out both;}
 @keyframes igs-log-fade{0%{opacity:0;}100%{opacity:1;}}
 /* 震屏的简化：只抖这一行。 */
