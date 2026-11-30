@@ -14,7 +14,7 @@ const recoverable = (kind, sheet, diagnostics, records, cellMax, specs) => diagn
     return parts !== null && parts.size > 0;
 });
 
-export function resolveIgsLayout(sheets, evidence, { recoveryRecords = [], cellMax } = {}) {
+export function resolveIgsLayout(sheets, evidence, { recoveryRecords = [], cellMax, decode = decodeCombatRows } = {}) {
     if (!Array.isArray(recoveryRecords)) return fail('igs-recovery-record-invalid');
     const markers = sheets.filter(sheet => sheet.name === IGS_TABLE_SPECS.layout.name);
     let markerPending = false;
@@ -23,7 +23,7 @@ export function resolveIgsLayout(sheets, evidence, { recoveryRecords = [], cellM
         if (IGS_TABLE_SPECS.layout.columns.some(column => !markers[0].columns.includes(column))) {
             return fail('igs-layout-invalid');
         }
-        const decoded = decodeCombatRows('layout', markers[0], IGS_TABLE_SPECS);
+        const decoded = decode('layout', markers[0], IGS_TABLE_SPECS);
         if (decoded.diagnostics.length) {
             markerPending = recoverable('layout', markers[0], decoded.diagnostics,
                 [{ kind: 'layout', record: IGS_LAYOUT_RECORD }], cellMax, IGS_TABLE_SPECS);
@@ -41,7 +41,7 @@ export function resolveIgsLayout(sheets, evidence, { recoveryRecords = [], cellM
         if (found.length > 1) return fail('igs-layout-ambiguous');
         if (found.length && spec.columns.some(column => !found[0].columns.includes(column))) return fail('igs-legacy-table-invalid');
         if (!found[0]?.rows.length) continue;
-        const decoded = decodeCombatRows(kind, found[0]);
+        const decoded = decode(kind, found[0], COMBAT_TABLE_SPECS);
         if (decoded.diagnostics.length && !recoverable(kind, found[0], decoded.diagnostics,
             recoveryRecords, cellMax, COMBAT_TABLE_SPECS)) {
             return fail('igs-legacy-records-invalid');
@@ -50,9 +50,10 @@ export function resolveIgsLayout(sheets, evidence, { recoveryRecords = [], cellM
     const ownNewTables = ['attribute', 'origin', 'points'].map(kind => IGS_TABLE_SPECS[kind].name);
     if (ownNewTables.some(name => sheets.filter(sheet => sheet.name === name).length > 1)) return fail('igs-layout-ambiguous');
     if (sheets.some(sheet => ownNewTables.includes(sheet.name) && sheet.rows.length)) return fail('igs-layout-marker-missing');
-    if (!evidence?.ok) return evidence || fail('igs-legacy-evidence-unavailable');
+    const proof = typeof evidence === 'function' ? evidence() : evidence;
+    if (!proof?.ok) return proof || fail('igs-legacy-evidence-unavailable');
     const hasRecords = sheets.some(sheet => legacy.some(([, spec]) => spec.name === sheet.name) && sheet.rows.length);
-    if (markerPending && (hasRecords || evidence.exists)) return fail('igs-layout-conflict');
-    return { ok: true, status: 'ready', layout: hasRecords || evidence.exists ? 'legacy' : 'v2',
-        marked: false, markerPending, hasRecords, hasEvidence: Boolean(evidence.exists), id: IGS_LAYOUT_ID };
+    if (markerPending && (hasRecords || proof.exists)) return fail('igs-layout-conflict');
+    return { ok: true, status: 'ready', layout: hasRecords || proof.exists ? 'legacy' : 'v2',
+        marked: false, markerPending, hasRecords, hasEvidence: Boolean(proof.exists), id: IGS_LAYOUT_ID };
 }

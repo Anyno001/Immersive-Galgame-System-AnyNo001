@@ -1,4 +1,5 @@
 import { createShujukuClient } from './client.js';
+import { peekCachedTableExport } from './combat-tables.js';
 import { parseTables } from './table-parser.js';
 import { createStatusHudRowLookup, resolveSelectedStatusHudTables } from './status-hud-model.js';
 import { collectOutfitClues } from './outfit-clues.js';
@@ -13,8 +14,9 @@ export function createReaderTableData(getApi) {
     let clues = new Map();
     let revision = 0;
     let failedAt = 0;
+    let bypassShared = false;
 
-    function invalidate() {
+    function reset() {
         result = null;
         tables = null;
         rows = new WeakMap();
@@ -23,20 +25,27 @@ export function createReaderTableData(getApi) {
         failedAt = 0;
     }
 
+    function invalidate() {
+        reset();
+        bypassShared = true;
+    }
+
     function useFloor(key) {
         const nextApi = getApi();
         if (floor !== key || api !== nextApi || (result?.ok === false && Date.now() - failedAt >= 1500)) {
             floor = key;
             api = nextApi;
-            invalidate();
+            reset();
         }
     }
 
     function read() {
         const nextApi = getApi();
-        if (api !== nextApi) { api = nextApi; invalidate(); }
+        if (api !== nextApi) { api = nextApi; reset(); bypassShared = false; }
         if (!result) {
-            result = createShujukuClient(api).readTables();
+            const sharedData = bypassShared ? null : peekCachedTableExport(api);
+            bypassShared = false;
+            result = sharedData ? { ok: true, data: sharedData } : createShujukuClient(api).readTables();
             if (result.ok === false) failedAt = Date.now();
         }
         return result;

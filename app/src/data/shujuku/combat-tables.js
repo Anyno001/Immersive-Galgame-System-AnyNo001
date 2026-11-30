@@ -281,12 +281,20 @@ const CALLBACK_SAFETY_TTL_MS = 60000;
 // 同一宿主 api 上的所有缓存客户端共用一个版本号：任一客户端写入、导入或收到插件事件，其余客户端的缓存同时作废。
 // 否则战斗表与其他持有独立客户端的模块并存时，一方写入后另一方在 TTL 窗口内读到旧数据。
 const sharedStates = new WeakMap();
-const detachedState = { version: 0 };
+const detachedState = { version: 0, snapshot: null };
 function sharedStateOf(api) {
     if (!api || typeof api !== 'object') return detachedState;
     let state = sharedStates.get(api);
-    if (!state) { state = { version: 0 }; sharedStates.set(api, state); }
+    if (!state) { state = { version: 0, snapshot: null }; sharedStates.set(api, state); }
     return state;
+}
+
+export function peekCachedTableExport(api, now = Date.now) {
+    if (!api || typeof api !== 'object') return null;
+    const state = sharedStates.get(api);
+    const snap = state && state.snapshot;
+    if (!snap || snap.version !== state.version || now() - snap.at >= snap.ttlMs) return null;
+    return snap.data;
 }
 
 // 导出结果是否可缓存：空对象表示数据库尚未载入，不缓存，载入后下一次读取立即生效。
@@ -305,7 +313,7 @@ export function createCachedTableClient({ api, now = Date.now, ttlMs = TABLE_CAC
     const releaseFillGate = acquireHostFillGate(api);
     const stats = { exports: 0, hits: 0, decodes: 0, invalidations: 0 };
 
-    const bump = () => { shared.version += 1; entry = null; stats.invalidations += 1; };
+    const bump = () => { shared.version += 1; shared.snapshot = null; entry = null; stats.invalidations += 1; };
     const onTableUpdated = () => bump();
 
     function subscribe() {
@@ -328,7 +336,15 @@ export function createCachedTableClient({ api, now = Date.now, ttlMs = TABLE_CAC
         } catch (error) {
             return { ok: false, reason: String((error && error.message) || 'read-failed') };
         }
-        entry = cacheable(data) ? { version: shared.version, at: now(), data, sheets: null, decoded: new Map() } : null;
+        const at = now();
+        if (cacheable(data)) {
+            entry = { version: shared.version, at, data, sheets: null, decoded: new Map() };
+            if (shared !== detachedState) {
+                shared.snapshot = { version: shared.version, at, ttlMs: subscribed ? CALLBACK_SAFETY_TTL_MS : ttlMs, data };
+            }
+        } else {
+            entry = null;
+        }
         return { ok: true, data };
     }
 
