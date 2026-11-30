@@ -178,6 +178,7 @@ function cleanTailItem(value) {
     if (!r.no || !r.id) return null;
     return {
         k: wholeFrom(r.k), no: String(r.no).slice(0, 16), id: String(r.id).slice(0, 12), po: r.po === true, time: String(r.time || '').slice(0, 8),
+        ...(r.name ? { name: String(r.name).slice(0, 12) } : {}),
         text: String(r.text || ''), quote: String(r.quote || '').slice(0, 80), ref: wholeFrom(r.ref),
     };
 }
@@ -742,7 +743,7 @@ export function forumPlan(rows, ctx) {
                     const { item, j } = slot;
                     const po = item.who === '楼主';
                     const earlier = item.prev > 0 ? prevReplies[item.prev - 1] : null;
-                    const reply = { k, no, id: po ? poId : writtenPasserId(chatId, item.who, passerSlots.get(item.who) || 0, threadId), po, time: clock(k), text: item.text, quote: earlier ? forumReplyQuote(earlier.text) : cited[j] >= 0 ? item.cite : '', ref: 0 };
+                    const reply = { k, no, id: po ? poId : writtenPasserId(chatId, item.who, passerSlots.get(item.who) || 0, threadId), po, time: clock(k), ...(!po && !item.who.startsWith('#') ? { name: item.who.slice(0, 12) } : {}), text: item.text, quote: earlier ? forumReplyQuote(earlier.text) : cited[j] >= 0 ? item.cite : '', ref: 0 };
                     made[j] = reply;
                     out.replies.push(reply);
                 }

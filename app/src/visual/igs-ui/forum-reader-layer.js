@@ -234,9 +234,9 @@ function syncLiveButton(overlay, root, view) {
     if (btn.getAttribute('aria-label') !== label) { btn.setAttribute('aria-label', label); btn.title = label; }
 }
 
-function headHtml({ id, no, time, po }) {
+function headHtml({ id, no, time, po, name }) {
     const badge = po ? '<span class="igs-fm-pobadge">Po</span>' : '';
-    return `${badge}<span class="igs-fm-nm">无名氏</span><span class="igs-fm-id">${esc(id)}</span>${time ? `<span class="igs-fm-time">${esc(time)}</span>` : ''}<span class="igs-fm-mno">No.${esc(no)}</span>`;
+    return `${badge}<span class="igs-fm-nm">${esc(name || '无名氏')}</span><span class="igs-fm-id">${esc(id)}</span>${time ? `<span class="igs-fm-time">${esc(time)}</span>` : ''}<span class="igs-fm-mno">No.${esc(no)}</span>`;
 }
 
 function playButton(doc) {
@@ -324,7 +324,7 @@ function inlineReplyHtml(text, optsFor) {
 function replyNode(doc, reply, view, live) {
     const node = el(doc, 'div', 'igs-fm-reply' + (live ? '' : ' is-in'));
     const meta = el(doc, 'div', 'igs-fm-meta');
-    meta.innerHTML = headHtml({ id: reply.id, no: reply.no, time: reply.time, po: reply.po === true });
+    meta.innerHTML = headHtml({ id: reply.id, no: reply.no, time: reply.time, po: reply.po === true, name: reply.name });
     const body = el(doc, 'div', 'igs-fm-body');
     let html = '';
     if (reply.quote) html += `<div class="igs-fm-gt">&gt;${esc(reply.quote)}</div>`;
@@ -524,6 +524,13 @@ function syncAliasCard(overlay, root, view) {
         input.addEventListener('keydown', (event) => { event.stopPropagation(); if (event.key === 'Enter') submit(); });
         input.addEventListener('click', (event) => event.stopPropagation());
         row.append(label, input, ok);
+        if (item.real) {
+            const real = el(doc, 'button', 'igs-fm-alias-ok');
+            real.type = 'button';
+            real.textContent = '使用原名';
+            real.addEventListener('click', (event) => { event.stopPropagation(); const latest = stateOf(overlay).view; if (latest && latest.onAlias) latest.onAlias(item.key, item.real); });
+            row.append(real);
+        }
         card.append(row);
     }
 }

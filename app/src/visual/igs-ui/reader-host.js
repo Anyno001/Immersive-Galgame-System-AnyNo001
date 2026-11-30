@@ -3789,12 +3789,14 @@ ${row.key}`;
         for (const row of forumRowsIn.slice(0, log.fresh ? 0 : index + 1)) {
             const key = row.key && row.key === floor.userKey ? FORUM_USER_KEY : row.key;
             if (!key || key === posterKey || askedKeys[key] || !threadAlias[key] || pendingAlias.some((p) => p.key === key)) continue;
-            pendingAlias.push({ key, label: key === FORUM_USER_KEY ? 'User' : key, code: threadAlias[key] });
+            pendingAlias.push({ key, label: key === FORUM_USER_KEY ? 'User' : key, code: threadAlias[key], real: key === FORUM_USER_KEY ? '' : key });
         }
         const threadId = thread ? thread.id : '';
         const onAlias = (key, text) => {
-            const cur = forumRegistry.read();
-            const t = forumThreadById(cur, threadId);
+            let cur = forumRegistry.read();
+            let t = forumThreadById(cur, threadId);
+            // 登记里一时读不到本帖（聊天元数据暂不可用）时，用渲染这张卡时的登记兜底，别让点击悄悄失效。
+            if (!t && thread) { cur = data; t = forumThreadById(cur, threadId) || thread; }
             if (!t) { if (state.activeReader) rerenderActiveReader(); return; }
             const alias = { ...t.alias };
             const manual = { ...t.manual, alias: { ...t.manual.alias }, asked: { ...t.manual.asked, [key]: true } };
@@ -3820,7 +3822,7 @@ ${row.key}`;
             const mine = { sig: tailSig(messageId), replies: forumTailOf(plan, 3) };
             forumTails.set(`${chatId}:${messageId}`, mine);
             const kept = data.tails && data.tails[messageId];
-            const items = mine.replies.map((r) => ({ k: r.k, no: r.no, id: r.id, po: r.po === true, time: r.time || '', text: r.text, quote: r.quote || '', ref: r.ref || 0 }));
+            const items = mine.replies.map((r) => ({ k: r.k, no: r.no, id: r.id, po: r.po === true, time: r.time || '', ...(r.name ? { name: r.name } : {}), text: r.text, quote: r.quote || '', ref: r.ref || 0 }));
             if (items.length && !(kept && kept.sig === mine.sig && JSON.stringify(kept.items) === JSON.stringify(items))) {
                 data = forumWithTail(data, messageId, { sig: mine.sig, items });
                 if (forumRegistry.stage(data)) forumRegistry.flush();
