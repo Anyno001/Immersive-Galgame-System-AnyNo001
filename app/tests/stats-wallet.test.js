@@ -973,6 +973,47 @@ test('货币编辑：完整配置改名保余额，旧报价与旧表单失效�
 });
 
 
+test('货币配置以聊天元数据为准：旧聊天迁入，表被外部改动不采信，修改货币只记元数据进度', async t => {
+    const h = await sharedRuntime(t, 500, {}, { rate: 0.25 });
+    const data = {};
+    const chatMetadata = () => ({ data, save: async () => {} });
+    let rt = await h.openStats(undefined, { chatMetadata });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(data.igsCurrency?.currency?.name, '铜钱', JSON.stringify(data));
+    assert.equal(data.igsCurrency.currency.seeded, true);
+
+    const forged = { ...data.igsCurrency.currency, name: '假币' };
+    const payload = { key: 'chat:currency', value: forged };
+    assert.equal((await h.services.statsTables().append([{ id: 'sc|forged-currency', type: 'chat', character: '主角', anchor: null,
+        createdAt: Date.now(), change: 'chat:currency', payload }])).ok, true);
+    rt = await h.openStats(undefined, { chatMetadata });
+    assert.equal(rt.archive().currency.name, '铜钱');
+    assert.equal(rt.archive().currency.balance, 100);
+
+    const model = await rt.relationOp('money-config-read');
+    assert.equal(model.ok, true, JSON.stringify(model));
+    const edited = await rt.relationOp('money-config', '', { name: '金币', table: { 少量: 1, 普通: 2, 昂贵: 3, 巨额: 4 }, rate: 0.5, base: model.base });
+    assert.equal(edited.ok, true, JSON.stringify(edited));
+    assert.equal(data.igsCurrency.currency.name, '金币');
+    assert.equal(data.igsCurrency.edit.done, true);
+    assert.equal(h.storage.getItem(`igs:currency-edit:pending:v1:${encodeURIComponent(h.game.ctx.chatId)}`), null);
+    rt = await h.openStats(undefined, { chatMetadata });
+    assert.equal(rt.archive().currency.name, '金币');
+    assert.equal(rt.archive().currency.balance, 100);
+});
+
+test('损坏的主角初始化与货币修改本地意图被丢弃，不挡数值读取', async t => {
+    const h = await sharedRuntime(t, 500, {}, { rate: 0.25 });
+    const chatId = encodeURIComponent(h.game.ctx.chatId);
+    h.storage.setItem(`igs:hero-init:pending:v1:${chatId}`, '{坏');
+    h.storage.setItem(`igs:currency-edit:pending:v1:${chatId}`, JSON.stringify({ version: 1 }));
+    const rt = await h.openStats();
+    assert.equal(rt.archive().currency.name, '铜钱');
+    assert.equal(rt.archive().currency.balance, 100);
+    assert.equal(h.storage.getItem(`igs:hero-init:pending:v1:${chatId}`), null);
+    assert.equal(h.storage.getItem(`igs:currency-edit:pending:v1:${chatId}`), null);
+});
+
 test('货币编辑：非法和越权字段不写库，无变化不产生意图', async t => {
     const h = await sharedRuntime(t, 500, {}, { rate: 0.25 });
     const rt = h.stats;

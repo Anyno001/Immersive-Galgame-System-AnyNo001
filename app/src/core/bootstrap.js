@@ -115,7 +115,7 @@ import { applyCombatRuleModifiers, combatExpansionEnabled, combatCooldownFloorsO
 import { mergeCheckInputs, resolveCheckRollsSegment } from '../scene/check-rolls.js';
 import { isMatteUnlocked } from '../media/matte-unlock.js';
 
-const IGS_VERSION = '0.41.49';
+const IGS_VERSION = '0.41.50';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -485,18 +485,20 @@ export function bootstrapIGS(options = {}) {
     let publicApi = null;
     let sceneAssetsInjectionTimer = null;
     // 卡牌战斗服务：statsRuntime 在阅读器之后创建，buildMode 按需读取；设置变化与新楼出图就绪时同步。
+    // 属性底数与剧情货币配置共用：IGS 自己持有的聊天级数据写在 chat_metadata，保存后读回服务器确认。
+    const igsChatMetadata = () => {
+        const context = resolveTavernContext();
+        return context?.chatMetadata && typeof context.saveMetadata === 'function'
+            ? { data: context.chatMetadata, save: () => context.saveMetadata(),
+                verify: async (key, expected) => {
+                    const saved = await readSavedChatMetadata(context, globalObject.fetch?.bind(globalObject));
+                    return saved ? JSON.stringify(saved[key]) === JSON.stringify(expected) : null;
+                } } : null;
+    };
     const chatStore = createIgsChatStore({
         storage: storageLike,
         onAttributesConfirmed: owner => { scheduleStatsChanged(owner); prepareCombatProtagonist(); },
-        chatMetadata: () => {
-            const context = resolveTavernContext();
-            return context?.chatMetadata && typeof context.saveMetadata === 'function'
-                ? { data: context.chatMetadata, save: () => context.saveMetadata(),
-                    verify: async (key, expected) => {
-                        const saved = await readSavedChatMetadata(context, globalObject.fetch?.bind(globalObject));
-                        return saved ? JSON.stringify(saved[key]) === JSON.stringify(expected) : null;
-                    } } : null;
-        },
+        chatMetadata: igsChatMetadata,
         api: () => globalObject.AutoCardUpdaterAPI || null,
         chatId: () => String(illustrationMessageHost.getChatId?.() || ''),
         userName: () => illustrationMessageHost.getUserName?.() || '',
@@ -1184,6 +1186,7 @@ export function bootstrapIGS(options = {}) {
         // 剧情货币是物品表里的一行：与战斗共用背包写口。
         currencyInventory: () => chatStore.get().inventory,
         currencyEditStorage: storageLike,
+        chatMetadata: igsChatMetadata,
         pointsExchange: () => combatServices.points?.() || null,
         combatPrompt: (type) => {
             const readerSettings = (getUnifiedSettingsSnapshot() || {}).readerSettings;

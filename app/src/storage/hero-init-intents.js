@@ -45,18 +45,26 @@ export function validHeroInitIntent(value, chatId) {
 
 export function createHeroInitIntents(storage) {
     const memory = new Map();
-    function read(chatId) {
-        if (!chatId) return { ok: false, reason: 'stats-no-chat' };
+    // 损坏或不合规的意图无法据以恢复，留着只会永久挡住本聊天的数值读取：直接丢弃，按没有意图处理（下次重新请求）。
+    function discard(chatId) {
         try {
-            const raw = storage ? storage.getItem(heroInitKey(chatId)) : memory.get(chatId) ?? null;
-            if (raw === null) return { ok: true, intent: null };
-            const intent = JSON.parse(raw);
-            return validHeroInitIntent(intent, chatId)
-                ? { ok: true, intent }
-                : { ok: false, reason: 'stats-hero-init-intent-invalid' };
+            if (storage) storage.removeItem(heroInitKey(chatId));
+            else memory.delete(chatId);
+            return { ok: true, intent: null, discarded: true };
         } catch {
             return { ok: false, reason: 'stats-hero-init-intent-read-failed' };
         }
+    }
+    function read(chatId) {
+        if (!chatId) return { ok: false, reason: 'stats-no-chat' };
+        let raw;
+        try { raw = storage ? storage.getItem(heroInitKey(chatId)) : memory.get(chatId) ?? null; } catch {
+            return { ok: false, reason: 'stats-hero-init-intent-read-failed' };
+        }
+        if (raw === null) return { ok: true, intent: null };
+        let intent;
+        try { intent = JSON.parse(raw); } catch { return discard(chatId); }
+        return validHeroInitIntent(intent, chatId) ? { ok: true, intent } : discard(chatId);
     }
     function save(chatId, intent, { allowUpdate = false } = {}) {
         const before = read(chatId);

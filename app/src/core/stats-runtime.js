@@ -56,7 +56,8 @@ import {
 import { parseDiceCommand } from '../choices/dice-check.js';
 import { CURRENCY_CATEGORY, CURRENCY_DESCRIPTION, CURRENCY_INITIAL_FACTOR, currencyBalanceOf, normalizeCurrencyConfig, normalizeCurrencyRecord, normalizeCurrencySettlement } from '../scene/stats/stat-currency.js';
 import { buildHeroInitRequest, describeHeroInitFailure, heroInitRequestFailure, parseHeroInitReply } from '../scene/stats/stat-hero-init.js';
-import { currencyEditRecord, normalizeCurrencyEditInput } from '../scene/stats/stat-currency-edit.js';
+import { currencyEditRecord, currencyRevision, normalizeCurrencyEdit, normalizeCurrencyEditInput } from '../scene/stats/stat-currency-edit.js';
+import { createCurrencyConfigStore, overlayCurrency } from '../scene/stats/currency-config-store.js';
 import { createCurrencyEditIntents } from '../storage/currency-edit-intents.js';
 import { createHeroInitIntents } from '../storage/hero-init-intents.js';
 import { createCurrencyEditor } from './stats-currency-edit.js';
@@ -197,6 +198,8 @@ export function createStatsRuntime({
     traitCodexStore = null,
     // 来源过滤配置读取函数：用于判断当前最新楼层是否存在可见的 IGS 格式标签。
     sourceFilter = () => undefined,
+    // 当前聊天元数据 { data, save, verify? }：剧情货币配置以这里为准；缺省时退回只存数值表。
+    chatMetadata = () => null,
 } = {}) {
     const store = createChatStatsStore(getContext);
     let ledger = null;
@@ -261,6 +264,33 @@ export function createStatsRuntime({
     const ctx = () => { try { return getContext(); } catch (error) { return null; } };
     const messages = (c) => (c && Array.isArray(c.chat) ? c.chat : []);
     const diag = (code, extra = {}) => { diagnostics.push({ code, ...extra }); if (diagnostics.length > DIAG_MAX) diagnostics.shift(); };
+    const currencyMeta = createCurrencyConfigStore({ metadata: chatMetadata, chatId: () => chatIdOf(ctx()) });
+    let currencyMigrating = '';
+    // 数值日志合并结果叠加元数据里的货币配置；旧聊天元数据里还没有时，把表里的货币配置迁入一次。
+    function mergeLog(rows, options) {
+        const merged = mergeStatLog(rows, options);
+        const held = currencyMeta.read();
+        if (held.ok && !held.held && (merged.currency || merged.currencyEdit) && currencyMigrating !== options.chatId) {
+            const owner = options.chatId;
+            currencyMigrating = owner;
+            currencyMeta.put({ currency: merged.currency || null, edit: merged.currencyEdit || null }, { ifAbsent: true })
+                .then(result => { if (!result.ok) diag('stats-currency-meta-migrate-failed', { reason: result.reason }); })
+                .finally(() => { if (currencyMigrating === owner) currencyMigrating = ''; });
+        }
+        return overlayCurrency(merged, held, options.chatId);
+    }
+    // 内存里的货币配置与元数据不一致时写入元数据；返回写入承诺，无需写时返回 null。
+    function syncCurrencyMeta() {
+        const held = currencyMeta.read();
+        if (!held.ok || (!held.held && !currency && !currencyEdit)) return null;
+        const edit = normalizeCurrencyEdit(currencyEdit) || null;
+        if (held.held && currencyRevision(held.currency) === currencyRevision(currency)
+            && JSON.stringify(held.edit) === JSON.stringify(edit)) return null;
+        return currencyMeta.put({ currency, edit }).then(result => {
+            if (!result.ok && result.reason !== 'request-stale') diag('stats-currency-meta-save-failed', { reason: result.reason });
+            return result;
+        });
+    }
     // 同一事件内战斗开关只取一次（规格 §6）：事件入口 inEvent() 记下，出口清掉；事件之外每次现取。
     const combatOn = () => {
         if (eventCombat !== null) return eventCombat;
@@ -421,6 +451,15 @@ export function createStatsRuntime({
     }
 
     async function currencySaved(saved, record, alive) {
+        // 货币配置以元数据为准：等元数据落盘后核对，表只是镜像，镜像写失败下次差分再补。
+        if (!record && currencyMeta.writable()) {
+            try { if (saved) await saved; } catch { /* 镜像写入失败不影响配置 */ }
+            await currencyMeta.settled();
+            if (!alive()) return { ok: false, reason: 'request-stale' };
+            const held = currencyMeta.read();
+            return held.ok && held.held && currencyRevision(held.currency) === currencyRevision(currency)
+                ? { ok: true } : { ok: false, reason: 'stats-currency-save-unverified' };
+        }
         if (saved) await saved;
         if (!alive()) return { ok: false, reason: 'request-stale' };
         const t = tables();
@@ -428,7 +467,7 @@ export function createStatsRuntime({
         if (!read?.ok || !Array.isArray(read.stats)) return { ok: false, reason: 'stats-currency-save-unverified' };
         if (record) return read.stats.some((row) => row.id === record.id && JSON.stringify(row.payload) === JSON.stringify(record.payload))
             ? { ok: true } : { ok: false, reason: 'stats-currency-save-unverified' };
-        const restored = mergeStatLog(read.stats, { chatId: chatIdOf(ctx()), chat: messages(ctx()) });
+        const restored = mergeLog(read.stats, { chatId: chatIdOf(ctx()), chat: messages(ctx()) });
         return JSON.stringify(restored.currency) === JSON.stringify(currency)
             ? { ok: true } : { ok: false, reason: 'stats-currency-save-unverified' };
     }
@@ -682,11 +721,13 @@ export function createStatsRuntime({
         }
         if (!Array.isArray(rows.stats) || rows.layoutPending) {
             if (allowMissing) {
-                return { ok: true, layout: rows.layout === 'v2' ? 'v2' : 'legacy', currency: null, tableMissing: true };
+                const held = currencyMeta.read();
+                if (held.ok && held.held) currency = held.currency;
+                return { ok: true, layout: rows.layout === 'v2' ? 'v2' : 'legacy', currency: held.ok && held.held ? currency : null, tableMissing: true };
             }
             return { ok: false, stage: 'read', reason: rows.reason || 'stats-log-read-failed' };
         }
-        const merged = mergeStatLog(rows.stats, { chatId: chatIdOf(ctx()), chat: messages(ctx()) });
+        const merged = mergeLog(rows.stats, { chatId: chatIdOf(ctx()), chat: messages(ctx()) });
         if (merged.currencyEditError) return { ok: false, stage: 'edit', reason: merged.currencyEditError };
         currency = merged.currency || null;
         currencyEdit = merged.currencyEdit || null;
@@ -1570,7 +1611,7 @@ export function createStatsRuntime({
     const cacheKey = (t) => `${chatIdOf(ctx())}|${t && t.version !== undefined ? `v${t.version}` : `w${writes}`}`;
 
     const currencyEditor = createCurrencyEditor({
-        tables: () => tables(), inventory: inventoryOf, intents: editIntents,
+        tables: () => tables(), inventory: inventoryOf, intents: editIntents, meta: currencyMeta, merge: mergeLog,
         chatId: () => chatIdOf(ctx()), chat: () => messages(ctx()),
         adopt: merged => {
             currency = merged.currency || null;
@@ -1641,7 +1682,7 @@ export function createStatsRuntime({
         loadedKey = cacheKey(t);
         const c = ctx();
         if (Array.isArray(rows.stats)) {
-            const merged = mergeStatLog(rows.stats, { chatId, chat: messages(c) });
+            const merged = mergeLog(rows.stats, { chatId, chat: messages(c) });
             merged.diagnostics.forEach((d) => diag(d.code, d));
             if (merged.ledger) { adopt(merged); captureHeroBaseSnapshot(); return; }
         }
@@ -1760,6 +1801,7 @@ export function createStatsRuntime({
     function persist(extra = [], options = {}) {
         if (!ledger || blocked || unavailable) return options.generation
             ? Promise.resolve({ ok: false, reason: blocked || unavailable || 'stats-no-ledger' }) : null;
+        syncCurrencyMeta();
         const held = generationSave.pending();
         if (!held.ok || (held.intent && options.generation)) return Promise.resolve(held.ok
             ? { ok: false, reason: 'stats-generation-save-pending' } : held);
@@ -1999,7 +2041,7 @@ export function createStatsRuntime({
                         notified: catalog.notified || [], queue: catalog.queue || {},
                         baseline: new Map(baseline),
                     };
-                    const merged = mergeStatLog(result.rows, { chatId: chatIdOf(ctx()), chat: messages(ctx()) });
+                    const merged = mergeLog(result.rows, { chatId: chatIdOf(ctx()), chat: messages(ctx()) });
                     task.check();
                     adopt(merged);
                     const restoreKey = (key) => {

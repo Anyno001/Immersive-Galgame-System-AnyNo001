@@ -1,4 +1,5 @@
 import { normalizeAttributeRecord } from '../../combat/schema.js';
+import { commitMetadataKey, metadataSlot } from '../../host/chat-metadata-slot.js';
 
 // 不随楼层变化的属性底数（初始化、主角六维、NPC 六维）以 IGS 自己的聊天元数据为准；数据库表只是镜像。
 export const ATTRIBUTE_BASE_KEY = 'igsAttributeBase';
@@ -9,12 +10,7 @@ const fail = reason => ({ ok: false, reason });
 const stale = () => fail('request-stale');
 
 export function createAttributeBaseStore({ metadata, isCurrent }) {
-    const slot = () => {
-        let held = null;
-        try { held = metadata?.() || null; } catch { held = null; }
-        const data = held?.data;
-        return data && typeof data === 'object' && !Array.isArray(data) && typeof held.save === 'function' ? held : null;
-    };
+    const slot = () => metadataSlot(metadata);
 
     function read() {
         if (!isCurrent()) return stale();
@@ -41,32 +37,9 @@ export function createAttributeBaseStore({ metadata, isCurrent }) {
         if (!before.ok) return before;
         const known = new Set(before.rows.map(row => row.id));
         const added = [...new Map(records.filter(row => !known.has(row.id)).map(row => [row.id, row])).values()];
-        const previous = held.data[ATTRIBUTE_BASE_KEY];
         const next = { v: 1, migrated: true, rows: [...before.rows, ...added] };
-        held.data[ATTRIBUTE_BASE_KEY] = next;
-        try {
-            const saved = await held.save();
-            if (saved === false || saved?.ok === false) throw new Error('save-failed');
-        } catch {
-            if (held.data[ATTRIBUTE_BASE_KEY] === next) {
-                if (previous === undefined) delete held.data[ATTRIBUTE_BASE_KEY];
-                else held.data[ATTRIBUTE_BASE_KEY] = previous;
-            }
-            return fail('stats-attribute-base-save-failed');
-        }
-        if (!isCurrent() || held.data[ATTRIBUTE_BASE_KEY] !== next) return stale();
-        // 酒馆保存出错不一定报错；有读回能力时以服务器上的内容为准。
-        let stored = null;
-        try { stored = typeof held.verify === 'function' ? await held.verify(ATTRIBUTE_BASE_KEY, next) : null; } catch { stored = null; }
-        if (stored === false) {
-            if (held.data[ATTRIBUTE_BASE_KEY] === next) {
-                if (previous === undefined) delete held.data[ATTRIBUTE_BASE_KEY];
-                else held.data[ATTRIBUTE_BASE_KEY] = previous;
-            }
-            return fail('stats-attribute-base-save-failed');
-        }
-        if (!isCurrent() || held.data[ATTRIBUTE_BASE_KEY] !== next) return stale();
-        return { ok: true, written: added.map(row => row.id) };
+        const saved = await commitMetadataKey(held, ATTRIBUTE_BASE_KEY, next, { isCurrent, failReason: 'stats-attribute-base-save-failed' });
+        return saved.ok ? { ok: true, written: added.map(row => row.id) } : saved;
     }
 
     return { read, put, writable: () => Boolean(slot()) };
