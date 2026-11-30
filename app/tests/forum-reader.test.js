@@ -762,3 +762,90 @@ test('线程别名合并：names 里的别名作为独立条目出现时并入�
     assert.equal(moved.alias['李哪吒'], '龙崽');
     assert.equal(moved.alias['哪吒'], undefined);
 });
+
+test('论坛体推进新行：未变更的样式变量不重复写入，已有 ResizeObserver 时不重复同步量取布局', () => {
+    const { overlay, dom } = mountOverlay();
+    let observeCalls = 0;
+    dom.window.ResizeObserver = class {
+        observe() { observeCalls += 1; }
+        disconnect() {}
+    };
+    const dock = dom.window.document.createElement('div');
+    dock.className = 'igs-entry-dock';
+    overlay.append(dock);
+    const rows = [
+        { index: 0, kind: 'narr', text: '第一句。' },
+        { index: 1, kind: 'narr', text: '第二句。' },
+    ];
+    const plan = [{ start: 0, end: 1, id: 'Po123456', no: 1, time: '12:00', replies: [] }];
+    const baseView = {
+        floorKey: 'c:1', rows, plan, head: { title: '帖' }, board: '综合',
+        upto: 0, live: -1, settings: normalizeForumReaderSettings({ on: true, reveal: 'off' }),
+    };
+    syncForumReader(overlay, baseView);
+    const root = overlay.querySelector('#igs-forum-reader');
+    let styleWrites = 0;
+    let rectReads = 0;
+    const origSet = root.style.setProperty.bind(root.style);
+    root.style.setProperty = (...args) => { styleWrites += 1; return origSet(...args); };
+    const origRect = root.getBoundingClientRect.bind(root);
+    root.getBoundingClientRect = () => { rectReads += 1; return origRect(); };
+    syncForumReader(overlay, { ...baseView, upto: 1 });
+    assert.equal(styleWrites, 0);
+    assert.equal(rectReads, 0);
+    assert.ok(observeCalls >= 1);
+});
+
+test('表布局校验复用缓存解码，阅读器表格读取复用同 API 共享导出快照', async () => {
+    const { createIgsChatStore } = await import('../src/data/shujuku/igs-chat-store.js');
+    const { createReaderTableData } = await import('../src/data/shujuku/reader-table-data.js');
+    let exports = 0;
+    const listeners = new Set();
+    const sheetData = {
+        sheet_igscbledger: {
+            uid: 'sheet_igscbledger',
+            name: 'IGS战斗·日志',
+            content: [
+                ['row_id', '记录ID', '类型', '角色', '锚点', '时间', '分段', '载荷JSON'],
+                ['1', 'r1', 'battle-points', 'Hero', '', '1', '1/1', '{"amount":10}'],
+            ],
+        },
+    };
+    const api = {
+        exportTableAsJson() { exports += 1; return sheetData; },
+        registerTableUpdateCallback(fn) { listeners.add(fn); },
+        unregisterTableUpdateCallback(fn) { listeners.delete(fn); },
+        insertRow() { return true; },
+        getTableTemplate() { return {}; },
+        importTemplateFromData() { return { success: true }; },
+        refreshDataAndWorldbook() { return true; },
+    };
+    const store = createIgsChatStore({
+        api: () => api,
+        chatId: () => 'chat-cache-test',
+        evidence: () => ({ ok: true, exists: true }),
+    });
+    const held = store.get();
+    assert.equal(held.layout().layout, 'legacy');
+    const decodesAfterFirst = held.client.stats.decodes;
+    assert.equal(held.layout().layout, 'legacy');
+    assert.equal(held.raw.read({ kinds: ['ledger'] }).ok, true);
+    assert.equal(held.client.stats.decodes, decodesAfterFirst);
+    assert.equal(exports, 1);
+
+    const readerTables = createReaderTableData(() => api);
+    readerTables.useFloor('chat-cache-test|1');
+    assert.equal(readerTables.read().ok, true);
+    assert.equal(exports, 1);
+
+    // 显式失效后应穿透共享快照重新导出
+    readerTables.invalidate();
+    assert.equal(readerTables.read().ok, true);
+    assert.equal(exports, 2);
+
+    // 表更新回调应同时失效共享快照
+    for (const fn of listeners) fn(sheetData);
+    assert.equal(held.layout().layout, 'legacy');
+    assert.equal(exports, 3);
+    store.dispose();
+});

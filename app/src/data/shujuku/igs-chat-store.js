@@ -63,10 +63,12 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
         held.readiness = createTableReadiness({ client, chatId: id, generation, serial, isCurrent: valid });
         let confirmedLayout = null;
         let everConfirmedV2 = false;
+        let markedLayoutCache = null;
         // 宿主切聊天、重载数据库（清空为 {}），或角色卡首楼强行覆盖数据库模板与数据（清掉全部 IGS 表）时，
         // 释放旧内存锁存，避免后续读取被永久锁死在 igs-layout-conflict。
         const onHostTableUpdated = (data) => {
             if (!valid()) return;
+            markedLayoutCache = null;
             if (data && typeof data === 'object' && !Array.isArray(data)) {
                 const writingAny = legacy.isWriting() || modern.isWriting() || marker.isWriting();
                 if (Object.keys(data).length === 0 || (!writingAny && !hasAnyIgsSheetRows(data))) {
@@ -79,17 +81,26 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
                 subscriptions.add(() => client.unregisterCallback(onHostTableUpdated));
             }
         } catch { /* 无回调宿主走 not-ready / cleanEmpty 路径重置 */ }
+        const decodeCached = (kind, sheet, specs) => client.decodeKind(kind, sheet, specs);
+        const readProof = () => {
+            try { return evidence(id); } catch { return { ok: false, reason: 'igs-legacy-evidence-read-failed' }; }
+        };
         function layout(recoveryRecords = []) {
             if (!valid()) return stale();
             const loaded = client.readSheets();
             if (!valid()) return stale();
             if (!loaded.ok) {
+                markedLayoutCache = null;
                 if (loaded.reason === 'not-ready') confirmedLayout = null;
                 return stateOf(loaded);
             }
-            let proof;
-            try { proof = evidence(id); } catch { proof = { ok: false, reason: 'igs-legacy-evidence-read-failed' }; }
-            const result = resolveIgsLayout(loaded.sheets, proof, { recoveryRecords, cellMax });
+            const ver = client.version();
+            if (Array.isArray(recoveryRecords) && recoveryRecords.length === 0
+                && markedLayoutCache && markedLayoutCache.version === ver && markedLayoutCache.sheets === loaded.sheets
+                && confirmedLayout === 'v2') {
+                return markedLayoutCache.result;
+            }
+            const result = resolveIgsLayout(loaded.sheets, readProof, { recoveryRecords, cellMax, decode: decodeCached });
             if (!result.ok) return result;
             const writingAny = legacy.isWriting() || modern.isWriting() || marker.isWriting();
             // 若当前所有 IGS 新旧表均无数据行、无布局标记且非写入中：
@@ -101,11 +112,13 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
             const wipedV2 = (confirmedLayout === 'v2' || everConfirmedV2) && !result.marked && !result.hasRecords && !result.markerPending;
             if (wipedV2 && (!confirmedLayout || !writingAny)) {
                 confirmedLayout = null;
+                markedLayoutCache = null;
                 return { ok: true, status: 'ready', layout: 'v2', marked: false, markerPending: false,
                     hasRecords: false, hasEvidence: Boolean(result.hasEvidence), id: IGS_LAYOUT_ID };
             }
             if (confirmedLayout && cleanEmpty && !writingAny) {
                 confirmedLayout = null;
+                markedLayoutCache = null;
             }
             if (confirmedLayout && (result.layout !== confirmedLayout || (confirmedLayout === 'v2' && !result.marked))) {
                 return { ok: false, status: 'failed', reason: 'igs-layout-conflict' };
@@ -113,6 +126,9 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
             if ((result.layout === 'legacy' && result.hasRecords) || result.marked) {
                 confirmedLayout = result.layout;
                 if (result.layout === 'v2') everConfirmedV2 = true;
+            }
+            if (result.marked && confirmedLayout === 'v2' && recoveryRecords.length === 0) {
+                markedLayoutCache = { version: ver, sheets: loaded.sheets, result };
             }
             return result;
         }

@@ -203,11 +203,13 @@ function reportSceneRow(overlay, scroll) {
     if (scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 4) {
         const box = scroll.getBoundingClientRect();
         const mid = box.top + box.height / 2;
-        index = Number(rows[0].dataset.index);
-        for (const row of rows) {
-            if (row.getBoundingClientRect().top > mid) break;
-            index = Number(row.dataset.index);
+        let lo = 0, hi = rows.length - 1, hit = 0;
+        while (lo <= hi) {
+            const m = (lo + hi) >> 1;
+            if (rows[m].getBoundingClientRect().top <= mid) { hit = m; lo = m + 1; }
+            else hi = m - 1;
         }
+        index = Number(rows[hit].dataset.index);
     }
     if (index !== s.sceneRow) { s.sceneRow = index; s.view.onSceneRow(index); }
 }
@@ -535,58 +537,68 @@ function syncAliasCard(overlay, root, view) {
     }
 }
 
-// 入口坞（通知铃铛等）在论坛模式下横排进顶栏：顶栏文字从坞的右缘之后开始。坞的入口增减时跟着重量。
+const setStyleVar = (node, name, value) => {
+    if (value) { if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value); }
+    else if (node.style.getPropertyValue(name)) node.style.removeProperty(name);
+};
+
+// 入口坞（通知铃铛等）与底部输入框尺寸通过 ResizeObserver 同步，避免每次推进文字触发强制同步布局。
 const dockWatch = new WeakMap();
 function syncDockGap(overlay, root) {
     const dock = overlay.querySelector('.igs-entry-dock');
+    const dialog = overlay.querySelector('#igs-dialog');
+    const win = winOf(overlay);
+    const hasRO = typeof win.ResizeObserver === 'function';
+    const prev = dockWatch.get(root);
+    if (hasRO && prev && prev.dock === dock && prev.dialog === dialog) return;
     const measure = () => {
         const box = root.getBoundingClientRect();
         const r = dock && dock.isConnected ? dock.getBoundingClientRect() : null;
         const gap = r && r.width > 0 ? `${Math.ceil(r.right - box.left + 8)}px` : '';
-        if (gap) { if (root.style.getPropertyValue('--igs-fm-dock') !== gap) root.style.setProperty('--igs-fm-dock', gap); }
-        else root.style.removeProperty('--igs-fm-dock');
+        setStyleVar(root, '--igs-fm-dock', gap);
+        const foot = dialog && dialog.isConnected && dialog.offsetHeight > 0 ? `${dialog.offsetHeight}px` : '';
+        if (foot) { setStyleVar(root, '--igs-log-foot', foot); setStyleVar(overlay, '--igs-log-foot', foot); }
     };
     measure();
-    const win = winOf(overlay);
-    const prev = dockWatch.get(root);
-    if (prev && prev.dock === dock) return;
     if (prev) prev.observer.disconnect();
-    if (!dock || typeof win.ResizeObserver !== 'function') { dockWatch.delete(root); return; }
+    if (!hasRO || (!dock && !dialog)) { dockWatch.delete(root); return; }
     const observer = new win.ResizeObserver(measure);
-    observer.observe(dock);
-    dockWatch.set(root, { dock, observer });
+    if (dock) observer.observe(dock);
+    if (dialog) observer.observe(dialog);
+    dockWatch.set(root, { dock, dialog, observer });
 }
 
 function applyAttrs(overlay, root, view) {
     const set = (name, value, node = root) => { if (node.getAttribute(name) !== value) node.setAttribute(name, value); };
+    const del = (name, node = root) => { if (node.hasAttribute(name)) node.removeAttribute(name); };
     const st = view.settings;
-    overlay.removeAttribute('data-igs-log-skin');
-    if (view.hidden) set('data-hidden', ''); else root.removeAttribute('data-hidden');
-    root.style.setProperty('--igs-fm-fs', `${st.fontSize}px`);
-    root.style.setProperty('--igs-fm-lh', String(st.lineHeight / 100));
-    root.style.setProperty('--igs-fm-gap', `${st.paraGap}px`);
-    root.style.setProperty('--igs-fm-edge', `${FORUM_EDGE_PX[st.edge] || 12}px`);
-    if (st.sayInk === 'name') set('data-say-ink', 'name'); else root.removeAttribute('data-say-ink');
-    if (st.narrIndent) set('data-indent', ''); else root.removeAttribute('data-indent');
+    del('data-igs-log-skin', overlay);
+    if (view.hidden) set('data-hidden', ''); else del('data-hidden');
+    setStyleVar(root, '--igs-fm-fs', `${st.fontSize}px`);
+    setStyleVar(root, '--igs-fm-lh', String(st.lineHeight / 100));
+    setStyleVar(root, '--igs-fm-gap', `${st.paraGap}px`);
+    setStyleVar(root, '--igs-fm-edge', `${FORUM_EDGE_PX[st.edge] || 12}px`);
+    if (st.sayInk === 'name') set('data-say-ink', 'name'); else del('data-say-ink');
+    if (st.narrIndent) set('data-indent', ''); else del('data-indent');
     const systemDark = overlay.ownerDocument.defaultView?.matchMedia?.('(prefers-color-scheme: dark)').matches === true;
     const colors = forumPaletteColors(st.palette, st.mode, systemDark);
     // AC娘是黑线条透明图：深色下垫一小块实色浅底（圆角、紧贴图片），浅色下直接叠在配色底上不加底。
     const acDark = st.mode === 'dark' || (st.mode === 'auto' && systemDark);
-    root.style.setProperty('--igs-fm-ac-bg', acDark ? '#e8e4da' : 'none');
-    root.style.setProperty('--igs-fm-ac-pad', acDark ? '2px' : '0px');
-    for (const key of FORUM_PALETTE_KEYS) root.style.setProperty('--igs-fm-' + key, colors[key]);
-    overlay.style.setProperty('--igs-fm-main-ink', colors.main);
-    overlay.style.setProperty('--igs-fm-card-ink', colors.card);
+    setStyleVar(root, '--igs-fm-ac-bg', acDark ? '#e8e4da' : 'none');
+    setStyleVar(root, '--igs-fm-ac-pad', acDark ? '2px' : '0px');
+    for (const key of FORUM_PALETTE_KEYS) setStyleVar(root, '--igs-fm-' + key, colors[key]);
+    setStyleVar(overlay, '--igs-fm-main-ink', colors.main);
+    setStyleVar(overlay, '--igs-fm-card-ink', colors.card);
     // 全屏输入框与发送键复用纵向模式的 --igs-log-* 变量，这里换成论坛配色。
     const cardRgb = /^#([0-9a-f]{6})$/i.exec(colors.card);
-    if (cardRgb) overlay.style.setProperty('--igs-log-veil', [0, 2, 4].map((i) => parseInt(cardRgb[1].slice(i, i + 2), 16)).join(' '));
-    overlay.style.setProperty('--igs-log-plate', colors.card2);
-    overlay.style.setProperty('--igs-log-ink', colors.body);
-    overlay.style.setProperty('--igs-log-sub', colors.sub);
-    overlay.style.setProperty('--igs-log-line', colors.line);
-    overlay.style.setProperty('--igs-log-acc', colors.main);
+    if (cardRgb) setStyleVar(overlay, '--igs-log-veil', [0, 2, 4].map((i) => parseInt(cardRgb[1].slice(i, i + 2), 16)).join(' '));
+    setStyleVar(overlay, '--igs-log-plate', colors.card2);
+    setStyleVar(overlay, '--igs-log-ink', colors.body);
+    setStyleVar(overlay, '--igs-log-sub', colors.sub);
+    setStyleVar(overlay, '--igs-log-line', colors.line);
+    setStyleVar(overlay, '--igs-log-acc', colors.main);
     const fonts = view.fonts || {};
-    if (fonts.text) root.style.setProperty('--igs-fm-font', fonts.text); else root.style.removeProperty('--igs-fm-font');
+    setStyleVar(root, '--igs-fm-font', fonts.text || '');
     const bar = root.querySelector('.igs-fm-bar');
     const barKey = `${view.threadNo || ''}|${view.board || ''}`;
     if (bar && bar.dataset.key !== barKey) {
@@ -594,9 +606,6 @@ function applyAttrs(overlay, root, view) {
         bar.innerHTML = (view.threadNo ? `<div class="igs-fm-bar-no">No.${esc(view.threadNo)}</div>` : '') + `<div class="igs-fm-bar-board">${esc(view.board || '')}</div>`;
     }
     syncDockGap(overlay, root);
-    const dialog = overlay.querySelector('#igs-dialog');
-    const foot = dialog && dialog.offsetHeight > 0 ? `${dialog.offsetHeight}px` : '';
-    if (foot) { root.style.setProperty('--igs-log-foot', foot); overlay.style.setProperty('--igs-log-foot', foot); }
 }
 
 // 论坛纸面不透明，盖住时舞台整体暂停；双击隐藏或选项弹出时纸面透明，要放开舞台。
