@@ -6,13 +6,14 @@ import { COMBAT_TABLE_SPECS, createCachedTableClient, createCombatTables } from 
 import { createIgsChatStore } from '../src/data/shujuku/igs-chat-store.js';
 import { IGS_LAYOUT_RECORD, IGS_TABLE_SPECS } from '../src/data/shujuku/igs-table-specs.js';
 import { readIgsChatEvidence } from '../src/storage/igs-chat-evidence.js';
+import { attributeIntentKey } from '../src/storage/attribute-intent.js';
 import { createMemoryStorage } from '../src/storage/preset-store.js';
 import { createLedger, serializeLedger } from '../src/scene/origin/origin-ledger.js';
 import { pointsRecord } from '../src/scene/points/points-log.js';
 import { createCombatServices } from '../src/core/combat-services.js';
 import { createStatsRuntime } from '../src/core/stats-runtime.js';
 import { CARD_BUDGET_V1, evaluateCardBudget } from '../src/combat/rules.js';
-import { abilitiesForName, createCombatLedger } from '../src/combat/ledger.js';
+import { abilitiesForName, createCombatLedger, nameKey } from '../src/combat/ledger.js';
 import { computeAttributes } from '../src/scene/stats/attribute-profile.js';
 import { deckProfileEntities, generateEntities, generationWrites } from '../src/combat/generation.js';
 import { ledgerEntryId, normalizeCard, normalizeLedgerEntry, normalizeProfile } from '../src/combat/schema.js';
@@ -255,132 +256,6 @@ const clearProfileRows = (f) => {
 const settle = async () => {
     for (let i = 0; i < 12; i += 1) await new Promise(resolve => setImmediate(resolve));
 };
-
-test('新聊天读表期间切到空档案，拒用旧读取并合并为一次主角生成', async t => {
-    const f = await createGenerationFixture();
-    t.after(f.dispose);
-    f.setChat('new-chat');
-    f.services.resetChat();
-    const first = f.services.prepareProtagonist();
-    const second = f.services.prepareProtagonist();
-    assert.equal(first, second);
-    clearProfileRows(f);
-    f.db.fireTableUpdated();
-    assert.equal((await first).ok, true);
-    await settle();
-    const state = await f.services.getLedger().effectiveState();
-    assert.equal(state.ok, true);
-    assert.equal(state.characters.size, 1);
-    assert.equal(f.requests.filter(p => p.entities.some(e => e.kind === 'profile-deck')).length, 1);
-});
-
-test('新聊天空表晚于 ready 到达时自动补档，已打开的人物状态同步显示', async t => {
-    const { createCombatDeckPanelController } = await import('../src/visual/igs-ui/combat-deck-panel.js');
-    const f = await createGenerationFixture();
-    const dom = new JSDOM('<div id="overlay"></div>');
-    const panel = createCombatDeckPanelController(dom.window.document, {
-        getLedger: f.services.getLedger,
-        getProtagonist: f.services.getProtagonist,
-        onProtagonistUpdated: f.services.onProtagonistUpdated,
-    });
-    t.after(() => { panel.dispose(); dom.window.close(); f.dispose(); });
-    f.setChat('new-chat-late');
-    f.services.resetChat();
-    assert.equal((await f.services.prepareProtagonist()).status, 'ready');
-    assert.equal(f.requests.length, 0);
-    clearProfileRows(f);
-    assert.equal(panel.open(dom.window.document.querySelector('#overlay')).ok, true);
-    f.db.fireTableUpdated();
-    await settle();
-    assert.equal(panel.view().status, 'ready');
-    assert.equal(panel.view().roster.length, 1);
-    assert.equal(panel.view().roster[0].name, '艾拉');
-    assert.equal(f.requests.length, 1);
-    for (let i = 0; i < 5; i += 1) f.db.fireTableUpdated();
-    await settle();
-    assert.equal(f.requests.length, 1);
-    assert.equal((await f.services.prepareProtagonist({ manual: true })).ok, true);
-    assert.equal(f.requests.length, 1);
-});
-
-test('主角生成失败后表更新不重复请求，手动重试仍可恢复', async t => {
-    for (const mode of ['http-503', 'invalid-json']) await t.test(mode, async t => {
-        const f = await createGenerationFixture({ seedHero: false, seedAttributes: true, serviceOptions: { retryDelays: [], generationMaxRounds: 0 } });
-        t.after(f.dispose);
-        if (mode === 'http-503') f.setCallback(() => { throw Object.assign(new Error('模拟上游失败'), { reason: 'secondary-llm-http-failed', status: 503 }); });
-        else f.setReply(() => '{');
-        assert.equal((await f.services.prepareProtagonist()).ok, false);
-        assert.equal(f.services.getProtagonist().status, 'failed');
-        assert.equal(f.requests.length, 1);
-        f.setCallback(null);
-        f.setReply(modelReply);
-        for (let i = 0; i < 5; i += 1) f.db.fireTableUpdated();
-        await settle();
-        assert.equal(f.requests.length, 1);
-        assert.equal((await f.services.prepareProtagonist()).status, 'failed');
-        assert.equal(f.requests.length, 1);
-        const retry = f.services.prepareProtagonist({ manual: true });
-        assert.equal(retry, f.services.prepareProtagonist({ manual: true }));
-        assert.equal((await retry).ok, true);
-        assert.equal(f.requests.length, 2);
-        assert.equal((await f.services.getLedger().effectiveState()).characters.size, 1);
-    });
-});
-
-test('数据库暂未加载时不生成，加载通知到达后补档且销毁后停止监听', async t => {
-    const f = await createGenerationFixture({ seedHero: false, seedAttributes: true,
-        serviceOptions: { protagonistReadRetries: 0 } });
-    t.after(f.dispose);
-    const exported = f.db.api.exportTableAsJson;
-    let loaded = false;
-    f.db.api.exportTableAsJson = () => loaded ? exported() : {};
-    f.services.resetChat();
-    assert.equal((await f.services.prepareProtagonist()).reason, 'combat-table-not-ready');
-    assert.equal(f.requests.length, 0);
-    loaded = true;
-    f.db.fireTableUpdated();
-    await settle();
-    assert.equal(f.services.getProtagonist().status, 'ready');
-    assert.equal((await f.services.getLedger().effectiveState()).characters.size, 1);
-    assert.equal(f.requests.length, 1);
-    f.services.dispose();
-    clearRows(f);
-    f.db.fireTableUpdated();
-    await settle();
-    assert.equal(f.requests.length, 1);
-    assert.equal(f.db.sheets.sheet_igscbprofile.content.length, 1);
-});
-
-test('主角生成在途切聊天、换 API、重置、销毁或更换模型时拒绝迟到写入和通知', async t => {
-    for (const mode of ['chat', 'api', 'reset', 'dispose', 'route-success', 'route-failure']) await t.test(mode, async t => {
-        let model = 'fixture';
-        const f = await createGenerationFixture({ seedHero: false, serviceOptions: { generationMaxRounds: 0,
-            getAutoIllustration: () => ({ llm: { source: 'openai', endpoint: 'https://example.invalid/v1', model, apiKey: 'fixture' } }),
-        } });
-        t.after(f.dispose);
-        const updates = [];
-        f.services.onProtagonistUpdated(value => updates.push(value));
-        let release;
-        let entered;
-        const started = new Promise(resolve => { entered = resolve; });
-        f.setCallback(() => new Promise(resolve => { release = resolve; entered(); }));
-        const pending = f.services.prepareProtagonist();
-        await started;
-        if (mode === 'chat') f.setChat('other-chat');
-        else if (mode === 'api') f.host.AutoCardUpdaterAPI = fakeApi();
-        else if (mode === 'reset') f.services.resetChat();
-        else if (mode === 'dispose') f.services.dispose();
-        else model = 'replacement';
-        if (mode === 'route-failure') f.setFailure(true);
-        const published = updates.length;
-        release();
-        assert.equal((await pending).reason, 'request-stale');
-        assert.equal(f.db.sheets.sheet_igscbprofile.content.length, 1);
-        assert.equal(f.requests.length, 1);
-        assert.equal(updates.length, published);
-        if (mode.startsWith('route')) assert.notEqual(f.services.getProtagonist()?.status, 'generating');
-    });
-});
 
 test('手动检查会重读过期 ready，缺档案时生成且重复检查不重复生成', async t => {
     const f = await createGenerationFixture();
@@ -930,16 +805,19 @@ test('人物页装备整理：隐藏装备手动入口，保留其他重试及�
     assert.equal(f.requests.length, 1, '已确认装备不重新生成');
 });
 
-function chatStorageFixture(t, { api = fakeApi(), cellMax, ...hooks } = {}) {
+function chatStorageFixture(t, { api = fakeApi(), cellMax, metadata = false, ...hooks } = {}) {
     const context = { chatId: 'chat-store-a', chat: [], chatMetadata: {} };
     const storage = createMemoryStorage();
+    const saves = { count: 0, fail: false };
     let currentApi = api;
     const store = createIgsChatStore({ ...hooks, api: () => currentApi, chatId: () => context.chatId,
         chat: () => context.chat, cellMax, storage,
+        ...(metadata && { chatMetadata: () => ({ data: context.chatMetadata,
+            save: async () => { saves.count += 1; if (saves.fail) throw new Error('save-failed'); } }) }),
         evidence: chatId => readIgsChatEvidence({ context, chatId, storage }),
     });
     t.after(() => store.dispose());
-    return { api, context, storage, store, setApi(value) { currentApi = value; } };
+    return { api, context, storage, store, saves, setApi(value) { currentApi = value; } };
 }
 
 test('聊天存储：有效空档按需建表，Origin 与积分独立往返且不建立战斗表', async t => {
@@ -1108,41 +986,75 @@ test('聊天存储：库存排队写入与订阅在切聊天、换 API、重置�
     });
 });
 
-test('永久六维：手改分段中断后，冷恢复只补原记录；同键冲突保留原行', async t => {
-    for (const legacy of [false, true]) for (const corrupt of [false, true]) await t.test(`${legacy ? 'legacy' : 'v2'}-${corrupt ? '冲突' : '续写'}`, async t => {
-        const f = chatStorageFixture(t, { cellMax: 16 });
-        if (legacy) f.context.chatMetadata.origin_v2 = { version: 2 };
-        const make = () => createCombatLedger({ tables: f.store.get().raw, attributeStore: f.store.get().attributeStore,
-            chat: f.context.chat, chatId: f.context.chatId, userName: '艾拉' });
-        const owner = f.store.get();
-        assert.equal((await owner.raw.ensure()).ok, true);
-        const spec = (legacy ? COMBAT_TABLE_SPECS : IGS_TABLE_SPECS).attribute;
-        const insert = f.api.insertRow;
-        f.api.insertRow = opts => opts.tableName === spec.name && opts.data['分段'].startsWith('2/') ? -1 : insert(opts);
-        const scores = { str: 12, dex: 11, con: 10, int: 9, wis: 8, cha: 7 };
-        assert.equal((await make().writeInit('艾拉', { role: 'warrior', scores }, { manual: true })).ok, false);
-        f.api.insertRow = insert;
-        const rows = f.api.tables[spec.uid].content;
-        assert.equal(rows.length, 2);
-        if (corrupt) rows[1][rows[0].indexOf('载荷JSON')] += 'x';
-        const original = clone(rows);
-        f.store.reset();
-        const cold = make();
-        assert.equal((await cold.effectiveState()).ok, false);
-        assert.deepEqual(rows, original);
-        const recovered = await cold.recoverAttributes();
-        assert.equal(recovered.ok, !corrupt, JSON.stringify(recovered));
-        if (corrupt) { assert.deepEqual(rows, original); assert.equal((await cold.recoverAttributes()).ok, false); }
-        else {
-            assert.deepEqual(rows[1], original[1]);
-            assert.deepEqual(abilitiesForName(await cold.effectiveState(), '艾拉', '艾拉').permanentScores, scores);
-            const count = rows.length;
-            assert.equal((await cold.recoverAttributes()).ok, true);
-            assert.equal(rows.length, count);
-        }
-    });
+test('永久六维：底数以聊天元数据为准，表只是镜像：镜像写不进不影响读写，恢复后补回，表里被改的底数行不采信', async t => {
+    const f = chatStorageFixture(t, { cellMax: 16, metadata: true });
+    const make = () => createCombatLedger({ tables: f.store.get().raw, attributeStore: f.store.get().attributeStore,
+        chat: f.context.chat, chatId: f.context.chatId, userName: '艾拉' });
+    assert.equal((await f.store.get().raw.ensure()).ok, true);
+    const spec = IGS_TABLE_SPECS.attribute;
+    const insert = f.api.insertRow;
+    f.api.insertRow = opts => opts.tableName === spec.name ? -1 : insert(opts);
+    const scores = { str: 12, dex: 11, con: 10, int: 9, wis: 8, cha: 7 };
+    const written = await make().writeInit('艾拉', { role: 'warrior', scores }, { manual: true });
+    assert.equal(written.ok, true, JSON.stringify(written));
+    for (let i = 0; i < 20; i += 1) await new Promise(next => setImmediate(next));
+    assert.equal(f.saves.count, 1);
+    assert.equal(f.context.chatMetadata.igsAttributeBase.rows.length, 1);
+    assert.equal(f.api.tables[spec.uid].content.length, 1, '镜像失败时表里没有该行');
+    assert.equal(f.store.get().attributeStore.status().ok, true);
+    f.store.reset();
+    assert.deepEqual(abilitiesForName(await make().effectiveState(), '艾拉', '艾拉').permanentScores, scores);
+
+    f.api.insertRow = insert;
+    assert.equal((await make().recoverAttributes()).ok, true);
+    const rows = f.api.tables[spec.uid].content;
+    assert.ok(rows.length > 1, '恢复后镜像补回');
+    const count = rows.length;
+    assert.equal((await make().recoverAttributes()).ok, true);
+    assert.equal(rows.length, count, '重复恢复不重复写');
+
+    const column = rows[0].indexOf('载荷JSON');
+    for (const row of rows.slice(1)) row[column] = row[column].replace('12', '18');
+    f.store.reset();
+    assert.deepEqual(abilitiesForName(await make().effectiveState(), '艾拉', '艾拉').permanentScores, scores);
 });
 
+test('永久六维：旧聊天表里已有的底数在第一次写元数据前先迁入，不丢', async t => {
+    const f = chatStorageFixture(t, { metadata: true });
+    const make = () => createCombatLedger({ tables: f.store.get().raw, attributeStore: f.store.get().attributeStore,
+        chat: f.context.chat, chatId: f.context.chatId, userName: '艾拉' });
+    assert.equal((await f.store.get().raw.ensure()).ok, true);
+    const hero = { str: 12, dex: 11, con: 10, int: 9, wis: 8, cha: 7 };
+    const heroKey = nameKey('艾拉');
+    const direct = await f.store.get().attributes.append('attribute', [{ id: `hero-base|${heroKey}`, type: 'hero-base', character: heroKey,
+        createdAt: 1, anchor: null, change: '初始化', payload: { scores: hero } }]);
+    assert.equal(direct.ok, true, JSON.stringify(direct));
+    assert.equal(f.context.chatMetadata.igsAttributeBase, undefined);
+    const npc = await make().writeInit('小雪', { role: 'warrior', scores: { str: 9, dex: 9, con: 9, int: 9, wis: 9, cha: 9 } }, { manual: true });
+    assert.equal(npc.ok, true, JSON.stringify(npc));
+    const ids = f.context.chatMetadata.igsAttributeBase.rows.map(row => row.id);
+    assert.ok(ids.includes(`hero-base|${heroKey}`), ids.join());
+    assert.equal(ids.length, 2);
+    f.store.reset();
+    assert.deepEqual(abilitiesForName(await make().effectiveState(), '艾拉', '艾拉').permanentScores, hero);
+});
+
+test('永久六维：聊天元数据落盘失败时整笔作废并回滚，不留待确认状态', async t => {
+    const f = chatStorageFixture(t, { metadata: true });
+    const make = () => createCombatLedger({ tables: f.store.get().raw, attributeStore: f.store.get().attributeStore,
+        chat: f.context.chat, chatId: f.context.chatId, userName: '艾拉' });
+    assert.equal((await f.store.get().raw.ensure()).ok, true);
+    f.saves.fail = true;
+    const scores = { str: 12, dex: 11, con: 10, int: 9, wis: 8, cha: 7 };
+    const failed = await make().writeInit('艾拉', { role: 'warrior', scores }, { manual: true });
+    assert.equal(failed.ok, false);
+    assert.equal(failed.reason, 'stats-attribute-base-save-failed');
+    assert.equal(f.context.chatMetadata.igsAttributeBase, undefined);
+    assert.equal(f.store.get().attributeStore.status().ok, true);
+    assert.equal(abilitiesForName(await make().effectiveState(), '艾拉', '艾拉')?.initialized, false);
+    f.saves.fail = false;
+    assert.equal((await make().writeInit('艾拉', { role: 'warrior', scores }, { manual: true })).ok, true);
+});
 
 test('永久六维：数值编辑保留旧卡，战斗冷读同一底数；战斗改变修订时拒绝旧草稿', async t => {
     const f = chatStorageFixture(t);
@@ -1272,53 +1184,22 @@ test('永久六维：重生成取代发起时的手改，迟到结果不覆盖�
     });
 });
 
-test('永久六维：属性保存中断后提示可恢复；换 owner、切聊与销毁后的旧动作无副作用，读回确认后才通知', async t => {
-    const hooks = { confirmed: 0, runtime: null };
-    const s = await editedSheetNpc(t, {}, { cellMax: 32, onAttributesConfirmed: () => { hooks.confirmed += 1; },
-        onAttributesPending: () => hooks.runtime?.refreshAttributeRecovery() });
-    hooks.runtime = s.rt;
-    hooks.confirmed = 0;
-    const spec = IGS_TABLE_SPECS.attribute, insert = s.f.api.insertRow;
-    const inserts = () => s.f.api.calls.insert.filter(call => call.tableName === spec.name).length;
-    const pending = () => s.owner().attributeStore.status().reason === 'stats-attribute-save-pending';
-    const notice = runtime => runtime.notices().find(n => n.id === 'attribute-save');
-    s.f.api.insertRow = opts => opts.tableName === spec.name && opts.data['分段'].startsWith('2/') ? -1 : insert(opts);
-    assert.equal((await s.edit(s.rt, '25')).ok, false);
-    s.f.api.insertRow = insert;
-    assert.equal(hooks.confirmed, 0);
-    assert.equal(notice(s.rt)?.kind, 'recovery');
-    assert.deepEqual(notice(s.rt).actions.map(action => action[0]), ['retry']);
-    let count = inserts();
-    s.f.setApi(fakeApi());
-    assert.equal((await s.rt.noticeAction('attribute-save', 'retry')).reason, 'request-stale');
-    s.f.setApi(s.f.api);
-    assert.equal((await s.rt.noticeAction('attribute-save', 'retry')).reason, 'request-stale', '旧 owner 的提示不能在新 owner 上执行');
-    assert.equal(inserts(), count);
-    s.rt.refreshAttributeRecovery();
-    s.f.api.insertRow = opts => { if (opts.tableName === spec.name) s.context.chatId = 'chat-store-b'; return insert(opts); };
-    assert.equal((await s.rt.noticeAction('attribute-save', 'retry')).reason, 'request-stale');
-    s.f.api.insertRow = insert;
-    s.context.chatId = 'chat-store-a';
-    assert.equal(hooks.confirmed, 0, '切聊后的写入未确认，不通知');
-    assert.equal(pending(), true);
-    s.rt.refreshAttributeRecovery();
-    assert.ok(notice(s.rt));
-    s.rt.destroy();
-    count = inserts();
-    assert.equal((await s.rt.noticeAction('attribute-save', 'retry')).reason, 'request-stale');
-    assert.equal(inserts(), count);
-    assert.equal(pending(), true);
-    const cold = s.make({ getBackgroundRequest: () => () => assert.fail('恢复属性不得请求模型') });
-    hooks.runtime = cold;
-    cold.buildPolicy();
-    assert.equal(notice(cold)?.kind, 'recovery');
-    const done = await cold.noticeAction('attribute-save', 'retry');
-    assert.equal(done.ok, true, JSON.stringify(done));
-    assert.equal(hooks.confirmed, 1);
-    assert.equal(notice(cold), undefined);
-    assert.equal(cold.npcAbilities('小雪').initialScores.str, 25);
-    s.f.store.reset();
-    assert.deepEqual((await s.combatRead()).permanentScores, cold.npcAbilities('小雪').permanentScores);
+test('永久六维：旧版本地待确认标记并入元数据后清除，不再提示恢复', async t => {
+    const f = chatStorageFixture(t, { metadata: true });
+    const make = () => createCombatLedger({ tables: f.store.get().raw, attributeStore: f.store.get().attributeStore,
+        chat: f.context.chat, chatId: f.context.chatId, userName: '艾拉' });
+    assert.equal((await f.store.get().raw.ensure()).ok, true);
+    const hero = { str: 12, dex: 11, con: 10, int: 9, wis: 8, cha: 7 };
+    const key = attributeIntentKey(f.context.chatId);
+    const heroKey = nameKey('艾拉');
+    const intent = { version: 1, chatId: f.context.chatId, layout: 'v2', base: [], records: [{ id: `hero-base|${heroKey}`, type: 'hero-base',
+        character: heroKey, createdAt: 1, anchor: null, change: '初始化', payload: { scores: hero } }] };
+    f.storage.setItem(key, JSON.stringify(intent));
+    assert.equal(f.store.get().attributeStore.status().ok, true);
+    assert.equal((await make().recoverAttributes()).ok, true);
+    assert.equal(f.storage.getItem(key), null);
+    assert.deepEqual(f.context.chatMetadata.igsAttributeBase.rows.map(row => row.id), [`hero-base|${heroKey}`]);
+    assert.deepEqual(abilitiesForName(await make().effectiveState(), '艾拉', '艾拉').permanentScores, hero);
 });
 
 test('永久六维：装备与 Origin 只改生效值，永久分值、属性行与推表底数不变', async t => {

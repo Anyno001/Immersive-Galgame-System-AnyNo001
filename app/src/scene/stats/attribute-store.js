@@ -1,32 +1,26 @@
 import { normalizeAttributeRecord } from '../../combat/schema.js';
+import { isBaseRecord, mergeAttributeRows } from './attribute-base-store.js';
 
 const fail = reason => ({ ok: false, reason });
 const conflict = () => fail('stats-attribute-conflict');
 const stamp = row => JSON.stringify(row);
 const baseOf = (rows, targets) => rows.filter(row => !targets.has(row.id)).map(stamp).sort();
 
-// 只读校验也用于战斗冷回放；仅显式恢复可为残段提供证据。
-export function readAttributeRows(snapshot, tables, records = []) {
+// 属性表只是镜像：读取时跳过不合规的行，不因残段或外部改动整体失败；浮动行丢了由下次扫描补，底数行以 IGS 元数据为准。
+export function readAttributeRows(snapshot) {
     if (!snapshot?.ok) return snapshot || fail('stats-attribute-read-failed');
     if (!Array.isArray(snapshot.attribute)) return fail('combat-attribute-table-missing');
-    const proof = records.map(record => ({ kind: 'attribute', record }));
-    for (const issue of snapshot.diagnostics || []) {
-        if (issue.kind !== 'attribute') continue;
-        const record = records.find(row => row.id === issue.key);
-        if (!record || issue.code !== 'combat-row-segment-incomplete' || !tables.matchesIncomplete('attribute', record, proof))
-            return { ...fail('stats-attribute-record-invalid'), diagnostics: [issue] };
-    }
     const rows = [], ids = new Set();
     for (const raw of snapshot.attribute) {
         const parsed = normalizeAttributeRecord(raw);
-        if (!parsed.ok || ids.has(parsed.value.id)) return fail('stats-attribute-record-invalid');
+        if (!parsed.ok || ids.has(parsed.value.id)) continue;
         ids.add(parsed.value.id);
         rows.push(parsed.value);
     }
     return { ok: true, rows, layout: snapshot.layout };
 }
 
-export function createAttributeStore({ tables, chatId, journal, isCurrent, onConfirmed, onPending }) {
+export function createAttributeStore({ tables, base, journal, isCurrent, onConfirmed }) {
     let tail = Promise.resolve();
     const serial = task => {
         const run = tail.then(task, task);
@@ -35,86 +29,89 @@ export function createAttributeStore({ tables, chatId, journal, isCurrent, onCon
     };
     const current = options => isCurrent() && !options?.signal?.aborted && (!options?.shouldStart || options.shouldStart() === true);
     const stale = () => fail('request-stale');
-    function status() {
-        if (!isCurrent()) return stale();
-        const pending = journal.read();
-        return pending.ok && pending.intent ? { ...fail('stats-attribute-save-pending'), operation: JSON.stringify(pending.intent.records.map(row => row.id)) } : pending;
-    }
-    function inspect(records = []) {
-        tables.client.invalidate();
-        const snapshot = tables.read({ recoveryRecords: records.map(record => ({ kind: 'attribute', record })) });
-        if (snapshot.layoutPending) return fail('igs-layout-unconfirmed');
-        return readAttributeRows(snapshot, tables, records);
-    }
-    function compare(view, intent) {
-        if (!view.ok) return view;
-        const targets = new Map(intent.records.map(row => [row.id, row]));
-        if (intent.layout !== view.layout || stamp(baseOf(view.rows, targets)) !== stamp(intent.base)) return conflict();
-        const present = [];
-        for (const row of view.rows) {
-            if (!targets.has(row.id)) continue;
-            if (stamp(row) !== stamp(targets.get(row.id))) return conflict();
-            present.push(row.id);
-            targets.delete(row.id);
-        }
-        return { ok: true, present, missing: [...targets.values()] };
-    }
-    async function finish(intent, options, recovery) {
-        const alive = () => current(options);
-        const proof = recovery ? intent.records : [];
-        const ensureMissingTable = async (view) => {
-            if (view.ok || (view.reason !== 'igs-layout-unconfirmed' && view.reason !== 'combat-attribute-table-missing')
-                || typeof tables.ensure !== 'function') return view;
-            const made = await tables.ensure({
-                shouldStart: alive,
-                signal: options?.signal,
-                recoveryRecords: proof.map(record => ({ kind: 'attribute', record })),
-            });
-            if (!alive()) return stale();
-            return made?.ok ? inspect(proof) : made || view;
+    let reconcileQueued = false;
+
+    const status = () => (isCurrent() ? { ok: true } : stale());
+
+    // 把表里读到的属性行并入 IGS 底数；读不到元数据时退回只看表。
+    function merge(snapshot) {
+        if (!snapshot?.ok || !Array.isArray(snapshot.attribute)) return snapshot;
+        const held = base.read();
+        if (!held.ok && held.reason !== 'stats-attribute-base-unavailable') return held;
+        return {
+            ...snapshot,
+            attribute: held.ok ? mergeAttributeRows(snapshot.attribute, held) : snapshot.attribute,
+            diagnostics: (snapshot.diagnostics || []).filter(issue => issue.kind !== 'attribute'),
         };
-        for (let attempt = 0; attempt < 2; attempt += 1) {
-            if (!alive()) return stale();
-            let view = await ensureMissingTable(inspect(proof));
-            if (!alive()) return stale();
-            const before = compare(view, intent);
-            if (!before.ok) return before;
-            let result = { ok: true, written: [], rejected: [], pending: [] };
-            if (before.missing.length) result = await tables.append('attribute', before.missing, {
-                shouldStart: alive, signal: options?.signal, retainOnFailure: false, recoverSegments: recovery,
-                recoveryRecords: proof.map(record => ({ kind: 'attribute', record })),
-            });
-            if (!alive()) return stale();
-            const afterView = inspect();
-            if (attempt === 0 && !afterView.ok
-                && (afterView.reason === 'igs-layout-unconfirmed' || afterView.reason === 'combat-attribute-table-missing')
-                && typeof tables.ensure === 'function') {
-                continue;
-            }
-            const after = compare(afterView, intent);
-            if (!after.ok || after.missing.length) return !result.ok ? result : !after.ok ? after : fail('stats-attribute-write-unverified');
-            if (!alive()) return stale();
-            const cleared = journal.replace(intent, null);
-            if (!cleared.ok) return cleared;
-            if (alive()) onConfirmed?.();
-            return { ...result, ok: true, present: before.present };
-        }
-        return fail('stats-attribute-write-unverified');
     }
+
+    function inspect() {
+        tables.client.invalidate();
+        const snapshot = tables.read();
+        if (snapshot.layoutPending) return fail('igs-layout-unconfirmed');
+        const view = readAttributeRows(merge(snapshot));
+        if (view.ok) queueReconcile();
+        return view;
+    }
+
+    async function mirror(rows, options) {
+        if (!rows.length) return { ok: true, written: [], present: [], rejected: [], pending: [] };
+        return tables.append('attribute', rows, {
+            shouldStart: () => current(options), signal: options?.signal, retainOnFailure: false, recoverSegments: true,
+            recoveryRecords: rows.map(record => ({ kind: 'attribute', record })),
+        });
+    }
+
+    // 迁入必须先于第一次写入元数据：写入会把聊天标为“已迁移”，之后表里的旧底数行不再参与。
+    // 旧版本地待确认标记里的底数记录一并带入，带入后清除标记；浮动行由下次扫描补。
+    async function migrate() {
+        const held = base.read();
+        if (!held.ok) return held;
+        if (held.migrated) return { ok: true };
+        tables.client.invalidate();
+        const snapshot = tables.read();
+        if (!snapshot.ok || snapshot.layoutPending || !Array.isArray(snapshot.attribute)) return fail('combat-attribute-table-missing');
+        const gathered = snapshot.attribute.map(raw => normalizeAttributeRecord(raw)).filter(parsed => parsed.ok && isBaseRecord(parsed.value))
+            .map(parsed => parsed.value);
+        const legacy = journal?.read();
+        const intent = legacy?.ok ? legacy.intent : null;
+        if (intent) gathered.push(...intent.records.filter(isBaseRecord));
+        if (!gathered.length) return { ok: true, skipped: true };
+        const saved = await base.put(gathered);
+        if (!saved.ok) return saved;
+        if (intent) journal.replace(intent, null);
+        return { ok: true };
+    }
+
+    // 迁入旧数据，并把元数据里有、表里缺的底数行补回镜像表；补不上时返回 false，下次读取再试。
+    async function reconcile() {
+        if (!isCurrent() || !base.read().ok) return false;
+        if (!(await migrate()).ok) return false;
+        tables.client.invalidate();
+        const snapshot = tables.read();
+        const known = base.read();
+        if (!snapshot.ok || snapshot.layoutPending || !Array.isArray(snapshot.attribute) || !known.ok) return false;
+        const have = new Set(snapshot.attribute.map(raw => raw?.id));
+        const result = await mirror(known.rows.filter(row => !have.has(row.id)));
+        return result.ok === true;
+    }
+    function queueReconcile() {
+        if (reconcileQueued || !base.writable()) return;
+        reconcileQueued = true;
+        serial(reconcile).then(settled => { if (!settled) reconcileQueued = false; }, () => { reconcileQueued = false; });
+    }
+
     function recover(options) {
         return serial(async () => {
             if (!current(options)) return stale();
-            const saved = journal.read();
-            if (!saved.ok) return saved;
-            if (options?.operation !== undefined && (!saved.intent || JSON.stringify(saved.intent.records.map(row => row.id)) !== options.operation)) return stale();
-            return saved.intent ? finish(saved.intent, options, true) : inspect();
+            await reconcile();
+            return inspect();
         });
     }
+
     function append(input, options = {}) {
         return serial(async () => {
             if (!current(options)) return stale();
-            const ready = status();
-            if (!ready.ok) return ready;
             const view = inspect();
             if (!view.ok) return view;
             const existing = new Map(view.rows.map(row => [row.id, row]));
@@ -129,15 +126,28 @@ export function createAttributeStore({ tables, chatId, journal, isCurrent, onCon
                 } else { records.push(row); existing.set(row.id, row); }
             }
             if (!records.length) return { ok: true, written: [], present, pending: [], rejected: [] };
-            const base = baseOf(view.rows, new Set());
-            if (options.expectedRows && stamp(baseOf(options.expectedRows, new Set())) !== stamp(base)) return conflict();
+            if (options.expectedRows && stamp(baseOf(options.expectedRows, new Set())) !== stamp(baseOf(view.rows, new Set()))) return conflict();
             if (!current(options)) return stale();
-            const intent = { version: 1, chatId, layout: view.layout, records, base };
-            const saved = journal.replace(null, intent);
-            if (!saved.ok) return saved;
-            try { return await finish(intent, options, false); }
-            finally { if (isCurrent() && status().reason === 'stats-attribute-save-pending') onPending?.(); }
+            const own = base.writable() ? records.filter(isBaseRecord) : [];
+            const floor = records.filter(row => !own.includes(row));
+            const written = [];
+            if (own.length) {
+                const moved = await migrate();
+                const saved = moved.ok ? await base.put(own) : moved;
+                if (!saved.ok) {
+                    tables.client.invalidate();
+                    return { ...saved, written: [], pending: [], rejected: [] };
+                }
+                written.push(...saved.written);
+                tables.client.invalidate();
+            }
+            let result = { ok: true, written: [], present: [], rejected: [], pending: [] };
+            if (floor.length) result = await mirror(floor, options);
+            if (current(options) && (written.length || result.written?.length)) onConfirmed?.();
+            if (own.length) serial(() => mirror(own)).then(done => { if (done.ok !== true) reconcileQueued = false; }, () => { reconcileQueued = false; });
+            return { ...result, ok: result.ok === true, written: [...written, ...(result.written || [])], present: [...present, ...(result.present || [])] };
         });
     }
-    return { status, read() { const s = status(); return s.ok ? inspect() : s; }, append, recover };
+
+    return { status, merge, read() { const s = status(); return s.ok ? inspect() : s; }, append, recover };
 }

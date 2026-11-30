@@ -7,6 +7,7 @@ import { createOriginStore } from './origin-store.js';
 import { createPointsStore } from './points-store.js';
 import { createAttributeIntent } from '../../storage/attribute-intent.js';
 import { createAttributeStore } from '../../scene/stats/attribute-store.js';
+import { createAttributeBaseStore } from '../../scene/stats/attribute-base-store.js';
 import { createAttributeAccess } from '../../scene/stats/attribute-access.js';
 import { sheetBasesOf, sheetDropsOf } from '../../scene/stats/stat-persist.js';
 
@@ -31,7 +32,7 @@ const hasAnyIgsSheetRows = (data) => {
         && Array.isArray(sheet.content) && sheet.content.length > 1);
 };
 
-export function createIgsChatStore({ api, chatId, chat = () => [], userName = () => '', sourceFilter = () => undefined, evidence, storage, cellMax, onAttributesConfirmed, onAttributesPending }) {
+export function createIgsChatStore({ api, chatId, chat = () => [], userName = () => '', sourceFilter = () => undefined, evidence, storage, cellMax, chatMetadata = () => null, onAttributesConfirmed }) {
     let owner = null, generation = 0, disposed = false, tail = Promise.resolve();
     const serial = task => {
         const run = tail.then(task, task);
@@ -285,8 +286,10 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
         const combatTables = tables(['profile', 'ledger', 'attribute']);
         held.stats = tables(['stats']);
         function readCharacters(options) {
-            const raw = combatTables.read(options);
-            if (!raw.ok || !Array.isArray(raw.attribute)) return raw;
+            const read = combatTables.read(options);
+            if (!read.ok || !Array.isArray(read.attribute)) return read;
+            const raw = held.attributeStore.merge(read);
+            if (!raw.ok) return raw;
             const log = held.stats.read();
             if (!log.ok) return log;
             if (log.diagnostics.length) return { ok: false, reason: 'stats-sheet-log-invalid', diagnostics: log.diagnostics };
@@ -317,9 +320,10 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
             clearGenerationHandoff: () => client.clearGenerationHandoff(),
         };
         held.attributes = tables(['attribute']);
-        held.attributeStore = createAttributeStore({ tables: held.attributes, chatId: id,
+        held.attributeStore = createAttributeStore({ tables: held.attributes,
+            base: createAttributeBaseStore({ metadata: chatMetadata, isCurrent: valid }),
             journal: createAttributeIntent(storage, id), isCurrent: valid,
-            onConfirmed: () => onAttributesConfirmed?.(held), onPending: () => onAttributesPending?.(held) });
+            onConfirmed: () => onAttributesConfirmed?.(held) });
         held.attributeAccess = createAttributeAccess({ store: held.attributeStore, read: readAttributesSnapshot,
             ensure: options => held.attributes.ensure(options),
             inventory: held.inventory, client, chat, userName, sourceFilter, chatId: id });

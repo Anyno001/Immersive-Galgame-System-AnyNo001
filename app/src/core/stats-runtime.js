@@ -719,13 +719,7 @@ export function createStatsRuntime({
 
     async function ensureHeroAttributeReadable(access, heroName, alive) {
         if (!alive()) return { ok: false, stage: 'read', reason: 'request-stale' };
-        let st = access.status();
-        if (!st.ok && st.reason === 'stats-attribute-save-pending' && typeof access.recover === 'function') {
-            const rec = await access.recover({ shouldStart: alive });
-            if (!alive()) return { ok: false, stage: 'read', reason: 'request-stale' };
-            if (rec?.ok) refreshAttributeRecovery();
-            st = access.status();
-        }
+        const st = access.status();
         if (!st.ok) return { ...st, stage: 'read' };
         let read = access.readHero(heroName);
         if (!read.ok && (read.reason === 'combat-attribute-table-missing' || read.reason === 'igs-layout-unconfirmed')) {

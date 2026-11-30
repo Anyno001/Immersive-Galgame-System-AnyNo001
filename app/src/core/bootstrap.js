@@ -1,3 +1,4 @@
+import { readSavedChatMetadata } from '../host/saved-chat-metadata.js';
 import { normalizePromptEntries, resolveEntryPlacement } from '../scene/prompt-entries.js';
 import { createMediaRuntime } from '../media/media-runtime.js';
 import { createPublicApi, attachPublicApi, detachPublicApi } from '../api/public-api.js';
@@ -114,7 +115,7 @@ import { applyCombatRuleModifiers, combatExpansionEnabled, combatCooldownFloorsO
 import { mergeCheckInputs, resolveCheckRollsSegment } from '../scene/check-rolls.js';
 import { isMatteUnlocked } from '../media/matte-unlock.js';
 
-const IGS_VERSION = '0.41.48';
+const IGS_VERSION = '0.41.49';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -487,7 +488,15 @@ export function bootstrapIGS(options = {}) {
     const chatStore = createIgsChatStore({
         storage: storageLike,
         onAttributesConfirmed: owner => { scheduleStatsChanged(owner); prepareCombatProtagonist(); },
-        onAttributesPending: () => app.statsRuntime?.refreshAttributeRecovery(),
+        chatMetadata: () => {
+            const context = resolveTavernContext();
+            return context?.chatMetadata && typeof context.saveMetadata === 'function'
+                ? { data: context.chatMetadata, save: () => context.saveMetadata(),
+                    verify: async (key, expected) => {
+                        const saved = await readSavedChatMetadata(context, globalObject.fetch?.bind(globalObject));
+                        return saved ? JSON.stringify(saved[key]) === JSON.stringify(expected) : null;
+                    } } : null;
+        },
         api: () => globalObject.AutoCardUpdaterAPI || null,
         chatId: () => String(illustrationMessageHost.getChatId?.() || ''),
         userName: () => illustrationMessageHost.getUserName?.() || '',
