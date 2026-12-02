@@ -94,3 +94,17 @@ test('弹窗外放订阅后按类型调用 toastr，取消订阅后不再弹', (
     off();
     assert.equal(handler, null);
 });
+
+import { buildStatsPrompt, DEFAULT_STAT_PROMPTS } from '../src/scene/stats/stat-prompt.js';
+import { createStatsState } from '../src/scene/stats/stat-state.js';
+
+test('战斗扩展没开时默认标签段不带 rel、stat、heal，开了才带；用户改写过标签段则照原文', () => {
+    const off = buildStatsPrompt(createStatsState(), { combatOn: false }).content;
+    assert.ok(off.includes('igs-stat:favor'));
+    assert.ok(!off.includes('igs-combat:rel') && !off.includes('igs-combat:heal') && !off.includes('igs-combat:stat'));
+    assert.ok(!off.includes('成长与生命'));
+    const on = buildStatsPrompt(createStatsState(), { combatOn: true }).content;
+    assert.ok(on.includes('igs-combat:rel') && on.includes('igs-combat:heal'));
+    const custom = buildStatsPrompt(createStatsState(), { combatOn: false, prompts: { tags: `${DEFAULT_STAT_PROMPTS.tags}\n自定义` } }).content;
+    assert.ok(custom.includes('igs-combat:rel') && custom.includes('自定义'));
+});

@@ -382,7 +382,9 @@ export function buildStatsPrompt(state, opts = {}) {
         const rule = text.replace('尚未针对主角的误会，以及主角自己的心意，都不写。', '尚未针对主角的误会都不写；主角自己的心意用 my 标签记。');
         return rule.includes('\n生活（') ? rule.replace('\n生活（', `\n${line}\n生活（`) : `${rule}\n${line}`;
     };
-    push('tags', heroTags(fillTemplate(prompts.tags, {
+    // 战斗扩展没开时，默认标签段里的战斗标签（rel、stat、heal）不发；用户改写过标签段则按其原文。
+    const tagsTemplate = !opts.combatOn && prompts.tags === DEFAULT_STAT_PROMPTS.tags ? BASE_PROMPTS.tags : prompts.tags;
+    push('tags', heroTags(fillTemplate(tagsTemplate, {
         好感档位: FAVOR_PROMPT_GROUPS.map((g) => `${g.label}：${g.words.join('/')}`).join('；'), 压力强度: STRESS_STRENGTHS.join('/'), 强度: FAVOR_STRENGTHS.join('/'), 好感强度: FAVOR_STRENGTHS.join('/'), 体力档位: STAMINA_EVENTS.join('/'), 金钱档位: MONEY_TIERS.join('/'), 伤势档位: HURT_TIERS.join('/'),
     }, diagnostics)) + [...conditionalTagLines(state, opts), ...fameTagLines(opts.fameBars), ...strainTagLines(state), STATUS_TAG_LINE(opts.worlds)].map((line) => `\n${line}`).join('') + (opts.nsfw ? `\n${DESIRE_TAG_LINE}` : '') + (opts.nsfw && opts.intimateCost && opts.intimateCost !== 'off' ? `\n${INTIMATE_TAG_LINE}` : ''));
     if (opts.combatOn) push('combat', combatSegmentText(prompts, opts, diagnostics));

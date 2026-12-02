@@ -119,7 +119,7 @@ import { attachPopupToasts } from './popup-toasts.js';
 import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
 import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
 
-const IGS_VERSION = '0.41.56';
+const IGS_VERSION = '0.41.57';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -846,9 +846,12 @@ export function bootstrapIGS(options = {}) {
     publicApi = createPublicApi(app);
     // QR 按钮经 loader 直接调用此入口，失败时 loader 只写控制台，表现为点击无反应；失败原因在此提示。
     const openLatestAny = publicApi.openLatestAvailable;
-    const openLatestQuiet = (...args) => (noChatOpen(globalObject)
-        ? (notifyOpenFailure(globalObject, 'no-chat'), Promise.resolve({ ok: false, reason: 'no-chat', notified: true }))
-        : openLatestAny(...args));
+    // 隐藏模式（只用设置器和状态栏、不开阅读器）：QR、魔杖等所有「打开阅读器」的入口一律改开设置器。
+    const openLatestQuiet = (...args) => (isPopupBridgeOn(globalObject)
+        ? Promise.resolve(publicApi.openSettings({})).then(() => ({ ok: true, reason: 'settings-instead' }))
+        : noChatOpen(globalObject)
+            ? (notifyOpenFailure(globalObject, 'no-chat'), Promise.resolve({ ok: false, reason: 'no-chat', notified: true }))
+            : openLatestAny(...args));
     publicApi.openLatestAvailable = (...args) => Promise.resolve()
         .then(() => openLatestQuiet(...args))
         .then((result) => {
@@ -866,7 +869,7 @@ export function bootstrapIGS(options = {}) {
         media,
         version: app.version,
         label: '沉浸式Galgame系统',
-        open: (mode) => (isPopupBridgeOn(globalObject) ? publicApi.openSettings({}) : openLatestQuiet(mode)),
+        open: (mode) => openLatestQuiet(mode),
         resolveMode: () => {
             const snapshot = publicApi.getUnifiedSettings({});
             return snapshot && (snapshot.readerMode || snapshot.bridge && snapshot.bridge.openMode) || 'pc';
