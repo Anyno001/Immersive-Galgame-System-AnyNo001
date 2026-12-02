@@ -1,5 +1,6 @@
 import { handleTtsVoiceLibraryAction } from './tts-voice-library-actions.js';
 import { isMatteUnlocked } from '../../media/matte-unlock.js';
+import { isPopupBridgeOn, tryTogglePopupBridge } from '../../media/popup-bridge-unlock.js';
 import { BUILD_CUSTOM_MAX, BUILD_PICK_SLOTS, normalizeBuild, pickCandidates, validCustomSkillName } from '../../scene/stats/stat-build.js';
 import { BASE_ATTRIBUTES } from '../../scene/stats/stat-state.js';
 
@@ -1162,6 +1163,12 @@ export async function handleSettingsAction(action, ctx) {
     }
 
     // 主界面写在角色卡上的对话框皮肤：清掉后这张卡回到全局「对话框风格」。
+    if (normalizedAction === 'popup-bridge-off') {
+        const hostGlobal = options.global || globalThis;
+        if (isPopupBridgeOn(hostGlobal)) tryTogglePopupBridge('空山新雨', hostGlobal);
+        return rerenderSettings();
+    }
+
     if (normalizedAction === 'card-dialog-skin-clear') {
         if (settingsState.asyncState && settingsState.asyncState.assetScopeKey) delete draftAssetLibrary(settingsState).dialogSkin;
         return rerenderSettings();

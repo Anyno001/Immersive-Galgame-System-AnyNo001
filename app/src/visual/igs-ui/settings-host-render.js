@@ -96,6 +96,7 @@ import { renderPromptEntryFields } from './prompt-entries-fields.js';
 import { getLastPromptReport } from '../../scene/prompt-triggers.js';
 import { resolveRenderQuality } from './render-quality.js';
 import { isMatteUnlocked } from '../../media/matte-unlock.js';
+import { isPopupBridgeOn } from '../../media/popup-bridge-unlock.js';
 
 // 这几个分类的页面按当前角色卡显示（适配世界、本卡对话框风格提示、仪表盘现状）。
 const READER_SCOPE_CATEGORIES = new Set(['dash', 'style', 'text', 'ui', 'perf', 'sound']);
@@ -951,7 +952,12 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             get shortcutsField() { return renderShortcutSettings(reader.shortcuts, hostGlobal, asyncState); },
             ...sectionResetPlaceholders(),
             get openModeField() { return openModeHtml(); },
-            get settingsToggles() { return checkbox('bridge.showToasts', bridge.showToasts, '显示提示弹窗'); },
+            get settingsToggles() {
+                const hiddenMode = isPopupBridgeOn(hostGlobal)
+                    ? '<div class="igs-source-filter-note">数值状态栏（隐藏模式）已开启：最新一楼末尾显示好感与主角数值，数值提示以普通弹窗弹出（随上方「显示提示弹窗」），魔杖入口直接打开设置器。<button type="button" class="igs-settings-action" data-action="popup-bridge-off">关闭隐藏模式</button></div>'
+                    : '';
+                return checkbox('bridge.showToasts', bridge.showToasts, '显示提示弹窗') + hiddenMode;
+            },
             get fontSizeField() { return field('readerSettings.fontSize', '字体大小', selectInput('readerSettings.fontSize', reader.fontSize, [12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30].map((n) => [n, `${n}px`]))); },
             get dialogFontWeightField() { return field('readerSettings.dialogFontWeight', '对话框字重', selectInput('readerSettings.dialogFontWeight', reader.dialogFontWeight == null ? 'null' : reader.dialogFontWeight, [['null', '跟随当前样式'], [300, '细体'], [400, '常规'], [500, '中等'], [700, '粗体']])); },
             // 文字增强是开关（借分段点击写值：开=硬描边，关=off），开了才出现种类和三个参数。
