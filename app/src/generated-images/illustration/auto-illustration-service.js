@@ -1370,7 +1370,7 @@ export function createAutoIllustrationService(deps) {
 
     async function rerollFloor(messageId) {
         const s = settings();
-        if (!s.nsfwEnabled && !s.interludeEnabled) return { ok: true, reason: 'disabled' };
+        if (!s.nsfwEnabled && !s.interludeEnabled && !commPhotoMode()) return { ok: true, reason: 'disabled' };
         const floor = withAnyFloor(messageHost.readFloor(messageId), true);
         if (!floor || !floor.isAi || !floor.chatId || !floor.text.trim()) return { ok: true, reason: 'not-eligible' };
         const key = floorKeyOf(floor);
