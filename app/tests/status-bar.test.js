@@ -50,3 +50,23 @@ test('正则同步：写入、幂等、关闭时移除，其它正则保留', as
     assert.equal((await syncStatusBarRegex(false, host)).changed, true);
     assert.deepEqual(list, [{ id: 'other' }]);
 });
+
+import { popupToastLines, attachPopupToasts } from '../src/core/popup-toasts.js';
+
+test('弹窗外放事件换成普通提示：好感、检定、生图失败各一条，成功的生图不弹', () => {
+    const fx = { toasts: [{ target: '沈清辞', delta: 4 }, { target: '顾长风', delta: -9 }], growth: [], stages: [], keys: [] };
+    assert.deepEqual(popupToastLines({ kind: 'stats-fx', fx }).map((l) => l.text), ['沈清辞 好感 +4', '顾长风 好感 −9']);
+    assert.equal(popupToastLines({ kind: 'check', detail: { kind: 'check', actor: '我', attribute: '潜行', tier: '成功', roll: 12, target: 40, success: true } })[0].type, 'success');
+    assert.equal(popupToastLines({ kind: 'image', ok: false, error: '超时' })[0].type, 'error');
+    assert.deepEqual(popupToastLines({ kind: 'image', ok: true }), []);
+});
+
+test('弹窗外放订阅后按类型调用 toastr，取消订阅后不再弹', () => {
+    const calls = [];
+    let handler;
+    const off = attachPopupToasts({ subscribe: (h) => { handler = h; return () => { handler = null; }; }, global: { toastr: { info: (t) => calls.push(t) } } });
+    handler({ kind: 'notice', text: '一行提示' });
+    assert.deepEqual(calls, ['一行提示']);
+    off();
+    assert.equal(handler, null);
+});

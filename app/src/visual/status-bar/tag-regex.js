@@ -1,7 +1,7 @@
 // 数值状态栏的酒馆显示正则：把正文里的 [igs-stat:…] 标签（半角、全角括号都认）在显示层换成一个空的小节点，
 // 标签原文不进页面、不影响发给模型的提示词；状态栏脚本再把这些小节点收走并画成状态栏。
 // 含引号或尖括号的标签不匹配（避免弄坏 data 属性），保持原样显示。
-// 只处理最近 5 层（深度 0 到 4），更早的楼保持原文，减轻渲染负担。
+// 正则不限楼层深度（与插图标记正则一致）；渲染负担由状态栏脚本控制，只扫描、绘制最近 5 层。
 import { getTavernHelper } from '../../host/tavern-helper-adapter.js';
 
 export const STATUS_BAR_REGEX_ID = 'igs-status-bar-tags';
@@ -30,8 +30,8 @@ export function statusBarRegex() {
         replace_string: STATUS_BAR_REPLACE,
         source: { user_input: false, ai_output: true, slash_command: false, world_info: false },
         destination: { display: true, prompt: false },
-        min_depth: 0,
-        max_depth: 4,
+        min_depth: null,
+        max_depth: null,
     };
 }
 

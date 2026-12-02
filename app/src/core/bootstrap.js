@@ -115,11 +115,12 @@ import { applyCombatRuleModifiers, combatExpansionEnabled, combatCooldownFloorsO
 import { mergeCheckInputs, resolveCheckRollsSegment } from '../scene/check-rolls.js';
 import { isMatteUnlocked } from '../media/matte-unlock.js';
 import { createPopupBridge } from './popup-bridge.js';
+import { attachPopupToasts } from './popup-toasts.js';
 import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
 import { createStatusBarHost } from '../visual/status-bar/host.js';
 import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
 
-const IGS_VERSION = '0.41.53';
+const IGS_VERSION = '0.41.54';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -1272,6 +1273,7 @@ export function bootstrapIGS(options = {}) {
     state.combatProtagonistOff = combatServices.onProtagonistUpdated((value) => {
         if (value?.status === 'ready') scheduleStatsChanged();
     });
+    const popupToastsOff = attachPopupToasts({ subscribe: (handler) => popupBridge.subscribe(handler), global: globalObject });
     // 数值状态栏（隐藏模式，与弹窗外放同一个开关）：开着时注入显示正则收起 [igs-stat] 标签，并在最新 AI 楼末尾画状态栏。
     const statusBarHost = createStatusBarHost({
         global: globalObject,
@@ -1283,10 +1285,14 @@ export function bootstrapIGS(options = {}) {
         if (state.destroyed) return;
         const on = isPopupBridgeOn(globalObject);
         if (on) statusBarHost.start(); else statusBarHost.stop();
-        syncStatusBarRegex(on, globalObject).catch(() => {});
+        if (on === lastStatusBarOn) return;
+        lastStatusBarOn = on;
+        syncStatusBarRegex(on, globalObject).then((result) => console.info('[IGS 状态栏]', on ? '开启' : '关闭', result), () => {});
     };
+    let lastStatusBarOn = null;
     try { globalObject.addEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ }
-    state.statusBarOff = () => { try { globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ } statusBarHost.stop(); };
+    state.statusBarOff = () => { popupToastsOff(); globalObject.clearInterval(statusBarPoll);  try { globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ } statusBarHost.stop(); };
+    const statusBarPoll = globalObject.setInterval(syncStatusBar, 2000);
     syncStatusBar();
     // 状态栏关闭时阅读器直接丢弃；开启时把好感、成长、阶段变化接到现有飘字。
     state.statsFxOff = events.on('igs:stats-fx', (fx) => { try { popupBridge.emit('stats-fx', { fx }); } catch (error) { /* */ } try { app.igsUi && typeof app.igsUi.playStatsFeedback === 'function' && app.igsUi.playStatsFeedback(fx); } catch (error) { /* 反馈出错不影响结算 */ } });
