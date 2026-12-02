@@ -57,6 +57,7 @@ import { CROWD_STYLE_TEXT } from './crowd-fx.js';
 import { LOG_READER_STYLE_TEXT } from './log-reader-style.js';
 import { CHAT_READER_STYLE_TEXT } from './chat-reader-style.js';
 import { FORUM_READER_STYLE_TEXT } from './forum-reader-style.js';
+import { COMM_READER_STYLE_TEXT } from './comm-reader-style.js';
 
 import { SETTINGS_THEME_OPTIONS, getSettingsThemePalette } from './settings-theme.js';
 import { STATUS_HUD_PHONE_MEDIA } from '../../data/shujuku/status-hud-model.js';
@@ -101,6 +102,7 @@ export const ORIGINAL_READER_TOOLBAR_BUTTONS = Object.freeze([
     { id: 'log-mode', group: 'view', title: '纵向阅读模式：关', html: ORIGINAL_READER_ICONS.logModeOff },
     { id: 'chat-mode', group: 'view', title: '线上聊天模式：关', html: ORIGINAL_READER_ICONS.chatModeOff },
     { id: 'forum-mode', group: 'view', title: '论坛体模式：关', html: ORIGINAL_READER_ICONS.forumModeOff },
+    { id: 'comm-mode', group: 'view', title: '通讯模式：关', html: ORIGINAL_READER_ICONS.commModeOff },
     { id: 'live2d-settings', group: 'view', title: 'Live2D 角色绑定', html: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M8 1 15 5v6l-7 4-7-4V5Zm0 0v14M1 5l7 4 7-4"/></svg>' },
     { id: 'sprite-edit', group: 'view', title: '调整立绘', html: ORIGINAL_READER_ICONS.spriteEdit },
     // 人物状态：只在卡牌战斗扩展开启时显示（applyToolbarState 按设置隐藏），打开与资料菜单「人物状态」项同一面板。
@@ -509,6 +511,7 @@ ${STAGE_PAUSE_STYLE_TEXT}
 ${LOG_READER_STYLE_TEXT}
 ${CHAT_READER_STYLE_TEXT}
 ${FORUM_READER_STYLE_TEXT}
+${COMM_READER_STYLE_TEXT}
 `.trim();
 
 const ORIGINAL_READER_HTML = `

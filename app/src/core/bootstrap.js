@@ -119,7 +119,7 @@ import { attachPopupToasts } from './popup-toasts.js';
 import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
 import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
 
-const IGS_VERSION = '0.41.63';
+const IGS_VERSION = '0.41.64';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -287,6 +287,11 @@ export function bootstrapIGS(options = {}) {
         const bridge = peekBridge();
         return String(resolveLegacyReaderMode(undefined, state.legacyIgs && state.legacyIgs.displayMode, bridge) || bridge.openMode || 'pc');
     };
+    // 通讯模式开着且没屏蔽生图：照片标签是出图触发点（见 auto-illustration-service.js 的 commPhotoMode）。
+    const commPhotoNow = () => {
+        const comm = ((getUnifiedSettingsSnapshot() || {}).readerSettings || {}).commReader;
+        return comm && comm.on === true && comm.noImages !== true ? { rate: comm.photoRate } : null;
+    };
     const illustrationService = options.illustrationService || createAutoIllustrationService({
         messageHost: illustrationMessageHost,
         llm: secondaryLlm,
@@ -294,6 +299,7 @@ export function bootstrapIGS(options = {}) {
         store: illustrationStore,
         mediaCache,
         getSettings: () => readImageBridge().autoIllustration,
+        getCommPhoto: commPhotoNow,
         getReaderMode: readerModeNow,
         getViewport: () => readCgViewport(globalObject, readerModeNow()),
         getSceneAssets: () => sceneAssetsNow(readImageBridge().sceneAssets),
@@ -705,7 +711,7 @@ export function bootstrapIGS(options = {}) {
         getIllustrationSource: (messageId) => illustrationMessageHost.readFloor(messageId),
         getIllustrationUrl: (query) => illustrationService.getIllustrationUrl(query),
         illustrations: illustrationService,
-        isIllustrationEnabled: () => { const cfg = readImageBridge().autoIllustration || {}; return Boolean(cfg.nsfwEnabled || cfg.interludeEnabled); },
+        isIllustrationEnabled: () => { const cfg = readImageBridge().autoIllustration || {}; return Boolean(cfg.nsfwEnabled || cfg.interludeEnabled || commPhotoNow()); },
         onIllustrationUpdated: (handler) => events.on(ILLUSTRATION_UPDATED_EVENT, handler),
         onIllustrationProgress: (handler) => events.on(ILLUSTRATION_PROGRESS_EVENT, handler),
         onImageActivity: (handler) => events.on(IMAGE_ACTIVITY_EVENT, handler),

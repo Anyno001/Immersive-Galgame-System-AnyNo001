@@ -15,6 +15,8 @@ import { FORUM_PALETTES } from './forum-reader-palettes.js';
 import { FORUM_PER_POST_MAX, FORUM_PER_POST_MIN } from './forum-reader-settings.js';
 import { renderForumRegistryFields } from './forum-reader-fields.js';
 import { FORUM_FX_GROUPS } from './forum-fx-block.js';
+import { COMM_SKIN_LIST } from './comm-reader-settings.js';
+import { commDefaultPromptText } from './comm-reader-lines.js';
 
 // 纵向阅读模式的头像样式：按钮图标画出底框外形；破框的头从底框里伸出来（底框淡色、头实色）。
 const AVATAR_ICON = (plate) => `<svg viewBox="0 0 24 24" focusable="false">${plate}</svg>`;
@@ -213,6 +215,35 @@ export function renderFxFeatureFields(reader, more = collapsible, fontOptions = 
         + collapsible('forum-anke-prompt', '安科提示词', field(`${p}.forumReader.ankePromptRule`, '安科提示词', textareaInput(`${p}.forumReader.ankePromptRule`, fr.ankePromptRule || forumAnkePromptText(fr.anke === 'every' ? 'every' : 'key')))
             + `<div class="igs-feed-card-foot"><button type="button" class="igs-settings-action" data-action="forum-anke-prompt-reset"${fr.ankePromptRule ? '' : ' disabled'}>恢复默认</button></div>`));
 
+    const cm = s.commReader;
+    const commReader = featureRow(more, 'comm-reader', `${p}.commReader.on`, cm.on, '通讯模式', '改为一对一即时通讯', perfSubhead('内容')
+        + field(`${p}.commReader.narration`, '旁白', segmentedInput(`${p}.commReader.narration`, cm.narration, [['noise', '当作杂音'], ['raw', '显示原文'], ['scene', '场景播报']], '旁白'), '场景播报会让提示词放行一整段现场描写。')
+        + field(`${p}.commReader.thought`, '心理活动', segmentedInput(`${p}.commReader.thought`, cm.thought, [['fold', '淡字收起'], ['hide', '隐藏'], ['raw', '显示原文']], '心理活动'))
+        + field(`${p}.commReader.photoRate`, '照片频率', segmentedInput(`${p}.commReader.photoRate`, cm.photoRate, [['off', '不发'], ['low', '偶尔'], ['normal', '适中'], ['high', '常常']], '照片频率'))
+        + field(`${p}.commReader.optionAction`, '点选项后', segmentedInput(`${p}.commReader.optionAction`, cm.optionAction, [['fill', '填入输入框']], '点选项后'), '只填入输入框，不会自动发送。')
+        + checkbox(`${p}.commReader.wait`, cm.wait, '按剧情间隔等待（关闭则只显示时间条）')
+        + checkbox(`${p}.commReader.typing`, cm.typing, '消息出现前显示「正在输入」')
+        + checkbox(`${p}.commReader.sound`, cm.sound, '消息出现时播放提示音')
+        + checkbox(`${p}.commReader.prompt`, cm.prompt, '向 AI 发送通讯模式写法')
+        + checkbox(`${p}.commReader.noImages`, cm.noImages, '屏蔽生图与素材入库')
+        + checkbox(`${p}.commReader.noFx`, cm.noFx, '屏蔽演出')
+        + collapsible('comm-fx-keep', '屏蔽演出时保留', FORUM_FX_GROUPS.map((g) => checkbox(`${p}.commReader.keepFx.${g.id}`, cm.keepFx[g.id], g.label)).join(''))
+        + perfSubhead('外观')
+        + field(`${p}.commReader.skin`, '皮肤', selectInput(`${p}.commReader.skin`, cm.skin, COMM_SKIN_LIST))
+        + field(`${p}.commReader.fontSize`, '正文字号', segmentedInput(`${p}.commReader.fontSize`, cm.fontSize, [13, 14, 15, 16, 17, 18, 19].map((n) => [n, String(n)]), '正文字号'))
+        + field(`${p}.commReader.lineHeight`, '行距', segmentedInput(`${p}.commReader.lineHeight`, cm.lineHeight, [[140, '紧凑'], [160, '标准'], [185, '稍松'], [215, '宽松']], '行距'))
+        + field(`${p}.commReader.paraGap`, '消息间距', segmentedInput(`${p}.commReader.paraGap`, cm.paraGap, [[4, '紧凑'], [8, '稍紧'], [11, '标准'], [14, '稍松'], [16, '宽松']], '消息间距'))
+        + field(`${p}.commReader.edge`, '离边距离', segmentedInput(`${p}.commReader.edge`, cm.edge, [['flush', '贴边'], ['normal', '标准'], ['wide', '宽松']], '离边距离'))
+        + perfSubhead('播放')
+        + field(`${p}.commReader.perTap`, '每次显示', segmentedInput(`${p}.commReader.perTap`, cm.perTap, [[1, '1条'], [2, '2条'], [3, '3条'], [4, '4条'], [5, '5条'], [0, '全文']], '每次显示'))
+        + field(`${p}.commReader.reveal`, '文字出现', segmentedInput(`${p}.commReader.reveal`, cm.reveal, [['flow', '流水展开'], ['type', '打字机'], ['fade', '整句淡入'], ['off', '直接显示']], '文字出现'))
+        + field(`${p}.commReader.speed`, '出现节奏', segmentedInput(`${p}.commReader.speed`, cm.speed, [['slow', '慢'], ['normal', '标准'], ['fast', '快'], ['faster', '很快']], '出现节奏'))
+        + checkbox(`${p}.commReader.chain`, cm.chain, '连续播放')
+        + checkbox(`${p}.commReader.scrubber`, cm.scrubber, '页码进度条')
+        + perfSubhead('提示词')
+        + collapsible('comm-prompt', '通讯提示词', field(`${p}.commReader.promptRule`, '通讯提示词', textareaInput(`${p}.commReader.promptRule`, cm.promptRule || commDefaultPromptText(cm)))
+            + `<div class="igs-feed-card-foot"><button type="button" class="igs-settings-action" data-action="comm-prompt-reset"${cm.promptRule ? '' : ' disabled'}>恢复默认</button></div>`));
+
     const mangaBack = featureRow(more, 'manga-back', `${p}.mangaBack.enabled`, s.mangaBack.enabled, '漫画背景与特效', '花背景、气场、石化', MANGA_BACK_ALL_KINDS.map((kind) => renderWordListField(`mangaBack.words.${kind}`, MANGA_BACK_LABELS[kind], s.mangaBack.words[kind])).join(''));
     const crowd = featureRow(more, 'crowd-fx', `${p}.crowdFx.enabled`, s.crowdFx.enabled, '人群氛围', '人多的地点', checkbox(`${p}.crowdFx.react`, s.crowdFx.react, '正文写到鼓掌、欢呼时整群反应'));
     const notifyCenter = featureRow(more, 'notify-center', `${p}.notifyCenter.enabled`, s.notifyCenter.enabled, '通知中心', '攒下没点开的消息');
@@ -223,5 +254,5 @@ export function renderFxFeatureFields(reader, more = collapsible, fontOptions = 
     const dlc = dlcDefs.length
         ? perfItem(more, 'dlc-fx', `<span>扩展演出（DLC）</span>`, { hint: `${dlcDefs.length}个`, detail: grid(dlcDefs.map((def) => checkbox(`${p}.dlcFx.${def.kind}`, dlcOff[def.kind] !== false, def.label)).join('')) })
         : '';
-    return { style, manga, heartbeat, flash, title, favor, itemFx, battleCreature, resultFx, tags, clash, innerDemon, dlc, sound, comic, logReader, chatReader, forumReader, mangaBack, crowd, notifyCenter };
+    return { style, manga, heartbeat, flash, title, favor, itemFx, battleCreature, resultFx, tags, clash, innerDemon, dlc, sound, comic, logReader, chatReader, forumReader, commReader, mangaBack, crowd, notifyCenter };
 }

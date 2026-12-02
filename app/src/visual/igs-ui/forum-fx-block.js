@@ -28,15 +28,24 @@ export function normalizeForumFxKeep(value) {
     return out;
 }
 
+// 论坛体、通讯模式共用同一份名单：谁开着且勾了「屏蔽演出」就按谁的保留名单。
+function fxBlockOwner(readerSettings) {
+    for (const key of ['forumReader', 'commReader']) {
+        const mode = readerSettings && readerSettings[key];
+        if (mode && mode.on === true && mode.noFx === true) return mode;
+    }
+    return null;
+}
+
 export function forumBlocksFx(readerSettings) {
-    const forum = readerSettings && readerSettings.forumReader;
-    return Boolean(forum && forum.on === true && forum.noFx === true);
+    return Boolean(fxBlockOwner(readerSettings));
 }
 
 // 返回新对象：被屏蔽的设置组 enabled 拨成 false，其余原样。
 export function applyForumFxBlock(readerSettings) {
-    if (!forumBlocksFx(readerSettings)) return readerSettings;
-    const keep = normalizeForumFxKeep(readerSettings.forumReader.keepFx);
+    const owner = fxBlockOwner(readerSettings);
+    if (!owner) return readerSettings;
+    const keep = normalizeForumFxKeep(owner.keepFx);
     const out = { ...readerSettings };
     for (const group of FORUM_FX_GROUPS) {
         if (keep[group.id]) continue;

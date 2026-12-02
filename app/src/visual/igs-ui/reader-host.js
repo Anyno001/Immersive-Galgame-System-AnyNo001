@@ -180,6 +180,9 @@ import { createForumRegistry } from './forum-reader-registry.js';
 import { createAnkeStore } from './forum-anke-store.js';
 import { ankeVisibleVotes, ankeVoteOf } from './forum-anke-play.js';
 import { normalizeForumReaderSettings } from './forum-reader-settings.js';
+import { commSettingsOf } from './comm-reader-settings.js';
+import { commPlanOf } from './comm-reader-model.js';
+import { finishCommReveal, syncCommReader } from './comm-reader-layer.js';
 import { forumBlocksImages } from '../../generated-images/image-block.js';
 import { applyForumFxBlock } from './forum-fx-block.js';
 import { normalizeMangaFxSettings, pickMangaSymbol } from './fx-settings.js';
@@ -2674,7 +2677,7 @@ export function createIgsReaderHost(options = {}) {
             if (optionBox && !optionBox.hasAttribute('hidden')) {
                 hideOptionBubbles(optionBox);
                 // 论坛体：收起选项就停在帖子底部，不再往回退一批。
-                if (state.activeReader.forumBase || state.activeReader.dom.overlay.getAttribute('data-igs-log-reader') !== 'on') {
+                if (state.activeReader.forumBase || state.activeReader.commBase || state.activeReader.dom.overlay.getAttribute('data-igs-log-reader') !== 'on') {
                     return { ok: true, moved: false, reason: 'option-bubbles-hidden', index: state.activeReader.index };
                 }
             }
@@ -2757,6 +2760,7 @@ export function createIgsReaderHost(options = {}) {
         if (normalizedAction === 'log-chain') {
             const rs = state.activeReader.snapshot.readerSettings || {};
             const kind = readerKindOf(state.activeReader);
+            if (kind === 'comm') return saveReaderSettingsPatch({ commReader: { ...(rs.commReader || {}), chain: !commSettingsOf(rs).chain } });
             if (kind === 'forum') return saveReaderSettingsPatch({ forumReader: { ...(rs.forumReader || {}), chain: !forumSettingsOf(rs).chain } });
             return kind === 'chat'
                 ? saveReaderSettingsPatch({ chatReader: { ...(rs.chatReader || {}), chain: !chatSettingsOf(rs).chain } })
@@ -2766,22 +2770,29 @@ export function createIgsReaderHost(options = {}) {
             const rs = state.activeReader.snapshot.readerSettings || {};
             const turnOn = !normalizeLogReaderSettings(rs.logReader).on;
             return saveReaderSettingsPatch(turnOn
-                ? { logReader: { ...(rs.logReader || {}), on: true }, chatReader: { ...(rs.chatReader || {}), on: false }, forumReader: { ...(rs.forumReader || {}), on: false } }
+                ? { logReader: { ...(rs.logReader || {}), on: true }, chatReader: { ...(rs.chatReader || {}), on: false }, forumReader: { ...(rs.forumReader || {}), on: false }, commReader: { ...(rs.commReader || {}), on: false } }
                 : { logReader: { ...(rs.logReader || {}), on: false } });
         }
         if (normalizedAction === 'chat-mode') {
             const rs = state.activeReader.snapshot.readerSettings || {};
             const turnOn = !normalizeChatReaderSettings(rs.chatReader).on;
             return saveReaderSettingsPatch(turnOn
-                ? { chatReader: { ...(rs.chatReader || {}), on: true }, logReader: { ...(rs.logReader || {}), on: false }, forumReader: { ...(rs.forumReader || {}), on: false } }
+                ? { chatReader: { ...(rs.chatReader || {}), on: true }, logReader: { ...(rs.logReader || {}), on: false }, forumReader: { ...(rs.forumReader || {}), on: false }, commReader: { ...(rs.commReader || {}), on: false } }
                 : { chatReader: { ...(rs.chatReader || {}), on: false } });
         }
         if (normalizedAction === 'forum-mode') {
             const rs = state.activeReader.snapshot.readerSettings || {};
             const turnOn = !normalizeForumReaderSettings(rs.forumReader).on;
             return saveReaderSettingsPatch(turnOn
-                ? { forumReader: { ...(rs.forumReader || {}), on: true }, logReader: { ...(rs.logReader || {}), on: false }, chatReader: { ...(rs.chatReader || {}), on: false } }
+                ? { forumReader: { ...(rs.forumReader || {}), on: true }, logReader: { ...(rs.logReader || {}), on: false }, chatReader: { ...(rs.chatReader || {}), on: false }, commReader: { ...(rs.commReader || {}), on: false } }
                 : { forumReader: { ...(rs.forumReader || {}), on: false } });
+        }
+        if (normalizedAction === 'comm-mode') {
+            const rs = state.activeReader.snapshot.readerSettings || {};
+            const turnOn = !commSettingsOf(rs).on;
+            return saveReaderSettingsPatch(turnOn
+                ? { commReader: { ...(rs.commReader || {}), on: true }, logReader: { ...(rs.logReader || {}), on: false }, chatReader: { ...(rs.chatReader || {}), on: false }, forumReader: { ...(rs.forumReader || {}), on: false } }
+                : { commReader: { ...(rs.commReader || {}), on: false } });
         }
         if (normalizedAction === 'tts-reroll') {
             return rerollTts();
@@ -3274,6 +3285,7 @@ export function createIgsReaderHost(options = {}) {
     function logReaderBase(current, snapshot) {
         current.chatBase = false;
         current.forumBase = false;
+        current.commBase = false;
         const overlay = current.dom && current.dom.overlay;
         if (!overlay || !snapshot || !snapshot.readerSettings) return false;
         if (current.logLiveOpen) {
@@ -3286,9 +3298,11 @@ export function createIgsReaderHost(options = {}) {
         const probe = { mode: snapshot.mode, embedded: isEmbeddedReaderMode(snapshot.mode), width: rect.width, height: rect.height, phone, comic: isComicModeActive(snapshot.readerSettings) };
         // 线上聊天模式与纵向互斥；都开着（旧存档）时聊天优先。chatBase 只标明是哪一种，logBase 表示任一种阅读模式生效。
         // 论坛体是第三种，同样互斥；旧存档多开时论坛 > 聊天 > 纵向。
-        current.forumBase = isLogReaderActive({ settings: snapshot.readerSettings.forumReader, ...probe });
-        current.chatBase = !current.forumBase && isLogReaderActive({ settings: snapshot.readerSettings.chatReader, ...probe });
-        return current.forumBase || current.chatBase || isLogReaderActive({ settings: snapshot.readerSettings.logReader, ...probe });
+        // 通讯模式是第四种，同样互斥；旧存档多开时通讯 > 论坛 > 聊天 > 纵向。
+        current.commBase = isLogReaderActive({ settings: snapshot.readerSettings.commReader, ...probe });
+        current.forumBase = !current.commBase && isLogReaderActive({ settings: snapshot.readerSettings.forumReader, ...probe });
+        current.chatBase = !current.commBase && !current.forumBase && isLogReaderActive({ settings: snapshot.readerSettings.chatReader, ...probe });
+        return current.commBase || current.forumBase || current.chatBase || isLogReaderActive({ settings: snapshot.readerSettings.logReader, ...probe });
     }
 
     // 本楼的 log 行：按分页计划算一次，楼层原文变了（流式、重新生成）才重算。
@@ -3487,7 +3501,7 @@ ${row.key}`;
         log.batchStartFor = key;
         current.autoPlayer?.refresh();
         try {
-            if (per >= 1e6 && readerKindOf(current) === 'forum' && end - 1 > from) {
+            if (per >= 1e6 && ['forum', 'comm'].includes(readerKindOf(current)) && end - 1 > from) {
                 log.live = -1;
                 current.index = end - 1;
                 current.pageRenderAt = Date.now();
@@ -3541,7 +3555,7 @@ ${row.key}`;
     }
 
     function readerKindOf(current) {
-        return current.forumBase ? 'forum' : current.chatBase ? 'chat' : 'log';
+        return current.commBase ? 'comm' : current.forumBase ? 'forum' : current.chatBase ? 'chat' : 'log';
     }
     // 停在这一行时交回原渲染（播聊天演出 / 开卡片）。论坛体的聊天页画成帖内截图，留在列表里不交回。
     function logHandoff(current, snapshot, row) {
@@ -3555,7 +3569,7 @@ ${row.key}`;
     }
     function logBatchSize(current) {
         const rs = current.snapshot.readerSettings;
-        const settingsOf = { forum: forumSettingsOf, chat: chatSettingsOf, log: logSettingsOf }[readerKindOf(current)];
+        const settingsOf = { comm: commSettingsOf, forum: forumSettingsOf, chat: chatSettingsOf, log: logSettingsOf }[readerKindOf(current)];
         return settingsOf(rs).perTap;
     }
 
@@ -3565,7 +3579,7 @@ ${row.key}`;
         if (!log || !log.rows) return null;
         if (log.running) {
             log.skip = true;
-            ({ forum: finishForumReveal, chat: finishChatReveal, log: finishLogReveal })[readerKindOf(current)](current.dom && current.dom.overlay);
+            ({ comm: finishCommReveal, forum: finishForumReveal, chat: finishChatReveal, log: finishLogReveal })[readerKindOf(current)](current.dom && current.dom.overlay);
             return { ok: true, moved: false, reason: 'log-batch-skipped', index: current.index };
         }
         const from = Number(current.index) + 1;
@@ -3596,7 +3610,7 @@ ${row.key}`;
     // 页码进度条：窄屏阅读模式或漫画演出模式下、各自开关开着时显示；拖到哪页就跳到哪页。
     function syncScrubber(current, snapshot) {
         const rs = snapshot.readerSettings || {};
-        const on = current.logBase ? rs[{ forum: 'forumReader', chat: 'chatReader', log: 'logReader' }[readerKindOf(current)]]?.scrubber === true : isComicModeActive(rs) && rs.comicMode?.scrubber === true;
+        const on = current.logBase ? rs[{ comm: 'commReader', forum: 'forumReader', chat: 'chatReader', log: 'logReader' }[readerKindOf(current)]]?.scrubber === true : isComicModeActive(rs) && rs.comicMode?.scrubber === true;
         const total = (snapshot.content && snapshot.content.segments || []).length;
         syncPageScrubber(current.dom.overlay, on && !current.hidden ? {
             index: current.index, total,
@@ -3611,17 +3625,18 @@ ${row.key}`;
         const kind = readerKindOf(current);
         const chat = kind === 'chat';
         // 先收起没启用的那两种（收起会摘掉共用的开关属性），再同步启用的。
+        if (kind !== 'comm') syncCommReader(overlay, null);
         if (kind !== 'forum') syncForumReader(overlay, null);
         if (kind !== 'chat') syncChatReader(overlay, null);
         if (kind !== 'log') syncLogReader(overlay, null);
-        const sync = { forum: syncForumReader, chat: syncChatReader, log: syncLogReader }[kind];
+        const sync = { comm: syncCommReader, forum: syncForumReader, chat: syncChatReader, log: syncLogReader }[kind];
         if (!overlay || !log || !log.rows || !current.logBase) { sync(overlay, null); return; }
         const index = Math.max(0, Math.min(log.rows.length - 1, Number(current.index) || 0));
         if (logHandoff(current, snapshot, log.rows[index])) { sync(overlay, null); return; }
         const rs = snapshot.readerSettings || {};
         // personaOf：说话人 → 表情包性格标签，来自数值系统的特质（没启用时为空，挑图退回种子哈希）。
         const stickers = { ...normalizeStickerSettings(rs.stickers), personaOf: (name) => { try { return personaOfTraits(typeof options.traitNamesOf === 'function' ? options.traitNamesOf(name) : null); } catch (error) { return []; } } };
-        const settings = kind === 'forum' ? { ...forumSettingsOf(rs), stickers } : chat ? { ...chatSettingsOf(rs), adjust: normalizeLogReaderSettings(rs.logReader).adjust, stickers } : logSettingsOf(rs);
+        const settings = kind === 'comm' ? commSettingsOf(rs) : kind === 'forum' ? { ...forumSettingsOf(rs), stickers } : chat ? { ...chatSettingsOf(rs), adjust: normalizeLogReaderSettings(rs.logReader).adjust, stickers } : logSettingsOf(rs);
         const manga = normalizeMangaFxSettings(rs.mangaFx);
         const anyManga = { ...manga, enabled: true };
         // 论坛体是纯文字帖：文字特效 {抖:…} 只留内容，不做动效。
@@ -3632,6 +3647,10 @@ ${row.key}`;
             const starts = batchStartsUpTo(log.rows, index, settings.perTap, chat ? isChatCont : null);
             log.batchStart = starts[starts.length - 1];
             log.batchStartFor = log.key;
+        }
+        if (kind === 'comm') {
+            log.revealing = syncCommLayer(current, snapshot, { overlay, log, index, settings }).revealing;
+            return;
         }
         if (kind === 'forum') {
             log.revealing = syncForumLayer(current, snapshot, { overlay, log, index, settings, html }).revealing;
@@ -3688,6 +3707,59 @@ ${row.key}`;
             },
         });
         log.revealing = result.revealing;
+    }
+
+    // 通讯模式：楼层原文里的标签与 log 行整理成条目（见 comm-reader-model.js），渲染只认结果。
+    // 回复选项留痕：拿紧接着的用户楼层原文去比对；最新一楼不传，选项还能点。
+    function syncCommLayer(current, snapshot, { overlay, log, index, settings }) {
+        const rs = snapshot.readerSettings || {};
+        const floor = log.floor;
+        const messageId = Number(snapshot.messageId) || 0;
+        let next;
+        try {
+            const chat = getSillyTavernContext(options.global || globalThis)?.chat;
+            if (Array.isArray(chat) && messageId < chat.length - 1) next = chat[messageId + 1] && chat[messageId + 1].is_user ? String(chat[messageId + 1].mes || '') : '';
+        } catch (_) { next = undefined; }
+        const byRow = commPlanOf(log.rows, { source: floor.source, next, narration: settings.narration, thought: settings.thought });
+        // 照片：读本页的 CG（生成插图 / 绑定槽位 / CG 库），图还没读回时先显示占位。
+        const photoUrls = new Map();
+        for (const items of byRow) for (const item of items) {
+            if (item.t !== 'photo') continue;
+            const pick = forumImagePick(current, floor, rs, item.row, messageId);
+            // 生成的照片优先；风景照没有生成图时用素材库里本页的背景（出图端已在有现成背景时跳过生成）。
+            photoUrls.set(item, (pick.cg && pick.cg.url) || (item.kind === '风景' && pick.scene && pick.scene.url) || '');
+        }
+        const fill = async (text) => {
+            if (state.activeReader !== current) return;
+            if (isEmbeddedReaderMode(current.mode) || isDockReaderMode(current.mode)) {
+                const put = typeof options.setInputText === 'function' ? options.setInputText : async () => ({ ok: false, reason: 'missing-input-api' });
+                const result = await put(text);
+                if (!result || result.ok === false) writeToastSafe(result && result.reason || '酒馆输入框不可用');
+                return;
+            }
+            current.inputValue = text;
+            const input = current.dom && current.dom.input;
+            if (input) { input.value = text; if (typeof input.focus === 'function') input.focus(); }
+        };
+        return syncCommReader(overlay, {
+            floorKey: log.key,
+            sig: JSON.stringify([settings.narration, settings.thought, settings.skin, next === undefined ? null : next, [...photoUrls.values()]]),
+            byRow,
+            upto: log.fresh ? -1 : index,
+            live: log.live == null ? -1 : log.live,
+            settings,
+            hidden: Boolean(current.hidden),
+            photoOf: (item) => photoUrls.get(item) || '',
+            onPick: (text) => { void fill(text); },
+            onPop: () => playReaderUiSfx('message'),
+            onTap: () => {
+                const live = state.activeReader;
+                if (live !== current || overlay.getAttribute('data-igs-cg-only') === '1') return;
+                if (current.hidden) { current.controller.toggleHidden(); return; }
+                if (state.activeSettings) { closeSettings(); return; }
+                void handleReaderAction('next');
+            },
+        });
     }
 
     // 第一个 AI 楼：兜底帖子从这里起算。
@@ -6356,7 +6428,7 @@ ${row.key}`;
             // 刚进这一楼、停在楼首且不在生成中：自动播第一批（第一行也走出字）。
             logRows.enteredKey = logRows.key;
             logRows.fresh = Number(current.index) === 0 && !logRows.running && !current.awaitingReply && current.streamPhase === 'idle';
-            const showAll = readerKindOf(current) === 'forum' && forumSettingsOf(snapshot.readerSettings || {}).perTap >= 1e6 && !logRows.running && !current.awaitingReply && current.streamPhase === 'idle';
+            const showAll = ['forum', 'comm'].includes(readerKindOf(current)) && (readerKindOf(current) === 'comm' ? commSettingsOf : forumSettingsOf)(snapshot.readerSettings || {}).perTap >= 1e6 && !logRows.running && !current.awaitingReply && current.streamPhase === 'idle';
             if (showAll) {
                 logRows.fresh = false;
                 let last = logRows.rows.length - 1;

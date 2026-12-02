@@ -461,6 +461,7 @@ export const TOOLBAR_ACTIONS = Object.freeze([
     ['log-mode', '纵向阅读模式开关'],
     ['chat-mode', '线上聊天模式开关'],
     ['forum-mode', '论坛体模式开关'],
+    ['comm-mode', '通讯模式开关'],
     ['sprite-edit', '调整立绘'],
     ['live2d-settings', 'Live2D 角色绑定'],
     ['combat-status', '人物状态'],

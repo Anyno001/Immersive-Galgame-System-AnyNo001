@@ -97,7 +97,7 @@ export function formatTodayOutfitBlock(entries) {
 
 // characterDna：[{ name, identity, defaultAppearance }]，由调用方按别名归约后提供；为空时输出与旧版一致。
 // outfits：[{ name, segments: [{ from, outfit, prompt, reset }] }]，这一楼的穿着，只作参考。
-export function buildPlannerUserPrompt({ numberedText, scenes, characters, previousText, want, exact, isNsfw, characterDna = [], outfits = [], frame = '' }) {
+export function buildPlannerUserPrompt({ numberedText, scenes, characters, previousText, want, exact, isNsfw, characterDna = [], outfits = [], frame = '', extra = '' }) {
     const lastScene = scenes && scenes.length ? scenes[scenes.length - 1] : null;
     const flat = flatPrompt;
     const dnaLines = (Array.isArray(characterDna) ? characterDna : [])
@@ -123,6 +123,7 @@ export function buildPlannerUserPrompt({ numberedText, scenes, characters, previ
         previousText ? `【前文摘要】\n${previousText}` : '',
         `【本楼正文（已编号）】\n${numberedText}`,
         `【要求】${countLine}${isNsfw ? '本楼为 NSFW 场景，请选择最具代表性的画面。' : ''}`,
+        extra,
         '请直接按输出格式给出字段。',
     ].filter(Boolean).join('\n\n');
 }

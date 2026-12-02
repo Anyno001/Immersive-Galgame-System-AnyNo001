@@ -632,10 +632,10 @@ export function createSettingsHost(deps) {
             registry.commit({ ...data, threads: data.threads.map((t) => (t.id === thread.id ? next : t)) });
             return { ok: true };
         }
-        // 纵向阅读、线上聊天、论坛体三种模式并列互斥：打开一个，自动关掉另外两个。
-        const readerModePath = /^readerSettings\.(logReader|chatReader|forumReader)\.on$/.exec(path);
+        // 纵向阅读、线上聊天、论坛体、通讯模式四种模式并列互斥：打开一个，自动关掉其余三个。
+        const readerModePath = /^readerSettings\.(logReader|chatReader|forumReader|commReader)\.on$/.exec(path);
         if (readerModePath && value === true) {
-            for (const name of ['logReader', 'chatReader', 'forumReader']) if (name !== readerModePath[1]) setPath(draft, `readerSettings.${name}.on`, false);
+            for (const name of ['logReader', 'chatReader', 'forumReader', 'commReader']) if (name !== readerModePath[1]) setPath(draft, `readerSettings.${name}.on`, false);
         }
 
         // 对话框高度下拉里的「自适应 / 固定」：写 dialogAutoHeight，不动高度比例；选具体比例时顺手关掉自适应。

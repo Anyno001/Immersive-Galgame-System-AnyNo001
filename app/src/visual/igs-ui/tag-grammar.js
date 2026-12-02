@@ -8,6 +8,7 @@ import { normalizeChatShowSettings, resolveChatShowGrammar, resolveChatShowPromp
 import { enabledFxTagKinds, FX_PROMPT_KEYS, normalizeFxPromptsSettings } from './fx-settings.js';
 import { forumAnkePromptText, forumPrevPromptText, forumPromptFor, forumRegistered } from './forum-reader-lines.js';
 import { normalizeForumReaderSettings } from './forum-reader-settings.js';
+import { commPromptText } from './comm-reader-lines.js';
 import { stickerPromptBlock } from '../../stickers/sticker-prompt.js';
 import { enabledDailyFxKinds } from './fx-daily-model.js';
 import { danmakuGrammarBlocks, liveDetailedBlock, resolveDanmakuPromptRule } from './danmaku-prompt.js';
@@ -94,6 +95,11 @@ export function collectGrammarBlocks(readerSettings, { ancient: era = false } = 
         blocks.push({ key: 'forum', full: [forumPromptFor(forum, rs._forum, registered), prev, quoted, ankeText].filter(Boolean).join('\n'), index: '论坛体 igs-forum' });
     } else if (ankeText) {
         blocks.push({ key: 'forum', full: [quoted, ankeText].filter(Boolean).join('\n'), index: '论坛安价 igs-anke' });
+    }
+    // 通讯模式：开着且提示词开关没关时每轮都发；用户改写的提示词不折叠成索引。
+    const comm = plain(rs.commReader);
+    if (comm.on === true && comm.prompt !== false) {
+        blocks.push({ key: 'comm', full: commPromptText(comm), index: '通讯模式 igs-comm-*' });
     }
     // 内置表情包：线上聊天或论坛开着、且表情包开关开着才发（清单只写一次）。
     const stickerText = stickerPromptBlock(rs, { ancient });

@@ -933,6 +933,7 @@ const RISKY_ACTIONS = [
     ['feed-storm-prompt-reset', () => '舆论风暴的写法恢复默认？当前修改过的内容将被覆盖。'],
     ['forum-prompt-reset', () => '论坛提示词恢复默认？当前修改过的内容将被覆盖。'],
     ['forum-anke-prompt-reset', () => '安科提示词恢复默认？当前修改过的内容将被覆盖。'],
+    ['comm-prompt-reset', () => '通讯提示词恢复默认？当前修改过的内容将被覆盖。'],
     ['live-platform-prompt-reset', () => '直播平台栏的写法恢复默认？当前修改过的内容将被覆盖。'],
     ['remove-virtual-regex:', () => '删除这条正文格式化规则？'],
     ['image-log-clear', () => '清空生图日志？'],
@@ -3144,6 +3145,14 @@ export async function handleSettingsAction(action, ctx) {
         } else if (kind === 'emo-add') next = { ...current, overrides: addStickerEmotion(current.overrides, rest, input('[data-sticker-new]')) };
         else if (kind === 'desc-save') next = { ...current, overrides: setStickerDesc(current.overrides, rest, input('[data-sticker-desc]')) };
         readerDraft.stickers = next;
+        const persisted = persistSettingsDraft();
+        if (persisted.ok === false) return persisted;
+        return rerenderSettings();
+    }
+
+    if (normalizedAction === 'comm-prompt-reset') {
+        const readerDraft = settingsState.draft.readerSettings = settingsState.draft.readerSettings || {};
+        readerDraft.commReader = { ...(readerDraft.commReader || {}), promptRule: '' };
         const persisted = persistSettingsDraft();
         if (persisted.ok === false) return persisted;
         return rerenderSettings();

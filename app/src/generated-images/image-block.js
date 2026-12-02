@@ -3,11 +3,12 @@
 import { IMAGE_ENTRY_METHODS } from './generation-activity.js';
 
 export const IMAGES_BLOCKED_REASON = 'images-blocked';
-const BLOCKED_TEXT = '论坛体已屏蔽生图';
+const BLOCKED_TEXT = '阅读模式已屏蔽生图';
 
 export function forumBlocksImages(readerSettings) {
     const forum = readerSettings && readerSettings.forumReader;
-    return Boolean(forum && forum.on === true && forum.noImages === true);
+    const comm = readerSettings && readerSettings.commReader;
+    return Boolean((forum && forum.on === true && forum.noImages === true) || (comm && comm.on === true && comm.noImages === true));
 }
 
 // 给生图服务看的配置：自动 CG、立绘、背景、衣装入库、物品图一律视为关，并带上 imagesBlocked 标记。

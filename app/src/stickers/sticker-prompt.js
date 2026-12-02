@@ -21,6 +21,8 @@ export function stickerPromptBlock(readerSettings, { ancient = false } = {}) {
     const st = normalizeStickerSettings(rs.stickers);
     const chat = Boolean(rs.chatReader && rs.chatReader.on === true);
     const forum = Boolean(rs.forumReader && rs.forumReader.on === true);
+    // 通讯模式不用表情包：它开着时，表情包提示词不发。
+    if (rs.commReader && rs.commReader.on === true) return '';
     if (!st.on || (!chat && !forum)) return '';
     const setId = chat ? 'daimao' : st.set;
     const names = stickerLiveEmotions(stickerView(setId, st.overrides), st.disabled).map((s) => s.name);

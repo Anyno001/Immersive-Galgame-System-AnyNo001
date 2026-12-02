@@ -525,7 +525,7 @@ export function applyToolbarState(root, current) {
     if (!current.logReaderActive) hiddenSet.add('log-chain');
     const chainButton = root.querySelector('#igs-btn-log-chain');
     if (chainButton) {
-        const on = ((current.forumBase ? readerSettings.forumReader : current.chatBase ? readerSettings.chatReader : readerSettings.logReader) || {}).chain !== false;
+        const on = ((current.commBase ? readerSettings.commReader : current.forumBase ? readerSettings.forumReader : current.chatBase ? readerSettings.chatReader : readerSettings.logReader) || {}).chain !== false;
         const key = on ? 'on' : 'off';
         if (chainButton.getAttribute('data-igs-icon') !== key) {
             chainButton.innerHTML = on ? ORIGINAL_READER_ICONS.chainOn : ORIGINAL_READER_ICONS.chainOff;
@@ -574,6 +574,19 @@ export function applyToolbarState(root, current) {
         setAttrIfChanged(forumModeButton, 'title', title);
         setAttrIfChanged(forumModeButton, 'aria-label', title);
         setAttrIfChanged(forumModeButton, 'aria-pressed', String(on));
+    }
+    const commModeButton = root.querySelector('#igs-btn-comm-mode');
+    if (commModeButton) {
+        const on = (readerSettings.commReader || {}).on === true;
+        const key = on ? 'on' : 'off';
+        if (commModeButton.getAttribute('data-igs-icon') !== key) {
+            commModeButton.innerHTML = on ? ORIGINAL_READER_ICONS.commModeOn : ORIGINAL_READER_ICONS.commModeOff;
+            commModeButton.setAttribute('data-igs-icon', key);
+        }
+        const title = on ? '通讯模式：开（点一下切回普通对话框）' : '通讯模式：关（点一下开启）';
+        setAttrIfChanged(commModeButton, 'title', title);
+        setAttrIfChanged(commModeButton, 'aria-label', title);
+        setAttrIfChanged(commModeButton, 'aria-pressed', String(on));
     }
     const embeddedMode = current.snapshot && current.snapshot.mode === 'embedded';
     const defaultChrome = Boolean(root.classList && root.classList.contains('igs-default-reader-chrome'));
