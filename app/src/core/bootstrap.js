@@ -50,7 +50,7 @@ import { createExtensionPanel } from '../host/extension-panel.js';
 import { createReaderImageService } from '../generated-images/reader-image-service.js';
 import { createPromptInjector } from '../host/prompt-injector.js';
 import { createStatsRuntime } from './stats-runtime.js';
-import { normalizeStatusHudSettings, resolveStatusHudPicks } from '../data/shujuku/status-hud-model.js';
+import { normalizeStatusHudSettings, resolveStatusAvatar, resolveStatusHudPicks } from '../data/shujuku/status-hud-model.js';
 import { createWorldRoles } from '../scene/stats/stat-world-roles.js';
 import { createOriginRuntime, originLegacyActive } from './origin-runtime.js';
 import { createModelProfilesStore } from '../storage/model-profiles-file.js';
@@ -114,8 +114,12 @@ import { createStatsSheetContext } from '../host/stats-sheet-context.js';
 import { applyCombatRuleModifiers, combatExpansionEnabled, combatCooldownFloorsOf, combatGrammarEnabled, findPendingCombatReport, resolveChallengePromptSegment, resolveCombatNarrationSegment, resolveCombatPartySegment, resolveCombatPromptRule } from '../scene/combat-prompt.js';
 import { mergeCheckInputs, resolveCheckRollsSegment } from '../scene/check-rolls.js';
 import { isMatteUnlocked } from '../media/matte-unlock.js';
+import { createPopupBridge } from './popup-bridge.js';
+import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
+import { createStatusBarHost } from '../visual/status-bar/host.js';
+import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
 
-const IGS_VERSION = '0.41.52';
+const IGS_VERSION = '0.41.53';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -427,6 +431,9 @@ export function bootstrapIGS(options = {}) {
         destroyed: false,
     };
 
+    // 弹窗外放（隐藏模式）：开关与暗号见 media/popup-bridge-unlock.js；阅读器开着时不转发。
+    const popupBridge = createPopupBridge({ events, global: globalObject, allowed: () => (((getUnifiedSettingsSnapshot() || {}).bridge || {}).showToasts !== false), readerOpen: () => { try { return Boolean(app.igsUi && app.igsUi.getState().activeReader); } catch (error) { return false; } } });
+    events.on(IMAGE_ACTIVITY_EVENT, (event) => { if (event && event.type === 'end' && event.ok !== null) popupBridge.emit('image', { id: event.id, imageKind: event.kind, ok: event.ok === true, error: event.error || '' }); });
     const app = {
         version: IGS_VERSION,
         // 公开接口 IGS.api.characters 的只读读取器。
@@ -441,11 +448,30 @@ export function bootstrapIGS(options = {}) {
         },
         // 公开接口 IGS.stats 的只读读取器；runtime 在 app 之后创建，调用时再取。
         statsReaders: {
+            onPopup: (handler) => popupBridge.subscribe(handler),
             fame: () => (app.statsRuntime && typeof app.statsRuntime.fameSnapshot === 'function' ? app.statsRuntime.fameSnapshot() : []),
             investigator: () => (app.statsRuntime && typeof app.statsRuntime.investigatorSnapshot === 'function' ? app.statsRuntime.investigatorSnapshot() : null),
             npcCoc: (name) => (app.statsRuntime && typeof app.statsRuntime.npcCocSnapshot === 'function' ? app.statsRuntime.npcCocSnapshot(name) : null),
             importNpcCocText: (text) => (app.statsRuntime && typeof app.statsRuntime.importNpcCocText === 'function' ? app.statsRuntime.importNpcCocText(text) : Promise.resolve({ ok: false, reason: 'stats-runtime-missing', created: [], skipped: [] })),
             favor: () => (app.statsRuntime && typeof app.statsRuntime.favorSnapshot === 'function' ? app.statsRuntime.favorSnapshot() : []),
+            // 主角状态栏条目（体力、压力、金钱等，与 IGS 状态栏同源）：[{ label, percent, display }]；未启用返回 []。
+            hero: () => {
+                const lookup = app.statsRuntime && typeof app.statsRuntime.protagonistLookup === 'function' ? app.statsRuntime.protagonistLookup() : null;
+                const found = typeof lookup === 'function' ? lookup('主角') : null;
+                return found && Array.isArray(found.metrics) ? found.metrics.map((m) => ({ label: m.label, percent: m.percent, display: m.display })) : [];
+            },
+            // 状态栏头像的可显示地址（igs-gen: 已换成实际图片，图还没读出来时为空串）；按名字依次试别名。
+            avatar: (names) => {
+                const assets = sceneAssetsNow(readImageBridge().sceneAssets);
+                for (const name of Array.isArray(names) ? names : [names]) {
+                    const raw = resolveStatusAvatar(assets && assets.statusAvatars, name);
+                    if (!raw) continue;
+                    if (!isGeneratedAssetUrl(raw)) return raw;
+                    const url = assetGenerationService && typeof assetGenerationService.resolveUrl === 'function' ? assetGenerationService.resolveUrl(raw) : '';
+                    if (url) return String(url);
+                }
+                return '';
+            },
         },
         // 公开接口 IGS.api.notify 的播放回调；igsUi 在 app 之后挂载，调用时再取。
         notifyPlayer: {
@@ -840,7 +866,7 @@ export function bootstrapIGS(options = {}) {
         media,
         version: app.version,
         label: '沉浸式Galgame系统',
-        open: (mode) => openLatestQuiet(mode),
+        open: (mode) => (isPopupBridgeOn(globalObject) ? publicApi.openSettings({}) : openLatestQuiet(mode)),
         resolveMode: () => {
             const snapshot = publicApi.getUnifiedSettings({});
             return snapshot && (snapshot.readerMode || snapshot.bridge && snapshot.bridge.openMode) || 'pc';
@@ -1209,8 +1235,8 @@ export function bootstrapIGS(options = {}) {
         worldviewOf: () => resolveWorldview(((getUnifiedSettingsSnapshot() || {}).bridge || {}).sceneAssets),
         resumeReply: () => hostAdapter.resumeReply?.(),
         // 掷骰卡（v2 §9.1）：阅读器开着时播放，没开不补播。
-        onCheck: ({ detail }) => { try { app.igsUi && typeof app.igsUi.playStatsCheck === 'function' && app.igsUi.playStatsCheck(detail); } catch (error) { /* */ } },
-        onNotices: () => { try { app.igsUi && typeof app.igsUi.syncStatsNotices === 'function' && app.igsUi.syncStatsNotices(); } catch (error) { /* */ } },
+        onCheck: ({ detail }) => { try { popupBridge.emit('check', { detail }); } catch (error) { /* */ } try { app.igsUi && typeof app.igsUi.playStatsCheck === 'function' && app.igsUi.playStatsCheck(detail); } catch (error) { /* */ } },
+        onNotices: (list) => { try { popupBridge.emit('stats-notice', { notices: list }); } catch (error) { /* */ } try { app.igsUi && typeof app.igsUi.syncStatsNotices === 'function' && app.igsUi.syncStatsNotices(); } catch (error) { /* */ } },
         onBuildPolicyChange: prepareCombatProtagonist,
         onChange: (statsState, entry, info) => {
             scheduleStatsChanged();
@@ -1228,6 +1254,7 @@ export function bootstrapIGS(options = {}) {
                 const snap = getUnifiedSettingsSnapshot() || {};
                 const hudOn = normalizeStatusHudSettings((snap.readerSettings || {}).statusHud).enabled;
                 for (const line of statsNoticeLines(hudOn ? fx : { ...fx, growth: [] })) {
+                    try { popupBridge.emit('notice', { level: 'info', text: line }); } catch (error) { /* */ }
                     try { notice.call(app.igsUi, 'info', line); } catch (error) { /* 细线出错不影响结算 */ }
                 }
             }
@@ -1245,8 +1272,24 @@ export function bootstrapIGS(options = {}) {
     state.combatProtagonistOff = combatServices.onProtagonistUpdated((value) => {
         if (value?.status === 'ready') scheduleStatsChanged();
     });
+    // 数值状态栏（隐藏模式，与弹窗外放同一个开关）：开着时注入显示正则收起 [igs-stat] 标签，并在最新 AI 楼末尾画状态栏。
+    const statusBarHost = createStatusBarHost({
+        global: globalObject,
+        readFavor: () => (publicApi ? publicApi.stats.favor() : []),
+        readHero: () => (publicApi ? publicApi.stats.hero() : []),
+        onStatsUpdated: (handler) => events.on('igs:stats-updated', handler),
+    });
+    const syncStatusBar = () => {
+        if (state.destroyed) return;
+        const on = isPopupBridgeOn(globalObject);
+        if (on) statusBarHost.start(); else statusBarHost.stop();
+        syncStatusBarRegex(on, globalObject).catch(() => {});
+    };
+    try { globalObject.addEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ }
+    state.statusBarOff = () => { try { globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ } statusBarHost.stop(); };
+    syncStatusBar();
     // 状态栏关闭时阅读器直接丢弃；开启时把好感、成长、阶段变化接到现有飘字。
-    state.statsFxOff = events.on('igs:stats-fx', (fx) => { try { app.igsUi && typeof app.igsUi.playStatsFeedback === 'function' && app.igsUi.playStatsFeedback(fx); } catch (error) { /* 反馈出错不影响结算 */ } });
+    state.statsFxOff = events.on('igs:stats-fx', (fx) => { try { popupBridge.emit('stats-fx', { fx }); } catch (error) { /* */ } try { app.igsUi && typeof app.igsUi.playStatsFeedback === 'function' && app.igsUi.playStatsFeedback(fx); } catch (error) { /* 反馈出错不影响结算 */ } });
     // 随身系统（Origin 系统 原作 vicliaaa，经授权移植）：总开关默认关，关着时不挂任何监听。
     const originRuntime = createOriginRuntime({
         getContext: resolveTavernContext,
@@ -1905,6 +1948,7 @@ export function bootstrapIGS(options = {}) {
         close(() => combatServices.dispose?.());
         close(() => state.statsSettingsOff?.());
         close(() => state.statsFxOff?.());
+        close(() => state.statusBarOff?.());
         close(() => app.statsRuntime?.destroy());
         close(() => statsModelRoute.dispose());
         close(() => state.originSettingsOff?.());

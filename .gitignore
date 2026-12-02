@@ -49,3 +49,6 @@ repro*.mjs
 # 麻将预览的打包产物与本地参考立绘
 app/fixtures/mahjong/preview-bundle.js
 app/fixtures/mahjong/*.jpg
+
+# 本机私人素材引用（头像预览等）
+*.local.js

@@ -76,10 +76,30 @@ export function createPublicApi(app) {
                 return res && typeof res === 'object' ? JSON.parse(JSON.stringify({ created: [], skipped: [], ...res })) : { ok: false, reason: 'unavailable', created: [], skipped: [] };
             } catch (error) { return { ok: false, reason: 'unavailable', created: [], skipped: [] }; }
         },
-        // 角色对主角的好感快照：[{ name, aliases, value(好感), dims:{好感,信任,了解,芥蒂,欲望}, stage, romance }]；出错、未启用数值系统返回 []。
+        // 角色对主角的好感快照：[{ name, aliases, avatar(可显示地址，没有为空串), value(好感), dims:{好感,信任,了解,芥蒂,欲望}, stage, romance }]；出错、未启用数值系统返回 []。
         favor() {
             try {
                 const rows = app.statsReaders && typeof app.statsReaders.favor === 'function' ? app.statsReaders.favor() : [];
+                if (!Array.isArray(rows)) return [];
+                const avatarOf = app.statsReaders && app.statsReaders.avatar;
+                return JSON.parse(JSON.stringify(rows)).map((row) => {
+                    let avatar = '';
+                    try { avatar = typeof avatarOf === 'function' ? String(avatarOf([row.name, ...(row.aliases || [])]) || '') : ''; } catch (error) { avatar = ''; }
+                    return { ...row, avatar };
+                });
+            } catch (error) { return []; }
+        },
+        // 弹窗外放（需先在设置搜索框输入暗号开启隐藏模式，阅读器开着时不转发）：handler 收到 { kind, at, ... }，返回取消订阅函数。
+        onPopup(handler) {
+            try {
+                const read = app.statsReaders && app.statsReaders.onPopup;
+                return typeof read === 'function' ? read(handler) : () => {};
+            } catch (error) { return () => {}; }
+        },
+        // 主角状态条目 [{ label, percent(0-100), display }]（体力、压力、金钱、有战斗时含生命）；未启用返回 []。
+        hero() {
+            try {
+                const rows = app.statsReaders && typeof app.statsReaders.hero === 'function' ? app.statsReaders.hero() : [];
                 return Array.isArray(rows) ? JSON.parse(JSON.stringify(rows)) : [];
             } catch (error) { return []; }
         },

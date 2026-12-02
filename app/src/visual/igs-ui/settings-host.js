@@ -44,6 +44,7 @@ import { createSettingsDialogs } from './settings-dialog.js';
 import { captureSettingsFocus, restoreSettingsFocus } from './settings-focus.js';
 import { CLASSIC_DIALOG_THEME_DEFAULTS } from './classic-dialog-skin.js';
 import { SETTINGS_SEARCH_INDEX, buildSettingsSearchIndex, findSettingNode, renderSettingsSearchResults } from './settings-search.js';
+import { tryTogglePopupBridge } from '../../media/popup-bridge-unlock.js';
 import { isMatteEntry, isMatteQueryBlocked, isMatteUnlocked, tryToggleMatteUnlock } from '../../media/matte-unlock.js';
 import { eventToShortcut } from './reader-shortcuts.js';
 import { canMorph, morphChildren } from './settings-dom-morph.js';
@@ -1873,6 +1874,13 @@ export function createSettingsHost(deps) {
                     rerenderSettings({ draftUnchanged: true });
                     const freshList = root.querySelector('[data-settings-search-results]');
                     if (freshList) freshList.innerHTML = `<div class="igs-settings-search-empty">${unlocked ? '已开启抠图设置。' : '已隐藏抠图设置。'}</div>`;
+                    return;
+                }
+                const popupOn = tryTogglePopupBridge(target.value, searchGlobal);
+                if (popupOn !== null) {
+                    target.value = '';
+                    const freshList = root.querySelector('[data-settings-search-results]');
+                    if (freshList) freshList.innerHTML = `<div class="igs-settings-search-empty">${popupOn ? '已开启弹窗外放与数值状态栏。' : '已关闭弹窗外放与数值状态栏。'}</div>`;
                     return;
                 }
                 if (isMatteQueryBlocked(target.value, searchGlobal)) {
