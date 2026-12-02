@@ -7,7 +7,7 @@ import { serializeLedger } from '../src/scene/stats/stat-persist.js';
 import { createStatsLedger } from '../src/scene/stats/stat-ledger.js';
 import { ledgerKey } from '../src/scene/stats/stat-ledger.js';
 import { createMemoryStorage } from '../src/storage/preset-store.js';
-import { createStatsGenerationIntents } from '../src/storage/stats-generation-intents.js';
+import { createStatsGenerationIntents, statsGenerationKey } from '../src/storage/stats-generation-intents.js';
 import { createModelRouteIdentity } from '../src/host/model-route-identity.js';
 
 const T = { GENERATION_STARTED: 'gs', GENERATION_ENDED: 'ge', GENERATION_STOPPED: 'gx', MESSAGE_SWIPED: 'sw', MESSAGE_DELETED: 'del', MESSAGE_UPDATED: 'upd', CHAT_CHANGED: 'chat' };
@@ -756,7 +756,7 @@ test('回归：主角擅长项优先于 NPC 策略提示，确认后接力弹出
     assert.equal(route.get(), route.get(), '独立 API 路由不应受酒馆 generateRaw 动态绑定引用影响');
 
     const f = await generationFixture(t, (prompt) => {
-        if (String(prompt?.user || '').includes('小雪') && String(prompt?.system || '').includes('角色')) {
+        if (String(prompt?.user || '').includes('小雪') && String(prompt?.system || '').includes('NPC 角色评定初始数值')) {
             calls += 1;
             return reply.promise;
         }
@@ -1030,4 +1030,181 @@ test('场景角色别名归到主名：正文标签写别名时记在主名名�
     assert.equal(names.includes('雪儿'), false);
     assert.ok(rt.getState().characters.小雪.dims.好感 >= 1);
     rt.destroy();
+});
+
+test('回归：楼层结算在途 persist() 尚未落表时触发自动技能补全，等待 tail 后再拍基线不误报 stats-generation-log-conflict', async t => {
+    const appendGate = deferredGeneration();
+    let gateArmed = false;
+    let gateHit = false;
+    let backfillCalls = 0;
+    const handleReq = (prompt) => {
+        if (String(prompt?.user || '').includes('暗器')) {
+            backfillCalls += 1;
+            return Promise.resolve(JSON.stringify({ 主角: { 暗器: '熟练' } }));
+        }
+        return Promise.resolve('{}');
+    };
+    const f = await generationFixture(t, handleReq);
+    const baseApi = f.tables.api;
+    const rt = f.make({
+        statsTables: () => ({
+            ...baseApi(),
+            append: async (rows, options) => {
+                if (gateArmed && rows.some((r) => r.payload?.key === 'queue:skills')) {
+                    gateArmed = false;
+                    gateHit = true;
+                    await appendGate.promise;
+                }
+                return baseApi().append(rows, options);
+            },
+        }),
+        currencyEditStorage: f.storage,
+        getBackgroundRequest: () => handleReq,
+    });
+    f.rt.destroy();
+    t.after(() => rt.destroy());
+    f.set({ enabled: true, sheetGen: 'off', backfill: 'auto', push: { enabled: false } });
+    rt.sync();
+    await rt.whenSaved();
+
+    // 模拟楼层新增剧情技能，persist() 正在等待数据库填表门控/落盘期间立刻触发 runBackfill
+    gateArmed = true;
+    generate(f.host, '她甩出飞刀。[igs-stat:roll|暗器|中等|敏捷]');
+    const backfillPromise = rt.runBackfill({ manual: false });
+    await settleGeneration();
+    assert.equal(gateHit, true, '楼层结算的 queue:skills 写入应已进入在途门控');
+    // 在途 persist() 尚未落表，ask() 必须等 tail 结束后再读取 beforeRows 并发请求
+    assert.equal(backfillCalls, 0, '在途 persist() 结束前不得提前拍旧 beforeRows 发起请求');
+    appendGate.resolve();
+    const res = await backfillPromise;
+    await rt.whenSaved();
+    assert.equal(res.ok, true, `自动补全不应误报 stats-generation-log-conflict：${JSON.stringify(res)}`);
+    assert.equal(backfillCalls, 1);
+    assert.equal(rt.notices().some((n) => n.id === 'generation-save'), false);
+    assert.equal(rt.getCatalog().queue.skills.includes('暗器'), false);
+});
+
+test('回归：生成提交等待写表期间并发触发普通 persist() 写同一槽位，串行排队不触发 stats-generation-log-conflict', async t => {
+    const appendGate = deferredGeneration();
+    let holdFirstGenerationAppend = false;
+    let enteredGenerationAppend = false;
+    const f = await generationFixture(t, () => Promise.resolve(sheetReply));
+    const baseApi = f.tables.api;
+    const rt = f.make({
+        statsTables: () => ({
+            ...baseApi(),
+            append: async (rows, options) => {
+                if (holdFirstGenerationAppend && rows.some((r) => r.payload?.key === 'sheet:小雪')) {
+                    holdFirstGenerationAppend = false;
+                    enteredGenerationAppend = true;
+                    await appendGate.promise;
+                }
+                return baseApi().append(rows, options);
+            },
+        }),
+        currencyEditStorage: f.storage,
+        getBackgroundRequest: () => () => Promise.resolve(sheetReply),
+    });
+    f.rt.destroy();
+    t.after(() => rt.destroy());
+    f.set({ enabled: true, sheetGen: 'auto', backfill: 'off', push: { enabled: false } });
+    rt.sync();
+    await rt.whenSaved();
+
+    // 先让小雪进入待建档队列，再启动 generateSheets 并在其写入 DB 时卡住
+    generate(f.host, '小雪打了招呼。[igs-stat:favor|小雪|微笑]');
+    await rt.whenSaved();
+    holdFirstGenerationAppend = true;
+    const genPromise = rt.generateSheets(['小雪']);
+    await settleGeneration();
+    assert.equal(enteredGenerationAppend, true, 'generateSheets 应已进入写表临界区');
+
+    // 在 generateSheets 等待写表期间，并发触发普通 persist() 改动同一槽位 queue:people
+    generate(f.host, '林晚也走了过来。[igs-stat:favor|林晚|点头]');
+    await settleGeneration();
+
+    // 放行 generateSheets 写表：普通 persist() 应排在其后，不造成 stats-generation-log-conflict
+    appendGate.resolve();
+    const res = await genPromise;
+    await rt.whenSaved();
+    assert.equal(res.ok, true, `并发普通 persist() 不得撞坏生成提交：${JSON.stringify(res)}`);
+    assert.ok(rt.getCatalog().sheets.小雪, '小雪角色卡应成功落盘');
+    assert.equal(rt.notices().some((n) => n.id === 'generation-save'), false);
+});
+
+test('回归：真实 stats-generation-log-conflict 提示条提供「放弃原结果」，点击后解除卡死并允许后续生成', async t => {
+    let calls = 0;
+    const f = await generationFixture(t, () => { calls += 1; return sheetReply; });
+    const baseApi = f.tables.api;
+    let rejectWrite = true;
+    const rt = f.make({
+        statsTables: () => ({
+            ...baseApi(),
+            append: (rows, options) => (rejectWrite
+                ? Promise.resolve({ ok: false, reason: 'fixture-write-failed' })
+                : baseApi().append(rows, options)),
+        }),
+        currencyEditStorage: f.storage,
+        getBackgroundRequest: () => () => { calls += 1; return sheetReply; },
+    });
+    f.rt.destroy();
+    t.after(() => rt.destroy());
+    rt.sync();
+
+    // 1. 生成结果写表失败，本地保留待恢复意图
+    const failed = await rt.generateSheets(['小雪']);
+    assert.equal(failed.reason, 'stats-generation-save-unverified');
+    assert.equal(calls, 1);
+
+    // 2. 外部向同一槽位 sheet:小雪 写入了其他记录，使原意图与表历史永久冲突
+    rejectWrite = false;
+    await baseApi().append([{
+        id: 'sc|external|sheet-xiaoxue',
+        type: 'sheet',
+        character: '统计',
+        anchor: null,
+        createdAt: Date.now(),
+        change: 'sheet:小雪',
+        payload: { key: 'sheet:小雪', value: { rank: '老手', attributes: {}, skills: { 潜行: 70 }, signature: [], provisional: {} } },
+    }]);
+
+    // 3. 点「重新核对原结果」应返回 stats-generation-log-conflict，且提示条同时给出「放弃原结果」
+    const retryRes = await rt.noticeAction('generation-save', 'retry');
+    assert.equal(retryRes.ok, false);
+    assert.equal(retryRes.reason, 'stats-generation-log-conflict');
+    const notice = rt.notices().find((n) => n.id === 'generation-save');
+    assert.ok(notice, '应显示冲突提示条');
+    assert.match(notice.text, /stats-generation-log-conflict/);
+    assert.deepEqual(notice.actions, [['retry', '重新核对原结果'], ['discard', '放弃原结果']]);
+
+    // 4. 点「放弃原结果」后清除卡死意图与提示条，保留表里现有档案，并可继续正常生成其他角色
+    const discarded = rt.noticeAction('generation-save', 'discard');
+    assert.equal(discarded.ok, true);
+    assert.equal(discarded.discarded, true);
+    assert.equal(createStatsGenerationIntents(f.storage).read('chat-1').intent, null);
+    assert.equal(rt.notices().some((n) => n.id === 'generation-save'), false);
+    assert.equal(rt.getCatalog().sheets.小雪?.rank, '老手', '放弃冲突结果后应保留表内原档案');
+
+    const next = await rt.generateSheets(['小雪']);
+    assert.equal(next.ok, true, `放弃旧冲突意图后应可正常发起新生成：${JSON.stringify(next)}`);
+    assert.equal(calls, 2);
+});
+
+test('回归：损坏的 stats-generation 本地意图读取时自动丢弃，不永久阻塞数值系统', async t => {
+    const f = await generationFixture(t, () => sheetReply);
+    f.storage.setItem(statsGenerationKey('chat-1'), '{broken-json');
+    const intents = createStatsGenerationIntents(f.storage);
+    const read1 = intents.read('chat-1');
+    assert.equal(read1.ok, true);
+    assert.equal(read1.intent, null);
+    assert.equal(read1.discarded, true);
+    assert.equal(f.storage.getItem(statsGenerationKey('chat-1')), null);
+
+    // 结构不合法的 JSON 对象同样自动丢弃
+    f.storage.setItem(statsGenerationKey('chat-1'), JSON.stringify({ version: 99, chatId: 'other' }));
+    const read2 = intents.read('chat-1');
+    assert.equal(read2.ok, true);
+    assert.equal(read2.intent, null);
+    assert.equal(read2.discarded, true);
+    assert.equal(f.storage.getItem(statsGenerationKey('chat-1')), null);
 });

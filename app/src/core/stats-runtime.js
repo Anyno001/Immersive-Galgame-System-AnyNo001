@@ -1831,7 +1831,12 @@ export function createStatsRuntime({
         const chatId = inflightChat;
         const ownerAlive = generationTasks.lease();
         const shouldStart = () => ownerAlive() && (!options.shouldStart || options.shouldStart() === true);
+        const prevTail = tail;
+        const waitGeneration = generationCommitActive > 0 ? generationCommitTail : null;
         const runWrite = async () => {
+            // 串行等待已排队的生成提交与前序落盘，避免非生成 persist() 抢先写入同一槽位导致 stats-generation-log-conflict。
+            if (waitGeneration) await waitGeneration;
+            await prevTail;
             for (let attempt = 0; attempt < 2; attempt += 1) {
                 if (!shouldStart()) return { ok: false, reason: 'request-stale' };
                 t.invalidate?.();
@@ -1849,9 +1854,15 @@ export function createStatsRuntime({
                     }
                 }
                 // 若数值表已被角色卡覆盖清空，而本次原计划只是增量记录（缺少 init），自动补全为完整快照再落盘，防止写出残缺日志。
-                const payload = tableWiped && !records.some((r) => r && r.type === 'init')
+                let payload = tableWiped && !records.some((r) => r && r.type === 'init')
                     ? buildFullStatsRecords(extra, next, Date.now())
                     : records;
+                if (needInit && !tableWiped && Array.isArray(check.stats)
+                    && check.stats.some((r) => r && r.type === 'init')
+                    && !(Array.isArray(extra) && extra.some((r) => r && r.type === 'init'))) {
+                    payload = payload.slice(1);
+                }
+                if (!payload.length) return { ok: true, written: [], present: [], rejected: [], pending: [] };
                 const appended = await t.append(payload, { ...options, shouldStart });
                 if (appended?.ok === true) return appended;
                 if (attempt === 0 && shouldStart() && ['combat-table-missing', 'igs-layout-unconfirmed', 'combat-ledger-insert-failed', 'combat-ledger-write-unverified'].includes(appended?.reason)) {
@@ -1912,7 +1923,8 @@ export function createStatsRuntime({
             text: result?.stage === 'read' ? `数值日志读取失败，已停止本次操作：${result.reason}`
                 : conflict ? `生成结果与当前档案冲突，已停止写入${retained ? '并保留原结果' : ''}：${result.reason}`
                 : `生成结果保存未完成：${result?.reason || 'stats-generation-save-unverified'}`,
-            actions: retained ? [['retry', conflict ? '重新核对原结果' : '重试保存']]
+            actions: retained
+                ? [['retry', conflict ? '重新核对原结果' : '重试保存'], ['discard', '放弃原结果']]
                 : [['dismiss', '知道了']] });
     }
     function stageGeneration(task, apply) {
@@ -2147,6 +2159,25 @@ export function createStatsRuntime({
             task.check();
             return result;
         });
+    }
+    function discardGenerationSave() {
+        if (generationCommitActive > 0 || generationTasks.get('generation-save')) {
+            return { ok: false, reason: 'stats-generation-save-busy' };
+        }
+        const res = generationSave.discard(() => !disposed && Boolean(chatIdOf(ctx())));
+        if (!res.ok) {
+            generationSaveNotice(res);
+            return res;
+        }
+        setNotice('generation-save', null);
+        diag('stats-generation-save-discarded', { id: res.id || '', key: res.key || '' });
+        if (settings().enabled && !generating) {
+            loadedKey = '';
+            ensureLoaded(true);
+            if (ledger) onChange(currentStatsState(ledger), null);
+            refreshOnboarding();
+        }
+        return res;
     }
     function pendingGenerationSave(forKey = '', onRecovered = null) {
         if (generationCommitActive > 0) return null;
@@ -2763,10 +2794,13 @@ export function createStatsRuntime({
         return generationTasks.start('initial-traits', async job => {
             reviewing = job;
             try {
+            await tail;
+            job.check();
             let total = 0;
             const names = pendingInitial(manual);
             if (!names.length) return { ok: true, applied: 0, filled, asked: 0 };
             for (let i = 0; i < names.length; i += SHEET_BATCH_MAX) {
+                await tail;
                 job.check();
                 job.revision = JSON.stringify(catalog);
                 const batch = names.slice(i, i + SHEET_BATCH_MAX);
@@ -2856,6 +2890,7 @@ export function createStatsRuntime({
             reviewing = job;
             try {
             for (let i = 0; i < all.length; i += SHEET_BATCH_MAX) {
+                await tail;
                 job.check();
                 const r = await runTraitReviewBatch(all.slice(i, i + SHEET_BATCH_MAX), messageId, job);
                 job.check();
@@ -3994,7 +4029,13 @@ export function createStatsRuntime({
         if (job) {
             const route = generationRoute();
             job.guard(() => generationRoute() === route);
-            const held = generationCommitActive > 0 ? { ok: true, intent: null } : generationSave.pending();
+            while (generationCommitActive > 0) {
+                await generationCommitTail;
+                job.check();
+            }
+            await tail;
+            job.check();
+            const held = generationSave.pending();
             const source = !held.ok || held.intent
                 ? { ok: false, reason: held.reason || 'stats-generation-save-pending', stage: 'save' }
                 : generationSave.read(null, job.alive);
@@ -4263,6 +4304,8 @@ export function createStatsRuntime({
         const npcs = Object.keys(catalog.sheets).filter((n) => !isHero(n)).slice(0, SHEET_BATCH_MAX - 1);
         const chatSeed = chatIdOf(ctx());
         return generationTasks.start('backfill', async job => {
+            await tail;
+            job.check();
             job.revision = JSON.stringify(catalog);
             let people;
             try { people = typeof describePeople === 'function' ? await describeWithHero([...npcs, PROTAGONIST]) : [...npcs, PROTAGONIST].map((name) => ({ name, summary: '' })); }
@@ -4689,6 +4732,7 @@ export function createStatsRuntime({
             });
         }
         if (id === 'generation-save' && action === 'retry') return retryGenerationSave();
+        if (id === 'generation-save' && action === 'discard') return discardGenerationSave();
         if (id === 'npc-policy' && (action === 'auto' || action === 'per-npc')) return setNpcPolicy(action);
         if (id === 'npc-ask' && (action === 'generate' || action === 'defer')) {
             const name = String(n.name || '');

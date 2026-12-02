@@ -100,10 +100,21 @@ export function createStatsGenerationSave({ intents, tables, chatId }) {
         }
         if (intent.records.some(record => state.rows.some(row => row.id === record.id && !same(row, record))))
             return fail('stats-generation-record-conflict');
-        if (!intent.records.every(record => state.rows.some(row => same(row, record)))) return fail('stats-generation-save-unverified');
+        if (!intent.records.every(record => state.rows.some(row => same(row, record)))) {
+            if (!matchesBase(intent, state.rows)) return fail('stats-generation-log-conflict');
+            return fail('stats-generation-save-unverified');
+        }
         if (!alive()) return fail('request-stale');
         const cleared = intents.save(intent.chatId, null);
         return cleared.ok ? { ...intent.result, effects: matchesBase(intent, state.rows) ? intent.result.effects : {}, ok: true, recovered: true, rows: state.rows } : cleared;
     }
-    return { pending, read, prepare, recover };
+    function discard(alive = () => true) {
+        if (!alive()) return fail('request-stale');
+        const held = pending();
+        if (!held.ok) return held;
+        if (!held.intent) return { ok: true, skipped: true };
+        const cleared = intents.save(held.intent.chatId, null);
+        return cleared.ok ? { ok: true, discarded: true, id: held.intent.id, key: held.intent.key } : cleared;
+    }
+    return { pending, read, prepare, recover, discard };
 }

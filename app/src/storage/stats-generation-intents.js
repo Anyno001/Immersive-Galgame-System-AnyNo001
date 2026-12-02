@@ -15,15 +15,26 @@ export function validStatsGenerationIntent(value, chatId) {
 }
 export function createStatsGenerationIntents(storage) {
     const memory = new Map();
+    // 损坏或不合规的本地意图无法据以补交，留着只会永久挡住本聊天的数值生成：直接丢弃，按没有意图处理。
+    function discard(chatId) {
+        try {
+            if (storage) storage.removeItem(statsGenerationKey(chatId));
+            else memory.delete(chatId);
+            return { ok: true, intent: null, discarded: true };
+        } catch {
+            return { ok: false, reason: 'stats-generation-intent-read-failed' };
+        }
+    }
     function read(chatId) {
         if (!chatId) return { ok: false, reason: 'stats-no-chat' };
-        try {
-            const raw = storage ? storage.getItem(statsGenerationKey(chatId)) : memory.get(chatId) ?? null;
-            if (raw === null) return { ok: true, intent: null };
-            const intent = JSON.parse(raw);
-            return validStatsGenerationIntent(intent, chatId) ? { ok: true, intent }
-                : { ok: false, reason: 'stats-generation-intent-invalid' };
-        } catch { return { ok: false, reason: 'stats-generation-intent-read-failed' }; }
+        let raw;
+        try { raw = storage ? storage.getItem(statsGenerationKey(chatId)) : memory.get(chatId) ?? null; } catch {
+            return { ok: false, reason: 'stats-generation-intent-read-failed' };
+        }
+        if (raw === null) return { ok: true, intent: null };
+        let intent;
+        try { intent = JSON.parse(raw); } catch { return discard(chatId); }
+        return validStatsGenerationIntent(intent, chatId) ? { ok: true, intent } : discard(chatId);
     }
     function save(chatId, intent) {
         const before = read(chatId);

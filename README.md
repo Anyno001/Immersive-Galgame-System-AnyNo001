@@ -22,7 +22,7 @@ JS-Slash-Runner（酒馆助手）Immersive Galgame System 项目。
 
 ## 当前状态
 
-当前版本：`0.41.51`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
+当前版本：`0.41.52`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
 
 ### 未发布 / 版本不详
 
@@ -35,6 +35,7 @@ JS-Slash-Runner（酒馆助手）Immersive Galgame System 项目。
 
 ### 0.41.x
 
+- `0.41.52`：修复数值生成落盘时因在途写入与并发普通写入导致的 `stats-generation-log-conflict` 误报，提示条新增「放弃原结果」按钮解除卡死，损坏的生成待恢复记录读取时自动丢弃。
 - `0.41.51`：合并 PR #27，论坛、纵向、线上聊天三种模式点按推进和滚动时不再反复强制布局，表格读取复用缓存。
 - `0.41.50`：剧情货币配置（名称、价格、比例、初始金额）与修改货币的进度也改存聊天文件，数据库表只做镜像；损坏的本地待恢复记录不再卡住数值。
 - `0.41.49`：属性不再反复卡在「上次属性修改尚未确认」。主角六维、NPC 六维与职业改以 IGS 自己存在聊天文件里的记录为准（写完向酒馆读回确认，存不下来整笔作废），数据库属性表只做镜像；表被改动、写不进或残缺都不再阻塞读写。
@@ -518,6 +519,12 @@ projects/Immersive Galgame System/
 修改前先读 `AGENTS.md`（协作与验证规则）和目标模块的 `CONTRACT.md`；涉及打包、发布、loader 时读 `docs/PACKAGING_WORKFLOW.md` 与 `docs/RELEASE.md`。项目变更只记在本 README 的更新日志里。
 
 ## 更新日志
+
+### v0.41.52 - 2026-12-02
+
+- **消除 `stats-generation-log-conflict` 误报**：`runInitialTraits`、`runTraitReview`、`runBackfill` 与通用 `ask()` 发请求前先等待进行中的 `generationCommitTail` / `tail`，确保拍下的 `beforeRows` 基线包含在途楼层结算与特质写入；非生成 `persist()` 串行排在已入队的生成提交和前序落盘之后，防止在写表等待期间抢写同槽位并避免重复写入 `init`。
+- **解除冲突提示条死循环**：`generation-save` 提示条在保留原结果时同时提供「重新核对原结果 / 重试保存」与「放弃原结果」按钮，点击「放弃原结果」会清除卡死的本地待恢复意图、保留表内现有档案并恢复后续数值生成；与 `v0.41.50` 一致，损坏或不合规的 `stats-generation` 本地意图读取时自动丢弃。
+- 测试：新增 4 组回归测试，`stats-runtime` / `stats-persist` / `stats-v2-flow` / `stats-wallet` / `stats-wallet-recovery` / `stats-traits` / `igs-opt-hud-trigger-portrait` / `unified-stats-priority-portrait` 共 149/149 通过。
 
 ### v0.41.51 - 2026-11-30
 
