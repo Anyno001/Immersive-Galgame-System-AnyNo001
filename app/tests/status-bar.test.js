@@ -108,3 +108,10 @@ test('战斗扩展没开时默认标签段不带 rel、stat、heal，开了才�
     const custom = buildStatsPrompt(createStatsState(), { combatOn: false, prompts: { tags: `${DEFAULT_STAT_PROMPTS.tags}\n自定义` } }).content;
     assert.ok(custom.includes('igs-combat:rel') && custom.includes('自定义'));
 });
+
+test('头像是立绘时按脸部放大取景，自定义头像仍铺满', () => {
+    const sprite = mount([{ ...rows[0], avatar: 'http://x/sprite.png', avatarKind: 'sprite' }], [], '[igs-stat:favor|沈清辞|开心]\n');
+    assert.match(sprite.document.getElementById('igs-sb-root').innerHTML, /background-size:260% auto/);
+    const plain = mount([{ ...rows[0], avatar: 'http://x/a.png', avatarKind: 'avatar' }], [], '[igs-stat:favor|沈清辞|开心]\n');
+    assert.match(plain.document.getElementById('igs-sb-root').innerHTML, /background-size:cover/);
+});

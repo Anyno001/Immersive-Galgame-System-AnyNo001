@@ -76,16 +76,16 @@ export function createPublicApi(app) {
                 return res && typeof res === 'object' ? JSON.parse(JSON.stringify({ created: [], skipped: [], ...res })) : { ok: false, reason: 'unavailable', created: [], skipped: [] };
             } catch (error) { return { ok: false, reason: 'unavailable', created: [], skipped: [] }; }
         },
-        // 角色对主角的好感快照：[{ name, aliases, avatar(可显示地址，没有为空串), value(好感), dims:{好感,信任,了解,芥蒂,欲望}, stage, romance }]；出错、未启用数值系统返回 []。
+        // 角色对主角的好感快照：[{ name, aliases, avatar(可显示地址，没有为空串), avatarKind(avatar 自定义头像 / sprite 立绘，需自行裁脸), value(好感), dims:{好感,信任,了解,芥蒂,欲望}, stage, romance }]；出错、未启用数值系统返回 []。
         favor() {
             try {
                 const rows = app.statsReaders && typeof app.statsReaders.favor === 'function' ? app.statsReaders.favor() : [];
                 if (!Array.isArray(rows)) return [];
-                const avatarOf = app.statsReaders && app.statsReaders.avatar;
+                const infoOf = app.statsReaders && app.statsReaders.avatarInfo;
                 return JSON.parse(JSON.stringify(rows)).map((row) => {
-                    let avatar = '';
-                    try { avatar = typeof avatarOf === 'function' ? String(avatarOf([row.name, ...(row.aliases || [])]) || '') : ''; } catch (error) { avatar = ''; }
-                    return { ...row, avatar };
+                    let info = { url: '', kind: '' };
+                    try { info = typeof infoOf === 'function' ? infoOf([row.name, ...(row.aliases || [])]) || info : info; } catch (error) { info = { url: '', kind: '' }; }
+                    return { ...row, avatar: String(info.url || ''), avatarKind: String(info.kind || '') };
                 });
             } catch (error) { return []; }
         },

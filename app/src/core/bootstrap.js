@@ -95,7 +95,7 @@ import { protectedAssetImageIds } from '../generated-images/illustration/asset-i
 import { createItemAndCgServices } from './item-cg-services.js';
 import { createIndexedDbGeneratedAssetStore } from '../media/generated-asset-store.js';
 import { createCanvasImageCodec } from '../media/canvas-image-codec.js';
-import { isGeneratedAssetUrl, generatedAssetIdOf } from '../scene/asset-match.js';
+import { isGeneratedAssetUrl, generatedAssetIdOf, resolveSpriteAsset } from '../scene/asset-match.js';
 import { createAlphaMatte } from '../media/alpha-matte.js';
 import { firstMoodWord, resolvePromptRuleContent, scenePromptRuleEnabled } from '../scene/prompt-rule-content.js';
 import { buildTagGrammar, DEPTH0_REMINDER, GRAMMAR_HEADER, normalizePromptPlacement } from '../visual/igs-ui/tag-grammar.js';
@@ -119,7 +119,7 @@ import { attachPopupToasts } from './popup-toasts.js';
 import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
 import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
 
-const IGS_VERSION = '0.41.60';
+const IGS_VERSION = '0.41.61';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -461,16 +461,33 @@ export function bootstrapIGS(options = {}) {
                 return found && Array.isArray(found.metrics) ? found.metrics.map((m) => ({ label: m.label, percent: m.percent, display: m.display })) : [];
             },
             // 状态栏头像的可显示地址（igs-gen: 已换成实际图片，图还没读出来时为空串）；按名字依次试别名。
-            avatar: (names) => {
+            avatar: (names) => app.statsReaders.avatarInfo(names).url,
+            // 状态栏头像：{ url, kind }。先取自定义头像；状态栏头像来源选了「跟随立绘」且没有自定义头像时，
+            // 取角色素材里的立绘（不开阅读器也能用），kind 为 'sprite'，由状态栏裁脸。
+            avatarInfo: (names) => {
                 const assets = sceneAssetsNow(readImageBridge().sceneAssets);
-                for (const name of Array.isArray(names) ? names : [names]) {
-                    const raw = resolveStatusAvatar(assets && assets.statusAvatars, name);
-                    if (!raw) continue;
+                const show = (raw) => {
+                    if (!raw) return '';
                     if (!isGeneratedAssetUrl(raw)) return raw;
                     const url = assetGenerationService && typeof assetGenerationService.resolveUrl === 'function' ? assetGenerationService.resolveUrl(raw) : '';
-                    if (url) return String(url);
+                    return url ? String(url) : '';
+                };
+                const list = Array.isArray(names) ? names : [names];
+                for (const name of list) {
+                    const url = show(resolveStatusAvatar(assets && assets.statusAvatars, name));
+                    if (url) return { url, kind: 'avatar' };
                 }
-                return '';
+                const source = normalizeStatusHudSettings(((getUnifiedSettingsSnapshot() || {}).readerSettings || {}).statusHud).avatarSource;
+                if (source === 'sprite') {
+                    for (const name of list) {
+                        try {
+                            const sprite = resolveSpriteAsset(name, '', { sceneAssets: assets });
+                            const url = sprite && sprite.url ? show(String(sprite.url)) : '';
+                            if (url) return { url, kind: 'sprite' };
+                        } catch (error) { /* 取不到立绘就退回首字占位 */ }
+                    }
+                }
+                return { url: '', kind: '' };
             },
         },
         // 公开接口 IGS.api.notify 的播放回调；igsUi 在 app 之后挂载，调用时再取。

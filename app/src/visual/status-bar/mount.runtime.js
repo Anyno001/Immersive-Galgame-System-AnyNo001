@@ -81,7 +81,7 @@
     window.IGSData.chars = pick.map(function (r) {
       var dims = {}, prev = {}, dl = latest ? state.deltas[r.name] || {} : {};
       DIMS.forEach(function (k) { dims[k] = Math.round(Number(r.dims && r.dims[k]) || 0); if (dl[k]) prev[k] = dims[k] - dl[k]; });
-      if (r.avatar) avatars[r.name] = { src: r.avatar, size: 'cover', pos: '50% 18%' };
+      if (r.avatar) avatars[r.name] = r.avatarKind === 'sprite' ? { src: r.avatar, size: '260% auto', pos: '50% 3%' } : { src: r.avatar, size: 'cover', pos: '50% 18%' };
       return { name: r.name, stage: r.stage || '', dims: dims, prev: prev };
     });
     window.IGSAvatars = avatars;
