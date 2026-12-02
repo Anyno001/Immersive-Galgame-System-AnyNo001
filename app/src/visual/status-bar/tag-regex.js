@@ -1,28 +1,21 @@
-// 数值状态栏的酒馆显示正则：把正文里的 [igs-stat:…] 标签（半角、全角括号都认）在显示层换成一个空的小节点，
-// 标签原文不进页面、不影响发给模型的提示词；状态栏脚本再把这些小节点收走并画成状态栏。
-// 含引号或尖括号的标签不匹配（避免弄坏 data 属性），保持原样显示。
-// 正则不限楼层深度（与插图标记正则一致）；渲染负担由状态栏脚本控制，只扫描、绘制最近 5 层。
+// 数值状态栏的酒馆显示正则：把正文里连续的 [igs-stat:…] 标签（半角、全角括号都认）整段换成状态栏。
+// 替换结果是酒馆助手会渲染的 html 代码块，里面自带设计稿的 CSS 与脚本；脚本读 IGS.stats 的数据自己画。
+// 只作用于显示层，不影响发给模型的提示词；含引号或尖括号的标签不匹配（避免弄坏 data 属性），保持原样显示。
+// 只处理最近 5 层（深度 0 到 4），更早的楼保持原文，减轻渲染负担。
 import { getTavernHelper } from '../../host/tavern-helper-adapter.js';
+import { STATUS_BAR_CSS, STATUS_BAR_SCRIPTS } from './assets.js';
 
 export const STATUS_BAR_REGEX_ID = 'igs-status-bar-tags';
-export const STATUS_BAR_TAG_CLASS = 'igs-sb-tag';
-export const STATUS_BAR_FIND = String.raw`/[\[［]igs-stat[:：]([^\]］\n"'<>&]+)[\]］]/gi`;
-export const STATUS_BAR_REPLACE = `<i class="${STATUS_BAR_TAG_CLASS}" data-p="$1"></i>`;
+export const STATUS_BAR_FIND = String.raw`/(?:[\[［]igs-stat[:：][^\]］\n"'<>&]+[\]］][ \t]*\n?)+/gi`;
 
-// 带关系对象的标签类别：第二段是角色名
-const NAMED_KINDS = new Set(['start', 'startfix', 'favor', 'trust', 'grudge', 'know', 'event', 'gift', 'address', 'desire', 'intimacy']);
-
-// 读出一个小节点的 data-p：{ kind, who }，who 只在带角色名的类别里有
-export function parseTagPayload(payload) {
-    const parts = String(payload || '').split(/[|｜]/).map((part) => part.trim());
-    const kind = (parts[0] || '').toLowerCase();
-    return { kind, who: NAMED_KINDS.has(kind) && parts[1] ? parts[1] : '' };
-}
+export const STATUS_BAR_REPLACE = '\n```html\n<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}'
+    + `${STATUS_BAR_CSS}</style></head><body><div data-w="1"><div id="igs-sb-root" class="igs-sb" data-p="{{match}}"></div></div>`
+    + `<script>${STATUS_BAR_SCRIPTS.join('\n;\n')}</script></body></html>\n\`\`\`\n`;
 
 export function statusBarRegex() {
     return {
         id: STATUS_BAR_REGEX_ID,
-        script_name: 'IGS 数值状态栏：收起数值标签',
+        script_name: 'IGS 数值状态栏',
         enabled: true,
         run_on_edit: true,
         scope: 'global',
@@ -30,8 +23,8 @@ export function statusBarRegex() {
         replace_string: STATUS_BAR_REPLACE,
         source: { user_input: false, ai_output: true, slash_command: false, world_info: false },
         destination: { display: true, prompt: false },
-        min_depth: null,
-        max_depth: null,
+        min_depth: 0,
+        max_depth: 4,
     };
 }
 

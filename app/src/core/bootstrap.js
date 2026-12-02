@@ -117,10 +117,9 @@ import { isMatteUnlocked } from '../media/matte-unlock.js';
 import { createPopupBridge } from './popup-bridge.js';
 import { attachPopupToasts } from './popup-toasts.js';
 import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
-import { createStatusBarHost } from '../visual/status-bar/host.js';
 import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
 
-const IGS_VERSION = '0.41.55';
+const IGS_VERSION = '0.41.56';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -1274,24 +1273,17 @@ export function bootstrapIGS(options = {}) {
         if (value?.status === 'ready') scheduleStatsChanged();
     });
     const popupToastsOff = attachPopupToasts({ subscribe: (handler) => popupBridge.subscribe(handler), global: globalObject });
-    // 数值状态栏（隐藏模式，与弹窗外放同一个开关）：开着时注入显示正则收起 [igs-stat] 标签，并在最新 AI 楼末尾画状态栏。
-    const statusBarHost = createStatusBarHost({
-        global: globalObject,
-        readFavor: () => (publicApi ? publicApi.stats.favor() : []),
-        readHero: () => (publicApi ? publicApi.stats.hero() : []),
-        onStatsUpdated: (handler) => events.on('igs:stats-updated', handler),
-    });
+    // 数值状态栏（隐藏模式，与弹窗外放同一个开关）：开着时往酒馆写入显示正则，把 [igs-stat] 标签换成自带 CSS 与脚本的状态栏。
     const syncStatusBar = () => {
         if (state.destroyed) return;
         const on = isPopupBridgeOn(globalObject);
-        if (on) statusBarHost.start(); else statusBarHost.stop();
         if (on === lastStatusBarOn) return;
         lastStatusBarOn = on;
         syncStatusBarRegex(on, globalObject).then((result) => console.info('[IGS 状态栏]', on ? '开启' : '关闭', result), () => {});
     };
     let lastStatusBarOn = null;
     try { globalObject.addEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ }
-    state.statusBarOff = () => { popupToastsOff(); globalObject.clearInterval(statusBarPoll);  try { globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ } statusBarHost.stop(); };
+    state.statusBarOff = () => { popupToastsOff(); globalObject.clearInterval(statusBarPoll);  try { globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ } };
     const statusBarPoll = globalObject.setInterval(syncStatusBar, 2000);
     syncStatusBar();
     // 状态栏关闭时阅读器直接丢弃；开启时把好感、成长、阶段变化接到现有飘字。
