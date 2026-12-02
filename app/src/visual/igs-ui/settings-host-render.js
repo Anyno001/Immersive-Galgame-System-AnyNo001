@@ -952,11 +952,10 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             get shortcutsField() { return renderShortcutSettings(reader.shortcuts, hostGlobal, asyncState); },
             ...sectionResetPlaceholders(),
             get openModeField() { return openModeHtml(); },
-            get settingsToggles() {
-                const hiddenMode = isPopupBridgeOn(hostGlobal)
-                    ? '<div class="igs-source-filter-note">数值状态栏（隐藏模式）已开启：最新一楼末尾显示好感与主角数值，数值提示以普通弹窗弹出（随上方「显示提示弹窗」），魔杖入口直接打开设置器。<button type="button" class="igs-settings-action" data-action="popup-bridge-off">关闭隐藏模式</button></div>'
-                    : '';
-                return checkbox('bridge.showToasts', bridge.showToasts, '显示提示弹窗') + hiddenMode;
+            get settingsToggles() { return checkbox('bridge.showToasts', bridge.showToasts, '显示提示弹窗'); },
+            get hiddenModeField() {
+                if (!isPopupBridgeOn(hostGlobal)) return '';
+                return '<div class="igs-source-filter"><div class="igs-source-filter-title">隐藏模式</div><div class="igs-settings-row"><button type="button" class="igs-switch is-on" data-action="popup-bridge-off" aria-pressed="true"><i></i><span>数值状态栏</span></button></div><div class="igs-source-filter-note">最新一楼末尾显示好感与主角数值，数值提示以普通弹窗弹出（随「显示提示弹窗」），魔杖与 QR 入口直接打开设置器。关闭后恢复阅读器。</div></div>';
             },
             get fontSizeField() { return field('readerSettings.fontSize', '字体大小', selectInput('readerSettings.fontSize', reader.fontSize, [12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30].map((n) => [n, `${n}px`]))); },
             get dialogFontWeightField() { return field('readerSettings.dialogFontWeight', '对话框字重', selectInput('readerSettings.dialogFontWeight', reader.dialogFontWeight == null ? 'null' : reader.dialogFontWeight, [['null', '跟随当前样式'], [300, '细体'], [400, '常规'], [500, '中等'], [700, '粗体']])); },

@@ -315,6 +315,7 @@ const READER_UI_READER_TEMPLATE = `
     <div class="igs-source-filter-title">阅读器</div>
     <div class="igs-settings-row">{{settingsToggles}}</div>
   </div>
+  {{hiddenModeField}}
   {{shortcutsField}}
 </div>
 `.trim();
