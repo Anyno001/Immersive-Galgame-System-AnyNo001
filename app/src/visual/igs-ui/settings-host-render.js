@@ -656,7 +656,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 + `<div class="igs-asset-presets-body">${presetNames.map(presetRow).join('') || '<div class="igs-asset-presets-empty">暂无预设</div>'}`
                 + '<div class="igs-asset-presets-tools"><button type="button" class="igs-settings-action" data-action="preset-save">存为预设</button><button type="button" class="igs-settings-action" data-action="preset-import">导入预设</button></div></div></details>';
             const assetScopeBar = `<div class="igs-asset-scope-bar"><span class="igs-asset-scope-name">${cardKey ? `当前角色卡：${esc(scopeState.assetScopeLabel)}` : '未打开角色卡，素材均存放在全局'}</span>`
-                + (scopeState.assetScopeKind === 'card' && cardKey ? '<button type="button" class="igs-settings-action" data-action="asset-card-export">导出素材</button>' : '')
+                + (scopeState.assetScopeKind === 'card' && cardKey ? '<button type="button" class="igs-settings-action" data-action="asset-card-export">导出素材</button><button type="button" class="igs-settings-action" data-action="asset-card-adopt">从旧名字迁移</button>' : '')
                 + '<button type="button" class="igs-settings-action" data-action="asset-card-import">导入素材</button></div>'
                 + presetSection;
             const disabled = !sceneAssets.enabled;

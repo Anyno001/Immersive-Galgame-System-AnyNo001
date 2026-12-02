@@ -36,7 +36,7 @@ import { characterPromptRecovery } from '../../generated-images/illustration/cha
 import { getNextSettingsTheme, normalizeSettingsTheme } from './settings-theme.js';
 import { DEFAULT_MOOD_GROUPS, MOOD_PRESET, moodPresetEntry, moodTierLabels, normalizeMoodGroups, resolvePresetGroup } from '../../scene/mood-groups.js';
 import { collectAssetZipEntries } from '../../scene/asset-zip.js';
-import { assetOwnerKey, draftAssetLibrary, draftEffectiveAssets, effectiveSceneAssets, ensureCardLibrary, libraryHasContent, moveLibraryEntry, rememberAssetScope, resolveAssetScope } from '../../scene/asset-scope.js';
+import { adoptCardLibrary, orphanCardKeys, assetOwnerKey, draftAssetLibrary, draftEffectiveAssets, effectiveSceneAssets, ensureCardLibrary, libraryHasContent, moveLibraryEntry, rememberAssetScope, resolveAssetScope } from '../../scene/asset-scope.js';
 import { mergeLabelGroups, parseCharacterCardPack, parsePresetArchive, parseSettingsArchive, spriteEntriesForNames } from '../../scene/card-pack.js';
 import { getSillyTavernContext } from '../../host/tavern-helper-adapter.js';
 import { collectPromptContext } from '../../host/prompt-context.js';
@@ -1163,6 +1163,29 @@ export async function handleSettingsAction(action, ctx) {
     }
 
     // 主界面写在角色卡上的对话框皮肤：清掉后这张卡回到全局「对话框风格」。
+    // 角色卡改名后素材还在旧名字下：列出没有对应现有角色卡的旧名字，选一个并进当前卡。
+    if (normalizedAction === 'asset-card-adopt') {
+        const cardKey = String(settingsState.asyncState.assetScopeKey || '');
+        if (!cardKey) return rerenderSettings();
+        const root = settingsState.draft.bridge.sceneAssets = settingsState.draft.bridge.sceneAssets || {};
+        const keys = orphanCardKeys(root, getSillyTavernContext(options.global || globalThis));
+        const cardLabel = settingsState.asyncState.assetScopeLabel || '当前角色卡';
+        if (!keys.length) {
+            pageAlert(dialogs, options.global || globalThis, '没有找到可迁移的旧名字：存储里没有不属于任何现有角色卡的素材。');
+            return rerenderSettings();
+        }
+        let from = keys[0];
+        if (keys.length > 1 && typeof dialogs.choose === 'function') {
+            from = await dialogs.choose('选择旧名字', keys.map((key) => ({ value: key, label: key.slice(5), note: '' })), keys[0], { dropdown: true, okLabel: '下一步' });
+            if (from == null || !keys.includes(from)) return rerenderSettings();
+        }
+        if (!await dialogs.confirm(`把旧名字「${from.slice(5)}」下的素材并进「${cardLabel}」？同名条目以「${cardLabel}」现有的为准，旧名字下的记录随后删除。`, { okLabel: '迁移' })) return rerenderSettings();
+        if (!adoptCardLibrary(root, from, cardKey)) return rerenderSettings();
+        const persisted = persistSettingsDraft();
+        if (persisted.ok === false) return persisted;
+        return rerenderSettings();
+    }
+
     if (normalizedAction === 'popup-bridge-off') {
         const hostGlobal = options.global || globalThis;
         if (isPopupBridgeOn(hostGlobal)) tryTogglePopupBridge('空山新雨', hostGlobal);

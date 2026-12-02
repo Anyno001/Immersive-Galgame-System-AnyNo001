@@ -385,3 +385,40 @@ export function draftEffectiveAssets(settingsState) {
     const cardKey = String((settingsState && settingsState.asyncState && settingsState.asyncState.assetScopeKey) || '');
     return cardKey ? effectiveSceneAssets(root, cardKey) : root;
 }
+
+// 角色卡改名后素材仍留在旧名字下：找出不属于任何现有角色卡、又有内容的旧名字条目（含头像文件名分卡）。
+export function orphanCardKeys(sceneAssets, ctx) {
+    const cards = plain(sceneAssets && sceneAssets.cards);
+    const live = new Set();
+    for (const card of Array.isArray(ctx && ctx.characters) ? ctx.characters : []) {
+        if (!card) continue;
+        if (card.name) live.add(`card:${String(card.name).trim()}`);
+        if (card.avatar) live.add(`card:${String(card.avatar).trim()}`);
+    }
+    const current = resolveAssetScope(ctx).key;
+    return Object.keys(cards).filter((key) => key.startsWith('card:') && key !== current && !PLACEHOLDER_CARD_KEYS.includes(key) && !live.has(key) && libraryHasContent(cards[key]));
+}
+
+// 把旧名字下的素材并进新名字：同名条目以新名字下的为准，旧条目随后删除。
+export function adoptCardLibrary(sceneAssets, fromKey, toKey) {
+    const root = sceneAssets;
+    if (!root || !fromKey || !toKey || fromKey === toKey) return false;
+    const src = plain(root.cards)[fromKey];
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return false;
+    const dst = ensureCardLibrary(root, toKey);
+    const isMap = (value) => value && typeof value === 'object' && !Array.isArray(value);
+    for (const [field, value] of Object.entries(src)) {
+        if (field === 'generated' && isMap(value)) {
+            dst.generated = isMap(dst.generated) ? dst.generated : {};
+            for (const group of Object.keys(value)) {
+                dst.generated[group] = isMap(value[group]) ? { ...value[group], ...plain(dst.generated[group]) } : (dst.generated[group] ?? value[group]);
+            }
+        } else if (isMap(value)) {
+            dst[field] = isMap(dst[field]) ? { ...value, ...dst[field] } : value;
+        } else if (!(field in dst)) {
+            dst[field] = value;
+        }
+    }
+    delete root.cards[fromKey];
+    return true;
+}
