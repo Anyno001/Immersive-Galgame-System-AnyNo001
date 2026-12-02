@@ -119,7 +119,7 @@ import { attachPopupToasts } from './popup-toasts.js';
 import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
 import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
 
-const IGS_VERSION = '0.41.61';
+const IGS_VERSION = '0.41.62';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -1695,6 +1695,11 @@ export function bootstrapIGS(options = {}) {
             const feedContext = [promptContext.userText, ...(promptContext.recentAiTexts || []).slice(-2)];
             readerSettings.feedFx.mentioned = mentionedFeedPlatforms(feedContext);
             readerSettings.feedFx.peekHint = hasFeedPeekHint(feedContext);
+        }
+        // 隐藏模式（只用数值系统）：不给模型发场景、立绘、演出、战斗等 IGS 标签提示词；数值系统的提示词走自己的通道，不受影响。
+        if (isPopupBridgeOn(globalObject)) {
+            promptInjector.clear();
+            return { ok: true, reason: 'hidden-mode' };
         }
         const sceneOn = Boolean(sceneAssets && sceneAssets.enabled && scenePromptRuleEnabled(sceneAssets) && sceneAssets.promptRule);
         const entries = sceneAssets && sceneAssets.promptEntries;
