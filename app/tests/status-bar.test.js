@@ -115,3 +115,12 @@ test('头像是立绘时按脸部放大取景，自定义头像仍铺满', () =>
     const plain = mount([{ ...rows[0], avatar: 'http://x/a.png', avatarKind: 'avatar' }], [], '[igs-stat:favor|沈清辞|开心]\n');
     assert.match(plain.document.getElementById('igs-sb-root').innerHTML, /background-size:cover/);
 });
+
+test('隐藏模式下数值提示词只留好感度相关与体力压力金钱，其余标签和段落去掉', () => {
+    const on = buildStatsPrompt(createStatsState(), { favorOnly: true, combatOn: false }).content;
+    for (const kind of ['favor', 'trust', 'grudge', 'know', 'event', 'stamina', 'money', 'stress']) assert.ok(on.includes(`igs-stat:${kind}`), kind);
+    for (const kind of ['hurt', 'grow', 'insight', 'sleep', 'skip', 'hero']) assert.ok(!on.includes(`igs-stat:${kind}`), kind);
+    assert.ok(!on.includes('成长：'));
+    const off = buildStatsPrompt(createStatsState(), { favorOnly: false, combatOn: false }).content;
+    assert.ok(off.includes('igs-stat:hurt') && off.includes('igs-stat:grow'));
+});

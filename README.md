@@ -22,7 +22,7 @@ JS-Slash-Runner（酒馆助手）Immersive Galgame System 项目。
 
 ## 当前状态
 
-当前版本：`0.41.62`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
+当前版本：`0.41.63`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
 
 ### 未发布 / 版本不详
 
@@ -519,6 +519,11 @@ projects/Immersive Galgame System/
 修改前先读 `AGENTS.md`（协作与验证规则）和目标模块的 `CONTRACT.md`；涉及打包、发布、loader 时读 `docs/PACKAGING_WORKFLOW.md` 与 `docs/RELEASE.md`。项目变更只记在本 README 的更新日志里。
 
 ## 更新日志
+
+### v0.41.63 - 2026-12-02
+
+- **隐藏模式下数值提示词只留好感度相关**：开启隐藏模式后，数值系统发给模型的提示词只保留在场角色的关系阶段、主角状态，以及关系类标签（start、startfix、favor、trust、grudge、know、event、gift、address、my、desire）和体力、压力、金钱标签；感知、声望、角色状态、检定、骰子、战斗、主角团等段落，以及 hurt、hero、sleep、skip、grow、insight、status 等标签一律不发。
+- 测试：`status-bar.test.js` 10/10，数值提示词相关用例通过。未在真实酒馆验证。
 
 ### v0.41.62 - 2026-12-02
 

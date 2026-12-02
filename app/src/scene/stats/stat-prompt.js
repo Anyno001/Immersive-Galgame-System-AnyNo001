@@ -318,12 +318,27 @@ function combatSegmentText(prompts, opts, diagnostics) {
 //         walletExtra（战斗侧积分净流水）, currency（物品表货币快照）, perceptionLine, sheetLines: [{ name, rank, strong, bonus }], manualRoll,
 //         dice: D&D 正文检定输入（check-rolls 的 checkRollsVars 入参），cocDice: CoC 正文检定输入（cocRollsVars 入参）,
 //         combatOn, partyLines, dateRegex（日期正则原文，空或非法则不算日期模式）, heroNotes（「我对TA」备注，未开启注入时不传） }
+// 隐藏模式（只留好感度相关功能）：标签段只保留关系类与体力、压力、金钱标签，其余标签行与失去内容的小标题一并去掉。
+const FAVOR_ONLY_KINDS = new Set(['start', 'startfix', 'favor', 'trust', 'grudge', 'know', 'event', 'gift', 'address', 'my', 'desire', 'stamina', 'money', 'stress']);
+// 隐藏模式下整段不发的数值段：感知、声望、状态、检定、骰子、战斗、主角团。
+const FAVOR_ONLY_OFF_SEGMENTS = Object.freeze(['perception', 'fame', 'status', 'check', 'dice', 'combat', 'party']);
+export function favorOnlyTagText(text) {
+    const kept = String(text).split('\n').filter((line) => {
+        const kinds = [...line.matchAll(/\[igs-stat:([a-z]+)/g)].map((m) => m[1]);
+        return !kinds.length || kinds.some((kind) => FAVOR_ONLY_KINDS.has(kind));
+    });
+    const isHeader = (line) => /[：:]$/.test(line) && !/^\s*[\[\-【]/.test(line);
+    return kept.filter((line, k) => !isHeader(line) || (k + 1 < kept.length && !isHeader(kept[k + 1]))).join('\n');
+}
+const favorOnlyTags = (opts, text) => (opts.favorOnly ? favorOnlyTagText(text) : text);
+
 export function buildStatsPrompt(state, opts = {}) {
     const diagnostics = [];
     const prompts = { ...DEFAULT_STAT_PROMPTS, ...(opts.prompts || {}) };
     const stageText = { ...DEFAULT_STAGE_TEXT, ...(opts.stageText || {}) };
     const platonicText = { ...DEFAULT_STAGE_TEXT_PLATONIC, ...(opts.stageTextPlatonic || {}) };
     const disabled = new Set(opts.disabled || []);
+    if (opts.favorOnly) FAVOR_ONLY_OFF_SEGMENTS.forEach((id) => disabled.add(id));
     const bars = state.protagonist.bars;
     const parts = [];
     const push = (id, text) => { if (!disabled.has(id) && text) parts.push({ id, text }); };
@@ -384,9 +399,9 @@ export function buildStatsPrompt(state, opts = {}) {
     };
     // 战斗扩展没开时，默认标签段里的战斗标签（rel、stat、heal）不发；用户改写过标签段则按其原文。
     const tagsTemplate = !opts.combatOn && prompts.tags === DEFAULT_STAT_PROMPTS.tags ? BASE_PROMPTS.tags : prompts.tags;
-    push('tags', heroTags(fillTemplate(tagsTemplate, {
+    push('tags', favorOnlyTags(opts, heroTags(fillTemplate(tagsTemplate, {
         好感档位: FAVOR_PROMPT_GROUPS.map((g) => `${g.label}：${g.words.join('/')}`).join('；'), 压力强度: STRESS_STRENGTHS.join('/'), 强度: FAVOR_STRENGTHS.join('/'), 好感强度: FAVOR_STRENGTHS.join('/'), 体力档位: STAMINA_EVENTS.join('/'), 金钱档位: MONEY_TIERS.join('/'), 伤势档位: HURT_TIERS.join('/'),
-    }, diagnostics)) + [...conditionalTagLines(state, opts), ...fameTagLines(opts.fameBars), ...strainTagLines(state), STATUS_TAG_LINE(opts.worlds)].map((line) => `\n${line}`).join('') + (opts.nsfw ? `\n${DESIRE_TAG_LINE}` : '') + (opts.nsfw && opts.intimateCost && opts.intimateCost !== 'off' ? `\n${INTIMATE_TAG_LINE}` : ''));
+    }, diagnostics)) + [...conditionalTagLines(state, opts), ...fameTagLines(opts.fameBars), ...strainTagLines(state), STATUS_TAG_LINE(opts.worlds)].map((line) => `\n${line}`).join('') + (opts.nsfw ? `\n${DESIRE_TAG_LINE}` : '') + (opts.nsfw && opts.intimateCost && opts.intimateCost !== 'off' ? `\n${INTIMATE_TAG_LINE}` : '')));
     if (opts.combatOn) push('combat', combatSegmentText(prompts, opts, diagnostics));
     const party = (opts.partyLines || []).filter(Boolean);
     if (opts.combatOn && party.length) push('party', fillTemplate(prompts.party, { 同伴: party.join('\n') }, diagnostics));
