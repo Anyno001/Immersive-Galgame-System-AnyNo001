@@ -107,8 +107,8 @@ export const css = `/* 省略号单独走中文字形 */
 :root[data-skin="cafe"] .hes button{position:relative;padding:0;border-radius:0;gap:8px;color:var(--pencil);font-size:var(--fs-sys);letter-spacing:.06em}
 :root[data-skin="cafe"] .hes button:hover{background:none;color:var(--ink)}
 :root[data-skin="cafe"] .hes button span{display:none}
-:root[data-skin="cafe"] .hes button::after{content:"有一行写了又划掉"}
-:root[data-skin="cafe"] .hes button i{position:absolute;left:-19px;top:calc(50% - 1px);width:13px;height:2px;border-radius:1px;background:var(--pencil);transform:rotate(-8deg)}
+:root[data-skin="cafe"] .hes button::after{content:"有一行写了又划掉";text-decoration:line-through;text-decoration-color:var(--pencil);text-decoration-thickness:1.5px}
+:root[data-skin="cafe"] .hes button i{display:none;position:absolute;left:-19px;top:calc(50% - 1px);width:13px;height:2px;border-radius:1px;background:var(--pencil);transform:rotate(-8deg)}
 :root[data-skin="cafe"] .hes button i b{display:none}
 :root[data-skin="cafe"] .hes .raw{padding:2px 0 0;color:var(--narr-ink);opacity:1;text-decoration-color:#3a2c2c;text-decoration-thickness:1.5px}
 
