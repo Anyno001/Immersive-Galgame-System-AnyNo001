@@ -171,7 +171,7 @@ export const css = `/* 西文用 Cormorant，只接管拉丁字母、数字和�
     scene:'镜中映像',
     busy:t=>`${busyName(t)}的星镜暗了下去`,
     time:t=>{const m=String(t).match(/^(\d+)\s*(小时|分钟|天)后$/);return m?`星轨转过${m[1]}${m[2]}`:t;},
-    noise1:'镜面起雾……',noise2:'雾气又漫上来……'
+    noise1:'镜面起雾',noise2:'雾气又漫上来',draft:'星尘的轻语散落了'
   };
 
   const cssText=`

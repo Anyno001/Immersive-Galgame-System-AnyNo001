@@ -157,7 +157,7 @@ export const css = `/* ========== 断帧监控：每条对方消息是一块「�
     scene:'— 监控回放 —',
     busy:()=>'信号中断',
     time:t=>/后/.test(t)?'— '+t+' · 快进 ▸▸ —':'— '+t+' · 回放 ▸ —',
-    noise1:'— 画面丢失 —',noise2:'— 画面丢失 —'
+    noise1:'— 画面丢失 —',noise2:'— 画面丢失 —',draft:'信号帧归于空白'
   };
   const p2=n=>String(n).padStart(2,'0');
   const tcOf=i=>{const s=3*3600+33*60+17+i*11;return p2(Math.floor(s/3600)%24)+':'+p2(Math.floor(s/60)%60)+':'+p2(s%60)};

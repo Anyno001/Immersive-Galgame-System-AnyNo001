@@ -179,9 +179,9 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
   font:500 10.5px/20px var(--font-sys);letter-spacing:.1em;color:#55636a}
 /* 折叠键：病历调阅语言。收起「＋ 调阅」，展开「－ 归档」（冰青字）；浅灰底小签，不描边 */
 :root[data-skin="ward"] .noise button svg{display:none}
-:root[data-skin="ward"] .noise button::after,:root[data-skin="ward"] .hes button::after{content:"＋ 调阅";margin-left:6px;padding:4px 7px 4px 6px;
+:root[data-skin="ward"] .noise button::after,:root[data-skin="ward"] .hes button::after{content:"＋ 查看";margin-left:6px;padding:4px 7px 4px 6px;
   background:#d2dadc;color:#3e4a50;font:600 10px/1 var(--font-sys);letter-spacing:.12em;transition:background .15s,color .15s}
-:root[data-skin="ward"] .noise.open button::after,:root[data-skin="ward"] .hes.open button::after{content:"－ 归档";color:var(--ice-ink)}
+:root[data-skin="ward"] .noise.open button::after,:root[data-skin="ward"] .hes.open button::after{content:"－ 收起";color:var(--ice-ink)}
 :root[data-skin="ward"] .noise button:hover::after,:root[data-skin="ward"] .hes button:hover::after{background:var(--btn-hover);color:var(--ice-ink)}
 
 @media (prefers-reduced-motion:reduce){
@@ -196,5 +196,6 @@ export const text = {
   busy:t=>t.replace(/[\[\]]/g,'').replace('正忙','暂离')+' · 呼叫无应答',
   time:t=>/小时后/.test(t)?t.replace('后','')+'无记录':t,
   noise1:'监护干扰',
-  noise2:'导联脱落'
+  noise2:'监护仪信号中断',
+  draft:'观察记录已被修改'
 };

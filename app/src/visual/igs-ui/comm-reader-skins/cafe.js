@@ -97,6 +97,11 @@ export const css = `/* 省略号单独走中文字形 */
 :root[data-skin="cafe"] .noise .raw,:root[data-skin="cafe"] .narr{color:var(--narr-ink);font-size:var(--fs-s);line-height:24px;text-wrap:pretty}
 :root[data-skin="cafe"] .narr{padding-right:0}
 
+:root[data-skin="cafe"] .noise{padding:0}
+:root[data-skin="cafe"] .noise button{justify-content:center;width:100%}
+:root[data-skin="cafe"] .noise button::before{position:static;flex:none}
+:root[data-skin="cafe"] .noise .raw{text-align:center}
+
 /* 草稿：写了又划掉的一行 */
 :root[data-skin="cafe"] .hes{align-self:stretch;max-width:none;text-align:left;margin:8px 0 4px;padding-left:22px}
 :root[data-skin="cafe"] .hes button{position:relative;padding:0;border-radius:0;gap:8px;color:var(--pencil);font-size:var(--fs-sys);letter-spacing:.06em}
@@ -114,8 +119,8 @@ export const css = `/* 省略号单独走中文字形 */
 :root[data-skin="cafe"] .cast p{color:var(--cast-ink);font-size:var(--fs);line-height:26px}
 
 /* ---------- 回复：叶形签条，靠左跟着正文起笔位置；选中植物绿实底 ---------- */
-:root[data-skin="cafe"] .choices{justify-content:flex-start;padding-left:22px;margin:16px 0 18px}
-:root[data-skin="cafe"] .opt{display:inline-flex;align-items:center;gap:6px;border:0;font-size:14px;letter-spacing:.05em;transition:background .2s,color .2s}
+:root[data-skin="cafe"] .choices{flex-direction:column;align-items:stretch;padding:0 4px 0 22px;margin:16px 0 18px}
+:root[data-skin="cafe"] .opt{display:flex;justify-content:flex-start;text-align:left;align-items:center;gap:6px;border:0;font-size:14px;letter-spacing:.05em;transition:background .2s,color .2s}
 :root[data-skin="cafe"] .opt.on{font-weight:600}
 :root[data-skin="cafe"] .opt.on::before{content:"";width:12px;height:12px;flex:none;margin-left:-2px;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 19C5 9 11 4 20 4c0 9-5 15-15 15z' fill='%23f6f1eb' stroke='%231d2a10' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M5 19L14 10' stroke='%231d2a10' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -158,5 +163,5 @@ export const text = {
   busy:function(t){return String(t).replace(/[\[\]]/g,'').replace(/正忙$/,'')+'把笔搁下了，稍后接着写'},
   time:function(t){return t},
   noise1:'这几行被咖啡洇开了',
-  noise2:'纸角沾了水，看不太清'
+  noise2:'纸角沾了水，看不清楚'
 };

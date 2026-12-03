@@ -38,7 +38,7 @@ export const css = `/* ========== 科幻：冷青蓝、细线、四角折线、�
 /* 以下素材原样取自 IGS 对话框皮肤源文件（科幻：dialog-theme-scifi.js；魔法星夜：dialog-theme-css-skins.js），只做挂载位置调整 */
   const svgUrl=(svg)=>`url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   let cssText='';
-  export const text = {scene:'— 环境回传 —',busy:()=>'[信号中继中 · 莉亚离线]',time:t=>'—— '+t+' ——',noise1:'—— 信号干扰 ——',noise2:'—— 信号干扰 ——'};
+  export const text = {scene:'— 环境回传 —',busy:()=>'[信号中继中 · 莉亚离线]',time:t=>'—— '+t+' ——',noise1:'—— 信号干扰 ——',noise2:'—— 信号干扰 ——',draft:'未现的字符散作了微光'};
     const HOLO='120,232,255';const holo=(a)=>`rgba(${HOLO},${a})`;                                  // scifi.js 第 8、12 行
     const bar=(at,size)=>`linear-gradient(${holo('.95')},${holo('.95')}) ${at}/${size} no-repeat`;   // 第 25 行
     const SCIFI_CORNERS=(len,width)=>['left top','right top','left bottom','right bottom']

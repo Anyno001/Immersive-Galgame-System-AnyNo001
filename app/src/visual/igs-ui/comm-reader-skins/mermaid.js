@@ -106,7 +106,7 @@ export const css = `/* ========== 深海人鱼（第三轮）==========
     scene:'海底所见',
     busy:t=>String(t).replace(/^\[|\]$/g,'').replace(/(.+)正忙/,'$1游向了深处，海螺静了下来'),
     time:t=>String(t).replace(/^(\d+)小时后$/,'潮水退了又涨，$1小时后'),
-    noise1:'海螺里水声太大，听不清……',noise2:'一阵暗流，声音断了……'
+    noise1:'海螺里水声太大，听不清楚',noise2:'一阵暗流，声音断了',draft:'潮汐送来半句低语'
   };
   const U=s=>`url("data:image/svg+xml,${encodeURIComponent(s)}")`;
   const S='svg xmlns="http://www.w3.org/2000/svg"';

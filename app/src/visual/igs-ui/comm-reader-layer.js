@@ -9,7 +9,7 @@ import { commSkinCss, commSkinHooks } from './comm-reader-style.js';
 const states = new WeakMap();
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 // 皮肤没提供文案时的默认写法；皮肤钩子的 text 可整体或部分覆盖：{ scene, noise1, noise2, recall, draft, busy(t), time(t) }。
-const DEFAULT_TEXT = Object.freeze({ scene: '— 场景 —', noise1: '沙沙……信号杂音', noise2: '滋……信号不稳', recall: '对方撤回了一条消息', draft: '对方输入了很久……', busy: (t) => t, time: (t) => t });
+const DEFAULT_TEXT = Object.freeze({ scene: '— 场景 —', noise1: '沙沙，信号杂音', noise2: '滋，信号不稳', recall: '对方撤回了一条消息', draft: '对方编辑了半天', busy: (t) => t, time: (t) => t });
 
 function stateOf(overlay) {
     let s = states.get(overlay);

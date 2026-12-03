@@ -109,8 +109,9 @@ export const css = `/* ========== 萌系·可盐可甜（第三轮）
     scene:'那边的样子',
     busy:t=>String(t).replace(/[\[\]]/g,'').replace('正忙','暂时离开')+' · 一会儿回来',
     time:t=>t,
-    noise1:'信号只剩一格……',
-    noise2:'滋滋……听不太清'
+    noise1:'信号只剩一格',
+    noise2:'滋滋，听不清楚',
+    draft:'输入栏反复拉扯半天'
   };
   const R=':root[data-skin="kawaii"]';
   const K=`${R} .card:not(.busy)`;

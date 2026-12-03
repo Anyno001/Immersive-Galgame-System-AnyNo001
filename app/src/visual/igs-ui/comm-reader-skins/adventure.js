@@ -188,5 +188,6 @@ export const css = `/* 省略号单独走中文宋体字形，居中不贴底 */
     busy:function(){return '信鸽还在路上'},
     time:function(t){var m=/^(\d+)小时后$/.exec(t);if(m){var n=+m[1];return '隔了'+(NUM[n]||n)+'个钟头，下一封才到'}return t},
     noise1:'信纸洇了一块',
-    noise2:'信角沾了水渍'
+    noise2:'信角沾了水渍',
+    draft:'信笺回归了原处'
   };
