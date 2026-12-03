@@ -197384,8 +197384,9 @@ __igsDefine(exports, "NPC_TABLE", () => NPC_TABLE);
 });
 __igsRegister("src/data/shujuku/stats-push.js", function(module, exports, require) {
 // 数值系统单向推送到 shujuku（§8A、§8B；易错点 F2/F3/F7/F9/F10/F12/F13）。
-// IGS 是唯一真值：只写目标单元格，不新建行列、不读回、不监听表格回调；找不到就跳过并记诊断。
+// IGS 是唯一真值：更新已识别的目标单元格，对才艺技能表与角色数值表缺失行按单行合并补建，不改表头列结构。
 const { BATCH_WRITE_OPTIONS } = require("src/data/shujuku/client.js");
+const { IGS_MANAGED_TABLES, isIgsManagedSheet } = require("src/data/shujuku/igs-managed.js");
 const { parseTables } = require("src/data/shujuku/table-parser.js");
 const { columnLooksTextual, formatNumberCell, readAttributeCell, scaleValue, suspectRange, writeAttributeCell } = require("src/scene/stats/stat-cell-format.js");
 const { stageOf } = require("src/scene/stats/stat-favor.js");
@@ -197402,9 +197403,34 @@ const DIM_RULES = Object.freeze([['好感', /好感/], ['信任', /信任/], ['�
 const BAR_RULES = Object.freeze([['stamina', /体力/], ['money', /^(?:金钱|金币|货币)(?:余额)?$/], ['points', /^积分$/], ['stress', /压力/]]);
 const ATTR_COLUMNS = Object.freeze({ 基础属性: 'base', 特有属性: 'special' });
 const TYPE_COLUMN = '角色类型';
+const VALUES_TABLE_NAME = IGS_MANAGED_TABLES[0];
+const FORBIDDEN_INSERT_NODE = /^禁止[。！!]?$/;
 
 const trim = (v) => String(v ?? '').trim();
 const cellsOf = (table, col) => table.rows.map((row) => (Array.isArray(row) ? row[col] : ''));
+const isRecognizedStatHeader = (header) => DIM_RULES.some(([, re]) => re.test(header)) || BAR_RULES.some(([, re]) => re.test(header));
+
+// 仅对 IGS 管辖的角色数值表或无 AI 建行规则的纯关系数值表自动补行，避免污染综合人物表或无关表。
+function canAutoInsertValueRows(table, tableMappings, rawSheet = null) {
+    if (!table || /主角/.test(table.name)) return false;
+    if (!tableMappings.some((m) => m.kind === 'dim' && m.nameCol >= 0)) return false;
+    if (isIgsManagedSheet(rawSheet)) return true;
+    const insertNode = rawSheet && rawSheet.sourceData && typeof rawSheet.sourceData.insertNode === 'string'
+        ? trim(rawSheet.sourceData.insertNode) : '';
+    if (insertNode && !FORBIDDEN_INSERT_NODE.test(insertNode)) return false;
+    if (table.name === VALUES_TABLE_NAME) return true;
+    const nameCol = tableMappings[0].nameCol;
+    return (table.columns || []).every((rawHeader, idx) => {
+        const h = trim(rawHeader);
+        return !h || h === 'row_id' || idx === nameCol || isRecognizedStatHeader(h);
+    });
+}
+
+function barColNumber(m, bars, hero, walletExtra) {
+    if (!bars) return null;
+    const value = m.key === 'money' ? walletBalance(bars, hero ? walletExtra : 0) : bars[m.key];
+    return Number.isFinite(Number(value)) ? Number(value) : null;
+}
 
 // 映射覆盖的存储键：表名|列名 编码后不含「.」，可安全放进设置路径（§8B 第 2 条映射页）。
 function mappingKey(table, column) {
@@ -197516,13 +197542,15 @@ function skillKeyOf(name, characterKey, heroRow) {
     return key || '';
 }
 
-// 只产出与当前单元格不同的写入；rowOffset = 数据行下标到 updateCell 行号的偏移。
-function planStatsPush(state, tables, mappings, { characterKey = (name) => name, rowOffset = SHUJUKU_ROW_OFFSET, baseAttributes = null, currency = null, walletExtra = 0, isHero = null, skillValues = null, heroName = '', skillCanon = null } = {}) {
-    const heroRow = (name, key) => key === '主角' || name === '主角' || (typeof isHero === 'function' && Boolean(isHero(name)));
+// 只产出与当前单元格不同的写入；缺失的角色/主角数值行合并为单条 insertRow。rowOffset = 数据行下标到 updateCell 行号的偏移。
+function planStatsPush(state, tables, mappings, { characterKey = (name) => name, rowOffset = SHUJUKU_ROW_OFFSET, baseAttributes = null, currency = null, walletExtra = 0, isHero = null, skillValues = null, heroName = '', skillCanon = null, rawTables = null } = {}) {
+    const heroLabel = trim(heroName);
+    const heroRow = (name, key) => key === '主角' || name === '主角' || (Boolean(heroLabel) && name === heroLabel) || (typeof isHero === 'function' && Boolean(isHero(name)));
     const byName = new Map(tables.map((t) => [t.name, t]));
     const writes = [];
     const inserts = [];
     const diagnostics = [];
+    const valueTableGroups = new Map();
     const push = (m, rowIdx, from, value) => { if (value !== from) writes.push({ table: m.table, rowIndex: rowIdx + rowOffset, column: m.column, value, from }); };
     for (const m of mappings) {
         const table = byName.get(m.table);
@@ -197536,6 +197564,8 @@ function planStatsPush(state, tables, mappings, { characterKey = (name) => name,
             continue;
         }
         if (m.kind === 'dim') {
+            if (!valueTableGroups.has(table.name)) valueTableGroups.set(table.name, []);
+            valueTableGroups.get(table.name).push(m);
             // IGS 有这项就以 IGS 为准覆盖表格；角色身上没有这项（如旧档无芥蒂）就不碰该格。
             table.rows.forEach((row, i) => {
                 const key = characterKey(trim(row[m.nameCol]));
@@ -197547,15 +197577,16 @@ function planStatsPush(state, tables, mappings, { characterKey = (name) => name,
             continue;
         }
         if (m.kind === 'barcol') {
+            if (!valueTableGroups.has(table.name)) valueTableGroups.set(table.name, []);
+            valueTableGroups.get(table.name).push(m);
             table.rows.forEach((row, i) => {
                 const name = trim(row[m.nameCol]);
                 if (!name) return;
                 const key = characterKey(name);
                 const hero = heroRow(name, key);
                 const bars = hero ? state.protagonist.bars : (key && state.characters[key] ? barsOf(state.characters[key]) : null);
-                if (!bars) return;
-                const value = m.key === 'money' ? walletBalance(bars, hero ? walletExtra : 0) : bars[m.key];
-                if (!Number.isFinite(Number(value))) return;
+                const value = barColNumber(m, bars, hero, walletExtra);
+                if (value === null) return;
                 const from = String(row[m.col] ?? '');
                 push(m, i, from, cellValue(m, from, value));
             });
@@ -197580,6 +197611,58 @@ function planStatsPush(state, tables, mappings, { characterKey = (name) => name,
             }
         }
     }
+    for (const [tableName, group] of valueTableGroups) {
+        const table = byName.get(tableName);
+        const rawSheet = rawTables && typeof rawTables === 'object'
+            ? (rawTables[table.uid] || Object.values(rawTables).find((s) => s && typeof s === 'object' && s.name === table.name))
+            : null;
+        if (!canAutoInsertValueRows(table, group, rawSheet)) continue;
+        const nameCol = group[0].nameCol;
+        const nameHeader = nameCol >= 0 ? trim(table.columns[nameCol]) : '';
+        if (!nameHeader) continue;
+        const dimMappings = group.filter((m) => m.kind === 'dim');
+        const barMappings = group.filter((m) => m.kind === 'barcol');
+        const existingChars = new Set();
+        let hasHero = false;
+        for (const row of table.rows) {
+            const rawName = trim(row && row[nameCol]);
+            if (!rawName) continue;
+            const key = characterKey(rawName);
+            if (heroRow(rawName, key)) hasHero = true;
+            if (key) existingChars.add(key);
+            existingChars.add(rawName);
+        }
+        for (const [charName, c] of Object.entries((state && state.characters) || {})) {
+            const cleanName = trim(charName);
+            if (!cleanName || heroRow(cleanName, cleanName) || existingChars.has(cleanName)) continue;
+            const canonical = trim(characterKey(cleanName)) || cleanName;
+            if (existingChars.has(canonical)) continue;
+            const data = { [nameHeader]: cleanName };
+            for (const m of dimMappings) {
+                if (c && Object.hasOwn(c.dims || {}, m.key) && Number.isFinite(Number(c.dims[m.key]))) {
+                    data[m.column] = cellValue(m, '', c.dims[m.key]);
+                }
+            }
+            const bars = barsOf(c);
+            for (const m of barMappings) {
+                const value = barColNumber(m, bars, false, walletExtra);
+                if (value !== null) data[m.column] = cellValue(m, '', value);
+            }
+            if (Object.keys(data).length > 1) {
+                existingChars.add(cleanName);
+                existingChars.add(canonical);
+                inserts.push({ table: table.name, data });
+            }
+        }
+        if (heroLabel && barMappings.length && !hasHero && state && state.protagonist && state.protagonist.bars) {
+            const data = { [nameHeader]: heroLabel };
+            for (const m of barMappings) {
+                const value = barColNumber(m, state.protagonist.bars, true, walletExtra);
+                if (value !== null) data[m.column] = cellValue(m, '', value);
+            }
+            if (Object.keys(data).length > 1) inserts.push({ table: table.name, data });
+        }
+    }
     return { writes, inserts, diagnostics };
 }
 
@@ -197597,9 +197680,10 @@ async function pushStats(client, state, { overrides, overridesByFingerprint, cha
     const fingerprint = fingerprintTables(tables);
     const picked = overrides || (overridesByFingerprint && overridesByFingerprint[fingerprint]) || {};
     const detected = detectStatMappings(tables, { overrides: picked, currencyName: currency?.name });
-    const plan = planStatsPush(state, tables, detected.mappings, { characterKey, rowOffset, baseAttributes, currency, walletExtra, isHero, skillValues, heroName, skillCanon });
+    const plan = planStatsPush(state, tables, detected.mappings, { characterKey, rowOffset, baseAttributes, currency, walletExtra, isHero, skillValues, heroName, skillCanon, rawTables: read.data });
     const failures = [];
     const diagnostics = [...detected.diagnostics, ...plan.diagnostics];
+    const skillTables = new Set(detected.mappings.filter((m) => m.kind === 'skills').map((m) => m.table));
     let wrote = 0;
     for (const w of plan.writes) {
         let r;
@@ -197607,13 +197691,24 @@ async function pushStats(client, state, { overrides, overridesByFingerprint, cha
         try { r = await client.updateCell(w.table, w.rowIndex, w.column, w.value, BATCH_WRITE_OPTIONS); } catch (error) { r = { ok: false, reason: String(error && error.message || error) }; }
         if (r && r.ok) wrote += 1; else failures.push({ ...w, reason: r && r.reason });
     }
-    // 才艺技能表里没有的行：用数据库插件的新增行接口补上；接口缺失或失败只记诊断，不算推送失败。
+    // 才艺技能表与角色数值表里没有的行：用数据库插件的新增行接口补上；接口缺失记诊断不阻断，实际插入失败记入诊断与失败结果且不中断其他写入。
     let inserted = 0;
     for (const item of plan.inserts) {
+        if (!shouldStart()) return { ok: false, reason: 'request-stale', wrote: wrote + inserted };
         let r;
         try { r = await client.insertRow(item.table, item.data, BATCH_WRITE_OPTIONS); } catch (error) { r = { ok: false, reason: String(error && error.message || error) }; }
-        if (r && r.ok) inserted += 1;
-        else { diagnostics.push({ code: 'stats-skill-insert-failed', table: item.table, skill: Object.values(item.data)[1], reason: r && r.reason }); if (r && r.reason === 'missing-api') break; }
+        if (r && r.ok) {
+            inserted += 1;
+            continue;
+        }
+        const reason = r && r.reason;
+        if (skillTables.has(item.table)) {
+            diagnostics.push({ code: 'stats-skill-insert-failed', table: item.table, skill: Object.values(item.data)[1], reason });
+        } else {
+            diagnostics.push({ code: 'stats-push-insert-failed', table: item.table, name: Object.values(item.data)[0], reason });
+            if (reason !== 'missing-api') failures.push({ table: item.table, data: item.data, reason });
+        }
+        if (reason === 'missing-api') break;
     }
     let refreshed = false;
     if (wrote || inserted) {
@@ -197738,6 +197833,44 @@ __igsDefine(exports, "describeStatMappings", () => describeStatMappings);
 __igsDefine(exports, "withTimeout", () => withTimeout);
 __igsDefine(exports, "PUSH_TIMEOUT_MS", () => PUSH_TIMEOUT_MS);
 __igsDefine(exports, "SHUJUKU_ROW_OFFSET", () => SHUJUKU_ROW_OFFSET);
+});
+__igsRegister("src/data/shujuku/igs-managed.js", function(module, exports, require) {
+// 「由 IGS 程序维护」的数据库表格判定（docs/STATS_TABLE_REFINE_PLAN.md 第一、四节）。
+// 适配版模板中的角色数值表、才艺技能表：更新频率为 0（数据库插件不让 AI 填），note 写明由 IGS 程序维护。
+// 纯函数，只读数据库插件导出的整份表格 JSON。
+const IGS_MANAGED_MARK = '由 IGS 程序维护';
+const IGS_MANAGED_TABLES = Object.freeze(['角色数值表', '才艺技能表']);
+
+const sheetEntries = (raw) => Object.values(raw && typeof raw === 'object' ? raw : {})
+    .filter((s) => s && typeof s === 'object' && typeof s.uid === 'string' && s.uid.startsWith('sheet_'));
+
+// 单张表是否已按 IGS 维护的写法配置：note 含标记；更新频率若有记录则必须为 0（用户改回非 0 视为让 AI 填表，不再自动写回）。
+function isIgsManagedSheet(sheet) {
+    const note = sheet && sheet.sourceData && typeof sheet.sourceData.note === 'string' ? sheet.sourceData.note : '';
+    if (!note.includes(IGS_MANAGED_MARK)) return false;
+    const frequency = sheet.updateConfig && sheet.updateConfig.updateFrequency;
+    return frequency === undefined || frequency === null || Number(frequency) === 0;
+}
+
+// 本聊天用的是 IGS 适配版模板：角色数值表与才艺技能表同时在场且都由 IGS 维护。
+function igsManagedTablesReady(raw) {
+    const sheets = sheetEntries(raw);
+    return IGS_MANAGED_TABLES.every((name) => {
+        const sheet = sheets.find((s) => s.name === name);
+        return Boolean(sheet) && isIgsManagedSheet(sheet);
+    });
+}
+
+// 写回是否生效：设置里手动开启，或本聊天用了 IGS 适配版模板（自动开启）。
+function statsPushActive(manualEnabled, raw) {
+    return Boolean(manualEnabled) || igsManagedTablesReady(raw);
+}
+
+__igsDefine(exports, "isIgsManagedSheet", () => isIgsManagedSheet);
+__igsDefine(exports, "igsManagedTablesReady", () => igsManagedTablesReady);
+__igsDefine(exports, "statsPushActive", () => statsPushActive);
+__igsDefine(exports, "IGS_MANAGED_MARK", () => IGS_MANAGED_MARK);
+__igsDefine(exports, "IGS_MANAGED_TABLES", () => IGS_MANAGED_TABLES);
 });
 __igsRegister("src/scene/stats/stat-cell-format.js", function(module, exports, require) {
 // 推送到表格时的单元格写法（§8A、§8B；易错点 F3/F10/F11/F12）：按原格式写回，只改目标数值。
@@ -197962,44 +198095,6 @@ __igsDefine(exports, "SKILL_COLUMN", () => SKILL_COLUMN);
 __igsDefine(exports, "SKILL_VALUE_COLUMN", () => SKILL_VALUE_COLUMN);
 __igsDefine(exports, "SKILL_VALUE_MIN", () => SKILL_VALUE_MIN);
 __igsDefine(exports, "SKILL_VALUE_MAX", () => SKILL_VALUE_MAX);
-});
-__igsRegister("src/data/shujuku/igs-managed.js", function(module, exports, require) {
-// 「由 IGS 程序维护」的数据库表格判定（docs/STATS_TABLE_REFINE_PLAN.md 第一、四节）。
-// 适配版模板中的角色数值表、才艺技能表：更新频率为 0（数据库插件不让 AI 填），note 写明由 IGS 程序维护。
-// 纯函数，只读数据库插件导出的整份表格 JSON。
-const IGS_MANAGED_MARK = '由 IGS 程序维护';
-const IGS_MANAGED_TABLES = Object.freeze(['角色数值表', '才艺技能表']);
-
-const sheetEntries = (raw) => Object.values(raw && typeof raw === 'object' ? raw : {})
-    .filter((s) => s && typeof s === 'object' && typeof s.uid === 'string' && s.uid.startsWith('sheet_'));
-
-// 单张表是否已按 IGS 维护的写法配置：note 含标记；更新频率若有记录则必须为 0（用户改回非 0 视为让 AI 填表，不再自动写回）。
-function isIgsManagedSheet(sheet) {
-    const note = sheet && sheet.sourceData && typeof sheet.sourceData.note === 'string' ? sheet.sourceData.note : '';
-    if (!note.includes(IGS_MANAGED_MARK)) return false;
-    const frequency = sheet.updateConfig && sheet.updateConfig.updateFrequency;
-    return frequency === undefined || frequency === null || Number(frequency) === 0;
-}
-
-// 本聊天用的是 IGS 适配版模板：角色数值表与才艺技能表同时在场且都由 IGS 维护。
-function igsManagedTablesReady(raw) {
-    const sheets = sheetEntries(raw);
-    return IGS_MANAGED_TABLES.every((name) => {
-        const sheet = sheets.find((s) => s.name === name);
-        return Boolean(sheet) && isIgsManagedSheet(sheet);
-    });
-}
-
-// 写回是否生效：设置里手动开启，或本聊天用了 IGS 适配版模板（自动开启）。
-function statsPushActive(manualEnabled, raw) {
-    return Boolean(manualEnabled) || igsManagedTablesReady(raw);
-}
-
-__igsDefine(exports, "isIgsManagedSheet", () => isIgsManagedSheet);
-__igsDefine(exports, "igsManagedTablesReady", () => igsManagedTablesReady);
-__igsDefine(exports, "statsPushActive", () => statsPushActive);
-__igsDefine(exports, "IGS_MANAGED_MARK", () => IGS_MANAGED_MARK);
-__igsDefine(exports, "IGS_MANAGED_TABLES", () => IGS_MANAGED_TABLES);
 });
 __igsRegister("src/visual/igs-ui/stats-template-link.js", function(module, exports, require) {
 // IGS 数值系统适配版表格模板的下载地址（§8C 第 5 条）。
