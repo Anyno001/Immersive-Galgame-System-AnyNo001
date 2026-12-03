@@ -198,8 +198,10 @@ export function stripCombatBlockTags(text) {
     return String(text || '').replace(COMBAT_BLOCK_TAG_RE, '');
 }
 
+const SCENE_MAP_BLOCK_RE = /<(?:SceneMap|igs-scene-map)\b[^>]*>[\s\S]*?<\/(?:SceneMap|igs-scene-map)>|\[igs-scene-map:\s*\{[\s\S]*?\}\s*\]/gi;
+
 export function stripMarkerDirectives(text) {
-    return String(text || '').replace(SCENE_INLINE_RE, '').replace(FX_INLINE_RE, '').replace(COMBAT_INLINE_RE, '').replace(COMBAT_BLOCK_TAG_RE, '').replace(CHECK_INLINE_RE, '').replace(DREAD_INLINE_RE, '').replace(STAT_INLINE_RE, '').replace(FORUM_INLINE_RE, '').replace(STICKER_INLINE_RE, '');
+    return String(text || '').replace(SCENE_MAP_BLOCK_RE, '').replace(SCENE_INLINE_RE, '').replace(FX_INLINE_RE, '').replace(COMBAT_INLINE_RE, '').replace(COMBAT_BLOCK_TAG_RE, '').replace(CHECK_INLINE_RE, '').replace(DREAD_INLINE_RE, '').replace(STAT_INLINE_RE, '').replace(FORUM_INLINE_RE, '').replace(STICKER_INLINE_RE, '');
 }
 
 export function isMarkerDirectiveLine(line) {
