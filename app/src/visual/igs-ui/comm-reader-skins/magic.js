@@ -61,7 +61,7 @@ export const css = `/* 西文用 Cormorant，只接管拉丁字母、数字和�
 
 /* —— 旁白 / 杂音（镜面起雾）/ 草稿 —— */
 :root[data-skin="magic"] .narr{padding:2px 0 2px 24px;color:var(--narr-ink);letter-spacing:.02em}
-:root[data-skin="magic"] .noise{padding:2px 0}
+:root[data-skin="magic"] .noise{padding:2px 8px}
 :root[data-skin="magic"] .noise button{color:var(--noise-ink);letter-spacing:.14em;gap:8px}
 :root[data-skin="magic"] .noise svg{color:var(--noise-ink)}
 :root[data-skin="magic"] .noise .raw{padding:4px 0 6px 24px;color:var(--narr-ink);letter-spacing:.02em}
@@ -74,7 +74,7 @@ export const css = `/* 西文用 Cormorant，只接管拉丁字母、数字和�
 :root[data-skin="magic"] .cast p{font-size:16px;color:var(--cast-ink)}
 
 /* —— 选项：镜面上的小签，金色只给选中 —— */
-:root[data-skin="magic"] .choices{justify-content:flex-start;padding-left:24px}
+:root[data-skin="magic"] .choices{justify-content:center;padding-left:0}
 :root[data-skin="magic"] .opt{position:relative;border:0;background:rgba(48,46,66,.78);color:var(--btn-ink);font-size:15px;letter-spacing:.06em;min-width:104px;transition:background .2s,color .2s}
 :root[data-skin="magic"] .choices.live .opt:hover{background:var(--btn-hover);color:#fff}
 :root[data-skin="magic"] .opt.on{font-weight:600}

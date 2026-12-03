@@ -101,8 +101,35 @@ export function commSkinCss(name) {
     const css = resolveSkinAssetUrls(skins[name]).replace(/:root\[data-skin="([a-z]+)"\]/g, `${ON} ${R}[data-skin="$1"]`);
     return `${css}
 ${COMM_SKIN_STAGE_FIX[name] || ''}
+${commSkinVeil(name)}
+${commSkinInput(name)}
 ${COMM_SKIN_ME[name] || ''}
 ${ON} ${R}[data-skin] .list{padding-bottom:44px}`.trim();
+}
+
+// 背景蒙层：皮肤各自的 --dim 太淡，统一盖一层皮肤底色（按 --bg-b 取色，浅色皮肤自然是浅蒙层），背景退成氛围。
+const commSkinVeil = (name) => `${ON} ${R}[data-skin="${name}"] .stage::after{content:"";display:block;position:absolute;inset:0;background:color-mix(in srgb,var(--bg-b) 74%,transparent);}
+${ON} #igs-bg{--igs-bg-brightness:${name === 'kawaii' || name === 'cafe' ? '.62' : '.38'}!important;}`;
+
+// 内嵌输入框与发送键：取效果图里 .input / .send 的实色（输入底、输入字、发送底、发送字、圆角）。没列到的皮肤沿用 syncInputSkin 的变量。
+const COMM_SKIN_INPUT = Object.freeze({
+    magic: ['#14131c', '#ece9f5', '#d4b98a', '#14121b', '0'],
+    wuxia: ['#1c1c1c', '#e6e7e4', '#e4e5e1', '#141414', '0'],
+    mermaid: ['#11263e', '#d8e3f0', '#eb9ea4', '#0b1d38', '14px'],
+    kawaii: ['#eef2f8', '#5d7398', '#d4648e', '#ffffff', '999px'],
+    cafe: ['#f6f1eb', '#6f605a', '#8fc25a', '#1f3a12', '4px 14px'],
+    adventure: ['#2a3140', '#cfc5ae', '#bfa46c', '#1b2230', '0'],
+    ward: ['#0f1518', '#8597a0', '#e4e9e9', '#101416', '0'],
+    monitor: ['#171c20', '#cfd5d2', '#dfe3e0', '#101315', '0'],
+});
+function commSkinInput(name) {
+    const c = COMM_SKIN_INPUT[name];
+    if (!c) return '';
+    const D = `${ON} #igs-dialog-layer .igs-dialog`;
+    return `${D} .igs-input{background:${c[0]}!important;color:${c[1]}!important;border-radius:${c[4]}!important;}
+${D} .igs-input::placeholder{color:${c[1]}!important;opacity:.6;}
+${D} .igs-send-btn{background:${c[2]}!important;color:${c[3]}!important;border-radius:${c[4]}!important;}
+${D} .igs-send-btn :is(svg,path){color:${c[3]}!important;}`;
 }
 
 // 我方卡：版式沿用对方卡，每套只改一点颜色和一处装饰（不用棕黄）。放在皮肤 css 之后，靠选择器前缀压过皮肤规则。
