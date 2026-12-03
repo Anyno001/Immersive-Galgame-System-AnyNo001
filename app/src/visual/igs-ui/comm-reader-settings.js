@@ -9,7 +9,7 @@ export const COMM_SKIN_LIST = Object.freeze([
     ['magic', '魔法星夜'],
     ['wuxia', '水墨武侠'],
     ['mermaid', '深海人鱼'],
-    ['kawaii', '萌系可盐可甜'],
+    ['kawaii', '可盐可甜'],
     ['cafe', '植物咖啡'],
     ['adventure', '冒险旅途'],
     ['ward', '无影灯'],
