@@ -1,9 +1,10 @@
-import { CLASSIC_DIALOG_ASSETS } from './classic-dialog-assets.js';
 import { DIALOG_SKIN_GRADIENT_VEIL } from './gradient-veil-dialog-skin.js';
+import { DIALOG_SKIN_WESTERN_CLASSIC, WESTERN_DIALOG_STYLE } from './dialog-theme-western.js';
 import { isDlcSkinId } from './dlc-skin-registry.js';
 import {
     DIALOG_SKIN_ADVENTURE_JOURNEY,
     DIALOG_SKIN_BLACK_WHITE_MANGA,
+    DIALOG_SKIN_BREAD_DIARY,
     DIALOG_SKIN_CUTE_PINK,
     DIALOG_SKIN_DAY_MINIMAL,
     DIALOG_SKIN_ELEGANT_EUROPEAN,
@@ -12,17 +13,17 @@ import {
     DIALOG_SKIN_WARM_PICTUREBOOK,
     ILLUSTRATED_DIALOG_SKINS,
     ILLUSTRATED_DIALOG_STYLE_TEXT,
-    buildSlicedDialogSkinCss,
     isIllustratedDialogSkin,
     supportsDialogAutoHeight,
 } from './dialog-theme-skins.js';
 
 export const DIALOG_SKIN_DEFAULT = 'default';
-export const DIALOG_SKIN_WESTERN_CLASSIC = 'western-classic';
+export { DIALOG_SKIN_WESTERN_CLASSIC };
 export { DIALOG_SKIN_GRADIENT_VEIL };
 export {
     DIALOG_SKIN_ADVENTURE_JOURNEY,
     DIALOG_SKIN_BLACK_WHITE_MANGA,
+    DIALOG_SKIN_BREAD_DIARY,
     DIALOG_SKIN_CUTE_PINK,
     DIALOG_SKIN_DAY_MINIMAL,
     DIALOG_SKIN_ELEGANT_EUROPEAN,
@@ -55,11 +56,11 @@ export const CLASSIC_DIALOG_THEME_DEFAULTS = Object.freeze({
     textFont: 'inherit',
     thoughtFont: '"Cormorant Garamond","Source Han Serif CN",serif',
     narrationFont: 'inherit',
-    nameColor: '#312b1b',
-    textColor: '#f2e5c4',
-    thoughtColor: '#6b5146',
-    narrationColor: '#e6dcc3',
-    dividerColor: '#ffeeb8',
+    nameColor: '#ebd7a9',
+    textColor: '#f0e6d2',
+    thoughtColor: '#cbb88e',
+    narrationColor: '#e6dfd0',
+    dividerColor: '#d9bc82',
 });
 
 export function normalizeDialogSkin(value) {
@@ -106,6 +107,20 @@ export function applyDialogSkinAssets(dialog, readerSettings) {
     } else if (typeof dialog.removeAttribute === 'function') {
         dialog.removeAttribute('data-igs-speaker-align');
     }
+    // 青绿山水的版式（贴边通栏/悬浮画框）与画意浓淡（淡雅/浓彩）随设置挂在对话框上。
+    if (typeof dialog.setAttribute === 'function' && skin === 'qinglv-shanshui') {
+        dialog.setAttribute('data-igs-qlv-layout', readerSettings && readerSettings.qinglvLayout === 'float' ? 'float' : 'flush');
+        dialog.setAttribute('data-igs-qlv-art', readerSettings && readerSettings.qinglvArt === 'rich' ? 'rich' : 'subtle');
+    } else if (typeof dialog.removeAttribute === 'function') {
+        dialog.removeAttribute('data-igs-qlv-layout');
+        dialog.removeAttribute('data-igs-qlv-art');
+    }
+    // 面包日记的纸面风格（平涂净纸 / 细方格手账纸）随设置挂在对话框上。
+    if (typeof dialog.setAttribute === 'function' && skin === DIALOG_SKIN_BREAD_DIARY) {
+        dialog.setAttribute('data-igs-bread-paper', readerSettings && readerSettings.breadDiaryPaper === 'grid' ? 'grid' : 'flat');
+    } else if (typeof dialog.removeAttribute === 'function') {
+        dialog.removeAttribute('data-igs-bread-paper');
+    }
 }
 
 // 姓名牌素材 65×68，可见牌面在上方 0–57px；按 52px 高等比缩放后两端 50px，牌面约 44px。
@@ -117,4 +132,5 @@ export const CLASSIC_DIALOG_SPEC = Object.freeze({
     textCss: 'letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 4px rgba(20,22,14,.6);',
 });
 
-export const CLASSIC_DIALOG_STYLE_TEXT = buildSlicedDialogSkinCss(DIALOG_SKIN_WESTERN_CLASSIC, CLASSIC_DIALOG_SPEC, CLASSIC_DIALOG_ASSETS);
+// 西欧古典已全面升级为纯 CSS + 矢量金丝卷草油画画框（冷深曜石青黑底，彻底洗去旧橄榄暗底与三切片位图）。
+export const CLASSIC_DIALOG_STYLE_TEXT = WESTERN_DIALOG_STYLE;

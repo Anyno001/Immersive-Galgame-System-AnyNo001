@@ -204,7 +204,7 @@ test('表情包子页：按套组、情绪分组，未分类单列；停用与�
 });
 
 test('表情包子页已登记为设置页，设置搜索搜得到，聊天与论坛设置里有进入按钮', () => {
-    assert.ok(SETTINGS_PAGES.some((p) => p[0] === 'stickers' && p[2] === 'perf'));
+    assert.ok(SETTINGS_PAGES.some((p) => p[0] === 'stickers' && p[2] === 'mode'));
     const hit = searchSettings('表情包');
     assert.ok(hit.some((r) => r.page === 'stickers' || (r.target && r.target.page === 'stickers')), JSON.stringify(hit).slice(0, 300));
     const fields = renderFxFeatureFields(normalizeFxReaderSettings({ chatReader: { on: true }, forumReader: { on: true } }));

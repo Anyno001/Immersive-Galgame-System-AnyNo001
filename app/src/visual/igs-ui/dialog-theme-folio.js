@@ -4,12 +4,15 @@ export const DIALOG_SKIN_FOLIO = 'luminous-folio';
 
 // 浮光画笺：全宽敞开式薄纱（左右不封死、去卡片感），上下双轨渐隐银线配欧式藤蔓花蕾与星芒菱结，
 // 底层透出极淡星盘圆弧与手绘花蔓暗纹，右下续读标为蘸水钢笔尖。
-// 支持「素白雾纱（柔润珠贝冷灰白，不刺眼、不偏黄）」与「烟墨纯黑（大厂纯冷近黑）」两档雾纱 + 5套清冽强调色。
+// 支持「随昼夜自动」、「素白雾纱（柔润珠贝冷灰白，不刺眼、不偏黄）」与「烟墨纯黑（大厂纯冷近黑）」三档雾纱 + 5套清冽强调色。
+// 随昼夜自动时跟随 #igs-overlay[data-igs-scene-time] 演进 5 时段浮光色温，夜晚/子夜自动切入烟墨纯黑。
 export const FOLIO_TONES = Object.freeze([
+    Object.freeze({ id: 'auto', label: '随昼夜自动' }),
     Object.freeze({ id: 'day', label: '素白雾纱' }),
     Object.freeze({ id: 'night', label: '烟墨纯黑' }),
 ]);
-export const FOLIO_TONE_DEFAULT = 'day';
+export const FOLIO_TONE_DEFAULT = 'auto';
+const FOLIO_NIGHT_TIMES = new Set(['night', 'midnight', 'late-night']);
 
 export const FOLIO_ACCENTS = Object.freeze([
     Object.freeze({
@@ -49,15 +52,105 @@ export function normalizeFolioTone(value) {
     return FOLIO_TONES.some((t) => t.id === value) ? value : FOLIO_TONE_DEFAULT;
 }
 
+export function resolveFolioTone(toneValue, sceneTime = '') {
+    const mode = normalizeFolioTone(toneValue);
+    if (mode === 'day' || mode === 'night') return mode;
+    return FOLIO_NIGHT_TIMES.has(sceneTime) ? 'night' : 'day';
+}
+
 export function normalizeFolioAccent(value) {
     return FOLIO_ACCENTS.some((a) => a.id === value) ? value : FOLIO_ACCENT_DEFAULT;
 }
 
-export function folioThemeVars(toneValue, accentValue) {
-    const tone = normalizeFolioTone(toneValue);
+const FOLIO_PHASE_SURFACES = Object.freeze({
+    dawn: {
+        orn: 'rgba(50,60,82,.54)',
+        ornSoft: 'rgba(50,60,82,.18)',
+        veilTop: 'rgba(238,241,247,0)',
+        veilName: 'rgba(238,241,247,.73)',
+        veilBody: 'rgba(235,239,245,.87)',
+        veilBot: 'rgba(229,234,242,.93)',
+        optBg: 'rgba(239,242,247,.84)',
+        optHi: 'rgba(247,249,252,.95)',
+        hudBg: 'rgba(237,240,246,.80)',
+        sheet: 'rgba(237,240,246,.92)',
+        sheetBar: 'rgba(232,236,243,.95)',
+        bgDeep: '#dfe3ea',
+    },
+    day: {
+        orn: 'rgba(54,58,72,.52)',
+        ornSoft: 'rgba(54,58,72,.17)',
+        veilTop: 'rgba(242,239,235,0)',
+        veilName: 'rgba(241,238,234,.73)',
+        veilBody: 'rgba(238,235,230,.87)',
+        veilBot: 'rgba(234,230,225,.93)',
+        optBg: 'rgba(242,239,235,.84)',
+        optHi: 'rgba(248,246,242,.95)',
+        hudBg: 'rgba(240,237,233,.80)',
+        sheet: 'rgba(240,237,233,.92)',
+        sheetBar: 'rgba(235,232,227,.95)',
+        bgDeep: '#e3e0dc',
+    },
+    dusk: {
+        orn: 'rgba(72,56,60,.54)',
+        ornSoft: 'rgba(72,56,60,.18)',
+        veilTop: 'rgba(246,238,230,0)',
+        veilName: 'rgba(246,238,230,.74)',
+        veilBody: 'rgba(243,234,225,.88)',
+        veilBot: 'rgba(239,228,218,.94)',
+        optBg: 'rgba(246,238,230,.85)',
+        optHi: 'rgba(251,245,239,.95)',
+        hudBg: 'rgba(245,236,227,.82)',
+        sheet: 'rgba(244,235,226,.92)',
+        sheetBar: 'rgba(239,229,219,.95)',
+        bgDeep: '#e7dcd1',
+    },
+    night: {
+        orn: 'rgba(226,234,248,.68)',
+        ornSoft: 'rgba(226,234,248,.22)',
+        veilTop: 'rgba(14,15,20,0)',
+        veilName: 'rgba(14,15,20,.68)',
+        veilBody: 'rgba(14,15,20,.86)',
+        veilBot: 'rgba(12,13,18,.94)',
+        optBg: 'rgba(20,22,29,.84)',
+        optHi: 'rgba(34,38,48,.94)',
+        hudBg: 'rgba(16,18,24,.78)',
+        sheet: 'rgba(16,17,22,.89)',
+        sheetBar: 'rgba(18,20,26,.96)',
+        bgDeep: '#0e1014',
+    },
+    midnight: {
+        orn: 'rgba(232,238,252,.74)',
+        ornSoft: 'rgba(232,238,252,.25)',
+        veilTop: 'rgba(9,10,15,0)',
+        veilName: 'rgba(9,10,15,.72)',
+        veilBody: 'rgba(9,10,15,.89)',
+        veilBot: 'rgba(7,8,13,.96)',
+        optBg: 'rgba(14,16,23,.86)',
+        optHi: 'rgba(26,30,42,.95)',
+        hudBg: 'rgba(12,13,19,.82)',
+        sheet: 'rgba(11,12,18,.92)',
+        sheetBar: 'rgba(14,15,22,.97)',
+        bgDeep: '#090a0e',
+    },
+});
+
+function resolveFolioSurfaceKey(mode, effectiveTone, sceneTime) {
+    if (mode !== 'auto') return effectiveTone;
+    if (sceneTime === 'midnight' || sceneTime === 'late-night') return 'midnight';
+    if (sceneTime === 'night') return 'night';
+    if (sceneTime === 'dusk') return 'dusk';
+    if (sceneTime === 'dawn' || sceneTime === 'morning') return 'dawn';
+    return 'day';
+}
+
+export function folioThemeVars(toneValue, accentValue, sceneTime = '') {
+    const mode = normalizeFolioTone(toneValue);
+    const tone = resolveFolioTone(mode, sceneTime);
     const accent = FOLIO_ACCENTS.find((a) => a.id === normalizeFolioAccent(accentValue)) || FOLIO_ACCENTS[0];
     const p = accent[tone];
     const isNight = tone === 'night';
+    const surface = FOLIO_PHASE_SURFACES[resolveFolioSurfaceKey(mode, tone, sceneTime)] || FOLIO_PHASE_SURFACES[tone];
     return {
         '--igs-fl-accent': p.accent,
         '--igs-fl-accent-hi': p.hi,
@@ -69,18 +162,18 @@ export function folioThemeVars(toneValue, accentValue) {
         '--igs-fl-ink2': isNight ? '#c4cbd8' : '#464e61',
         '--igs-fl-muted': isNight ? '#8b93a6' : '#687185',
         '--igs-fl-line': isNight ? 'rgba(242,244,248,.14)' : 'rgba(27,32,42,.15)',
-        '--igs-fl-orn': isNight ? 'rgba(226,234,248,.68)' : 'rgba(54,58,72,.52)',
-        '--igs-fl-orn-soft': isNight ? 'rgba(226,234,248,.22)' : 'rgba(54,58,72,.17)',
-        '--igs-fl-veil-top': isNight ? 'rgba(14,15,20,0)' : 'rgba(242,239,235,0)',
-        '--igs-fl-veil-name': isNight ? 'rgba(14,15,20,.68)' : 'rgba(241,238,234,.73)',
-        '--igs-fl-veil-body': isNight ? 'rgba(14,15,20,.86)' : 'rgba(238,235,230,.87)',
-        '--igs-fl-veil-bot': isNight ? 'rgba(12,13,18,.94)' : 'rgba(234,230,225,.93)',
-        '--igs-fl-opt-bg': isNight ? 'rgba(20,22,29,.84)' : 'rgba(242,239,235,.84)',
-        '--igs-fl-opt-hi': isNight ? 'rgba(34,38,48,.94)' : 'rgba(248,246,242,.95)',
-        '--igs-fl-hud-bg': isNight ? 'rgba(16,18,24,.78)' : 'rgba(240,237,233,.80)',
-        '--igs-fl-sheet': isNight ? 'rgba(16,17,22,.89)' : 'rgba(240,237,233,.92)',
-        '--igs-fl-sheet-bar': isNight ? 'rgba(18,20,26,.96)' : 'rgba(235,232,227,.95)',
-        '--igs-fl-bg-deep': isNight ? '#0e1014' : '#e3e0dc',
+        '--igs-fl-orn': surface.orn,
+        '--igs-fl-orn-soft': surface.ornSoft,
+        '--igs-fl-veil-top': surface.veilTop,
+        '--igs-fl-veil-name': surface.veilName,
+        '--igs-fl-veil-body': surface.veilBody,
+        '--igs-fl-veil-bot': surface.veilBot,
+        '--igs-fl-opt-bg': surface.optBg,
+        '--igs-fl-opt-hi': surface.optHi,
+        '--igs-fl-hud-bg': surface.hudBg,
+        '--igs-fl-sheet': surface.sheet,
+        '--igs-fl-sheet-bar': surface.sheetBar,
+        '--igs-fl-bg-deep': surface.bgDeep,
         '--igs-fl-fold-bg': isNight ? 'rgba(242,244,248,.09)' : 'rgba(27,32,42,.075)',
         '--igs-fl-fold-ink': isNight ? '#dce2ef' : '#283042',
     };
@@ -155,7 +248,7 @@ const DIALOG_SIZE = '240px 44px,230px 34px,150px 20px,82px 22px,100% 1px,100% 1p
 export const FOLIO_DIALOG_STYLE = [
     buildDialogFrameCss(DIALOG_SKIN_FOLIO, {
         height: 204,
-        text: { top: 54, speakerTop: 74, right: 86, bottom: 26, left: 86 },
+        text: { top: 74, speakerTop: 74, right: 86, bottom: 26, left: 86 },
         rise: 0,
         flush: true,
         frameCss: `background-color:transparent;background-image:${dialogLayers(DAY_ORN, DAY_ART)};background-position:${DIALOG_POS};background-size:${DIALOG_SIZE};background-repeat:no-repeat;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;`,
@@ -170,6 +263,7 @@ export const FOLIO_DIALOG_STYLE = [
     `${nightScope} .igs-text{color:#f2f4f8!important;text-shadow:${stroke('rgba(8,10,16,.38)')},0 1px 2px rgba(0,0,0,.72);}`,
     `${nightScope} .igs-text[data-igs-text-type="thought"]{color:var(--igs-fl-thought,#a7c0ec)!important;}`,
     `${nightScope} .igs-text[data-igs-text-type="narration"]{color:#c4cbd8!important;}`,
+    `${overlayScope}[data-igs-folio-tone="night"] .igs-or-win{--igs-or-bg:#14161e;--igs-or-ink:#f2f4f8;--igs-or-acc:var(--igs-fl-accent,#76a3ee);--igs-or-raised:#1f2330;}`,
     // 窄屏收紧左右留白、隐去右侧长花饰以免拥挤
     `@media (max-width:640px){${scalePx(`${scope},${scope}[data-igs-has-speaker="1"]{padding-left:28px;padding-right:28px;}${scope} .igs-speaker{left:24px;max-width:calc(100% - 48px);}${scope}{background-size:180px 33px,0 0,110px 15px,54px 15px,100% 1px,100% 1px,100% 1px,100% 1px,100% 100%,100% 100%;}`)}}`,
 ].join('\n');
@@ -206,3 +300,13 @@ export const FOLIO_HUD_THEME = Object.freeze({
     track: `height:${s(3)};border:0;border-radius:0;background:var(--igs-fl-line,rgba(27,32,42,.15));overflow:visible;`,
     fill: `background:${fill(72)} !important;border-radius:0;position:relative;`,
 });
+
+// 纵向阅读器联动：随 data-igs-folio-tone 与 data-igs-scene-time 切换素白雾纱/晨昏微调/烟墨纯黑
+const LOG_OV = `#igs-overlay[data-igs-log-skin="${DIALOG_SKIN_FOLIO}"]`;
+export const FOLIO_LOG_READER_STYLE = [
+    `${LOG_OV}[data-igs-folio-tone="day"][data-igs-scene-time="dawn"],${LOG_OV}[data-igs-folio-tone="day"][data-igs-scene-time="morning"]{--igs-log-veil:229 234 242;--igs-log-line:#c4ccd9;--igs-log-plate:#d4dbe6;}`,
+    `${LOG_OV}[data-igs-folio-tone="day"][data-igs-scene-time="dusk"]{--igs-log-veil:238 228 218;--igs-log-line:#d8c8b8;--igs-log-plate:#e4d6c8;}`,
+    `${LOG_OV}[data-igs-folio-tone="night"]{--igs-log-veil:14 16 20;--igs-log-ink:#f2f4f8;--igs-log-narr:#c4cbd8;--igs-log-thought:var(--igs-fl-thought,#a7c0ec);--igs-log-sub:#8b93a6;--igs-log-line:#282c38;--igs-log-plate:#1b1e28;}`,
+    `${LOG_OV}[data-igs-folio-tone="night"][data-igs-scene-time="midnight"],${LOG_OV}[data-igs-folio-tone="night"][data-igs-scene-time="late-night"]{--igs-log-veil:9 10 15;--igs-log-line:#232736;--igs-log-plate:#151822;}`,
+    `${LOG_OV}[data-igs-folio-tone="night"] #igs-log .igs-log-chip{background:var(--igs-fl-soft,#1c2436);color:var(--igs-fl-soft-ink,#dce9ff);}`,
+].join('\n');

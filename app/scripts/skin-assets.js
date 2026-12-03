@@ -94,8 +94,9 @@ export async function externalizeSkinAssets(bundle, { srcRoot, distRoot, cache =
         if (exts.has(key)) continue;
         exts.set(key, await emit(path.join(themeDir, theme, `${part}.png`), path.join(skinsDir, theme, part), report, cache, written));
     }
-    if (!exts.size) throw new Error('No dialog skin asset placeholders found in bundle.');
-    let result = bundle.replace(SKIN_ASSET_TOKEN_RE, (_match, theme, part) => `__IGS_ASSET__${theme}/${part}.${exts.get(`${theme}/${part}`)}__`);
+    let result = exts.size
+        ? bundle.replace(SKIN_ASSET_TOKEN_RE, (_match, theme, part) => `__IGS_ASSET__${theme}/${part}.${exts.get(`${theme}/${part}`)}__`)
+        : bundle;
     result = replaceOnce(result, "new URL('./assets/dialog-themes/', import.meta.url)", "new URL('./skins/', import.meta.url)");
     const causticExt = await emit(path.join(srcRoot, 'styles', 'assets', 'caustic-art.png'), path.join(uiDir, 'caustic-art'), report, cache, written);
     result = replaceOnce(result, "new URL('./assets/caustic-art.png', import.meta.url)", `new URL('./ui/caustic-art.${causticExt}', import.meta.url)`);

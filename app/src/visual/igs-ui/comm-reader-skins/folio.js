@@ -44,9 +44,10 @@ export const css = `
 }
 :root[data-skin="folio"] .app::before{
   content:"";position:absolute;left:50%;top:42px;transform:translateX(-50%);
-  width:110px;height:15px;pointer-events:none;z-index:3;
+  width:110px;height:15px;pointer-events:none;z-index:0;opacity:.7;
   background:var(--fl-orn);-webkit-mask:${CREST_MASK} center/contain no-repeat;mask:${CREST_MASK} center/contain no-repeat;
 }
+:root[data-skin="folio"][data-scene-mode="corner"]:not([data-no-scene="1"]) .app::before{display:none}
 :root[data-skin="folio"] .scroll{padding:0 var(--edge)}
 :root[data-skin="folio"] .list{padding:64px 0 44px}
 :root[data-skin="folio"] .list .card,:root[data-skin="folio"] .narr,:root[data-skin="folio"] .noise .raw,:root[data-skin="folio"] .cast p{text-wrap:pretty}
@@ -73,7 +74,7 @@ export const css = `
 
 /* 忙碌与撤回 */
 :root[data-skin="folio"] .list .card.busy{align-self:center;padding:5px 14px;margin:8px 0;font-family:var(--font-sys);font-size:var(--fs-sys);letter-spacing:.14em;color:var(--muted)}
-:root[data-skin="folio"] .recall{text-align:left;padding-left:26px;letter-spacing:.1em;color:var(--muted)}
+:root[data-skin="folio"] .recall{text-align:center;padding:0;letter-spacing:.1em;color:var(--muted)}
 
 /* 正在输入：钢笔尖轻动配三颗小墨点 */
 :root[data-skin="folio"] .dots{align-items:center;gap:6px;padding:6px 0}
@@ -89,7 +90,8 @@ export const css = `
 
 /* 旁白、杂音、草稿与专属钢笔尖折叠键（无默认小三角） */
 :root[data-skin="folio"] .narr{padding:2px 0 2px 26px;font-family:var(--font-sys);color:var(--narr-ink)}
-:root[data-skin="folio"] .noise,:root[data-skin="folio"] .hes{align-self:stretch;text-align:left;max-width:none;padding:0 0 0 26px}
+:root[data-skin="folio"] .noise{align-self:stretch;text-align:left;max-width:none;padding:0 0 0 26px}
+:root[data-skin="folio"] .hes{align-self:center;text-align:center;max-width:92%;padding:0}
 :root[data-skin="folio"] .noise>button svg,:root[data-skin="folio"] .hes button i{display:none}
 :root[data-skin="folio"] .noise>button,:root[data-skin="folio"] .hes button{
   display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:3px 11px;border-radius:0;
@@ -113,7 +115,7 @@ export const css = `
 :root[data-skin="folio"] .cast p{font-size:14.5px;color:var(--cast-ink)}
 
 /* 回复选项：雕花括弧开放书笺条，选中高饱和实填配反色字 */
-:root[data-skin="folio"] .choices{flex-direction:column;align-items:stretch;padding-left:26px;gap:8px}
+:root[data-skin="folio"] .choices{flex-direction:column;align-items:stretch;padding-left:0;gap:8px}
 :root[data-skin="folio"] .opt{
   position:relative;width:100%;border:0;text-align:center;font-family:var(--font-sys);letter-spacing:.06em;
   background:linear-gradient(90deg,transparent 8%,var(--fl-orn),transparent 92%) left top/100% 1px no-repeat,

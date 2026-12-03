@@ -106,20 +106,23 @@ export const WARD_CHOICE_STYLE = [
     `${wardChoice}:active{transform:translateY(1px);}`,
 ].join('\n');
 
-const wardPanel = (alpha) => `background:rgba(16,18,20,${alpha});border:0;border-radius:0;box-shadow:inset 0 ${s(1)} 0 ${LINE};`;
+const WARD_ECG_WM = ecgPlate('rgba(220,232,238,.16)', false);
+const WARD_RULER = `repeating-linear-gradient(90deg,rgba(220,232,238,.2) 0 1px,transparent 1px ${s(14)}) left ${s(10)} top 0/calc(100% - ${s(20)}) 3px no-repeat`;
+const wardPanel = (alpha) => `background:${WARD_ECG_WM} right ${s(8)} bottom ${s(5)}/${s(74)} ${s(14)} no-repeat,${WARD_RULER},linear-gradient(180deg,rgba(24,30,34,${alpha}),rgba(14,18,21,${alpha}));border:1px solid ${LINE};border-top:1.5px solid rgba(220,232,238,.48);border-radius:0;box-shadow:0 8px 22px rgba(0,0,0,.46);-webkit-backdrop-filter:none;backdrop-filter:none;`;
 export const WARD_HUD_THEME = Object.freeze({
     neutral: '#7f8c93',
     panel: wardPanel('.92'),
-    toast: `${wardPanel('.95')}color:${CHOICE_INK};text-shadow:none;`,
+    toast: `${wardPanel('.96')}color:${CHOICE_INK};text-shadow:none;`,
     ink: ICE,
-    emotion: `padding:0 ${s(12)};border:0;border-radius:0;background:${ICE};color:${INK};font-weight:600;letter-spacing:.12em;text-shadow:none;`,
-    avatar: `filter:${ring(INK, 2)} ${ring(BED, 1.5)};`,
-    badge: `content:"";position:absolute;right:${s(-2)};bottom:${s(-3)};width:${s(8)};height:${s(8)};background:${ICE};box-shadow:0 0 0 ${s(1.5)} ${INK};`,
-    placeholder: `background:${INK};color:${BED};`,
+    emotion: `position:relative;padding:${s(1)} ${s(10)} ${s(1)} ${s(24)};border:0;border-radius:0;background:${ICE};color:${INK};font-family:${FONT_WARD};font-weight:600;letter-spacing:.12em;text-shadow:none;`,
+    emotionBefore: `content:"";position:absolute;left:${s(6)};top:50%;width:${s(14)};height:${s(7)};margin-top:${s(-3.5)};background:${BED};-webkit-mask:${ECG_BLIP_MASK} center/contain no-repeat;mask:${ECG_BLIP_MASK} center/contain no-repeat;`,
+    avatar: `filter:${ring(INK, 1.5)} ${ring(BED, 1.2)};`,
+    badge: `content:"";position:absolute;right:${s(-2)};bottom:${s(-2)};width:${s(8)};height:${s(8)};background:${ICE};box-shadow:0 0 0 ${s(1.5)} ${INK};`,
+    placeholder: `background:${INK};box-shadow:inset 0 0 0 1px ${LINE};color:${BED};`,
     placeholderSvg: `fill:none;stroke:${BED};stroke-width:1.4;`,
-    track: `height:${s(4)};border:0;border-radius:0;background:rgba(75,90,98,.35);`,
-    fill: `background:${ICE} !important;border-radius:0;`,
-    value: 'font-weight:600;',
+    track: `height:${s(4)};border:0;border-radius:0;background:repeating-linear-gradient(90deg,transparent 0 ${s(11)},rgba(16,18,20,.55) ${s(11)} ${s(12)}),rgba(75,90,98,.38);`,
+    fill: `background:linear-gradient(90deg,#9ec4d4,${ICE}) !important;border-radius:0;`,
+    value: 'font-weight:600;letter-spacing:.05em;',
 });
 
 // chat-themes.js：palette(shell, head, headInk, frame, sub, left, right, border)

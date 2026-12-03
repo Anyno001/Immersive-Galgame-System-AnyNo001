@@ -18,6 +18,36 @@ import { FORUM_FX_GROUPS } from './forum-fx-block.js';
 import { COMM_SKIN_CHOICES } from './comm-reader-settings.js';
 import { commDefaultPromptText } from './comm-reader-lines.js';
 
+export const PLAY_MODE_PATH = 'readerSettings.__playMode';
+export const PLAY_MODES = Object.freeze([
+    Object.freeze(['gal', 'GAL模式']),
+    Object.freeze(['log', '纵向阅读']),
+    Object.freeze(['chat', '线上聊天']),
+    Object.freeze(['forum', '论坛体']),
+    Object.freeze(['comm', '通讯模式']),
+]);
+export const PLAY_MODE_LABELS = Object.freeze(Object.fromEntries(PLAY_MODES));
+export const PLAY_MODE_PAGES = Object.freeze({ log: 'mode-log', chat: 'mode-chat', forum: 'mode-forum', comm: 'mode-comm' });
+
+export function currentPlayMode(reader) {
+    const s = normalizeFxReaderSettings(reader);
+    if (s.commReader && s.commReader.on) return 'comm';
+    if (s.forumReader && s.forumReader.on) return 'forum';
+    if (s.chatReader && s.chatReader.on) return 'chat';
+    if (s.logReader && s.logReader.on) return 'log';
+    return 'gal';
+}
+
+export function planPlayModeWrites(mode) {
+    const target = String(mode || 'gal');
+    return [
+        ['readerSettings.logReader.on', target === 'log'],
+        ['readerSettings.chatReader.on', target === 'chat'],
+        ['readerSettings.forumReader.on', target === 'forum'],
+        ['readerSettings.commReader.on', target === 'comm'],
+    ];
+}
+
 // 纵向阅读模式的头像样式：按钮图标画出底框外形；破框的头从底框里伸出来（底框淡色、头实色）。
 const AVATAR_ICON = (plate) => `<svg viewBox="0 0 24 24" focusable="false">${plate}</svg>`;
 const HEAD = '<circle cx="12" cy="8.5" r="4.2" fill="currentColor"/>';
@@ -89,6 +119,138 @@ export function fxPromptsCopyText(reader) {
 
 const grid = (body) => `<div class="igs-source-filter-grid">${body}</div>`;
 
+// 四种阅读模式（纵向阅读 / 线上聊天 / 论坛体 / 通讯模式）的细项；独立「阅读模式」子页与旧调用方共用同一份字段定义。
+function buildReadingModeDetails(s, isOpen = () => false, forumRegistry = null) {
+    const p = 'readerSettings';
+    const fold = (key, label, body) => collapsible(key, label, body, isOpen(`perf-${key}`));
+    const lr = s.logReader;
+    const logDetail = field(`${p}.logReader.avatarStyle`, '头像样式', segmentedInput(`${p}.logReader.avatarStyle`, lr.avatarStyle, LOG_AVATAR_STYLE_ITEMS, '头像样式'))
+        + field(`${p}.logReader.perTap`, '每次显示', segmentedInput(`${p}.logReader.perTap`, lr.perTap, [[1, '1条'], [2, '2条'], [3, '3条'], [4, '4条'], [5, '5条']], '每次显示'))
+        + field(`${p}.logReader.reveal`, '文字出现', segmentedInput(`${p}.logReader.reveal`, lr.reveal, [['flow', '流水展开'], ['type', '打字机'], ['fade', '整句淡入'], ['off', '直接显示']], '文字出现'))
+        + field(`${p}.logReader.speed`, '出字速度', segmentedInput(`${p}.logReader.speed`, lr.speed, [['slow', '慢'], ['normal', '标准'], ['fast', '快'], ['faster', '很快']], '出字速度'))
+        + field(`${p}.logReader.emotion`, '情绪符号', segmentedInput(`${p}.logReader.emotion`, lr.emotion, [['once', '播一遍'], ['loop', '循环'], ['off', '关闭']], '情绪符号'))
+        + field(`${p}.logReader.edge`, '离边距离', segmentedInput(`${p}.logReader.edge`, lr.edge, [['flush', '贴边'], ['normal', '标准'], ['wide', '宽松']], '离边距离'))
+        + field(`${p}.logReader.moodSize`, '情绪符号大小', segmentedInput(`${p}.logReader.moodSize`, lr.moodSize, [['l', '大'], ['m', '中'], ['s', '小']], '情绪符号大小'))
+        + field(`${p}.logReader.veil`, '渐变高度', selectInput(`${p}.logReader.veil`, lr.veil, LOG_PERCENTS.map((n) => [n, `${n}%`])))
+        + field(`${p}.logReader.density`, '渐变浓度', selectInput(`${p}.logReader.density`, lr.density, LOG_PERCENTS.map((n) => [n, `${n}%`])))
+        + field(`${p}.logReader.userSide`, '玩家位置', segmentedInput(`${p}.logReader.userSide`, lr.userSide, [['same', '与角色同侧'], ['right', '靠右']], '玩家位置'))
+        + checkbox(`${p}.logReader.chain`, lr.chain, '连续播放')
+        + checkbox(`${p}.logReader.scrubber`, lr.scrubber, '页码进度条')
+        + checkbox(`${p}.logReader.chip`, lr.chip, '名字后显示情绪')
+        + checkbox(`${p}.logReader.userAvatar`, lr.userAvatar, '显示玩家头像');
+    // 内置表情包：线上聊天与论坛两页读写同一个键 stickers。
+    const stickerRowsOf = (forum) => checkbox(`${p}.stickers.on`, s.stickers.on, '内置表情包')
+        + field(`${p}.stickers.freq`, '表情包频率', segmentedInput(`${p}.stickers.freq`, s.stickers.freq, [['low', '少'], ['mid', '适中'], ['high', '多']], '表情包频率'))
+        + (forum ? field(`${p}.stickers.set`, '表情套组', segmentedInput(`${p}.stickers.set`, s.stickers.set, [['daimao', '呆猫八条'], ['nga', 'AC娘']], '表情套组')) : '')
+        + '<div class="igs-settings-row"><button type="button" class="igs-settings-action" data-page="stickers">管理表情包</button></div>';
+    const cr = s.chatReader;
+    const chatDetail = field(`${p}.chatReader.perTap`, '每次显示', segmentedInput(`${p}.chatReader.perTap`, cr.perTap, [[1, '1条'], [2, '2条'], [3, '3条'], [4, '4条'], [5, '5条']], '每次显示'))
+        + field(`${p}.chatReader.speed`, '出字速度', segmentedInput(`${p}.chatReader.speed`, cr.speed, [['slow', '慢'], ['normal', '标准'], ['fast', '快'], ['faster', '很快']], '出字速度'))
+        + field(`${p}.chatReader.radius`, '气泡圆角', selectInput(`${p}.chatReader.radius`, cr.radius, CHAT_READER_RADII.map((n) => [n, `${n}px`])))
+        + field(`${p}.chatReader.fontSize`, '气泡字号', selectInput(`${p}.chatReader.fontSize`, cr.fontSize, [13, 14, 15, 16, 17, 18, 19].map((n) => [n, `${n}px`])))
+        + field(`${p}.chatReader.groupGap`, '换人间距', segmentedInput(`${p}.chatReader.groupGap`, cr.groupGap, [['compact', '紧凑'], ['normal', '标准'], ['wide', '宽松']], '换人间距'))
+        + field(`${p}.chatReader.dim`, '背景压暗', selectInput(`${p}.chatReader.dim`, cr.dim, CHAT_READER_DIMS.map((n) => [n, n === 0 ? '不压暗' : `${Math.round(n * 100)}%`])))
+        + checkbox(`${p}.chatReader.followTheme`, cr.followTheme, '气泡颜色与字体跟随对话框皮肤')
+        + (cr.followTheme ? '' : field(`${p}.chatReader.leftColor`, '角色气泡色', colorInput(`${p}.chatReader.leftColor`, cr.leftColor)) + field(`${p}.chatReader.rightColor`, '玩家气泡色', colorInput(`${p}.chatReader.rightColor`, cr.rightColor)))
+        + field(`${p}.chatReader.narr`, '旁白样式', segmentedInput(`${p}.chatReader.narr`, cr.narr, [['bar', '深底条'], ['shadow', '投影字']], '旁白样式'))
+        + field(`${p}.chatReader.avatar`, '头像形状', segmentedInput(`${p}.chatReader.avatar`, cr.avatar, [['card', '圆角方'], ['circle', '圆形']], '头像形状'))
+        + field(`${p}.chatReader.emotion`, '情绪符号', segmentedInput(`${p}.chatReader.emotion`, cr.emotion, [['once', '播一遍'], ['loop', '循环'], ['off', '关闭']], '情绪符号'))
+        + field(`${p}.chatReader.moodSize`, '情绪符号大小', segmentedInput(`${p}.chatReader.moodSize`, cr.moodSize, [['l', '大'], ['m', '中'], ['s', '小']], '情绪符号大小'))
+        + checkbox(`${p}.chatReader.typing`, cr.typing, '角色发言前显示「正在输入」')
+        + checkbox(`${p}.chatReader.thoughtClear`, cr.thoughtClear, '心里话气泡透明')
+        + checkbox(`${p}.chatReader.chain`, cr.chain, '连续播放')
+        + checkbox(`${p}.chatReader.scrubber`, cr.scrubber, '页码进度条')
+        + checkbox(`${p}.chatReader.chip`, cr.chip, '名字后显示情绪')
+        + checkbox(`${p}.chatReader.charAvatar`, cr.charAvatar, '显示对方头像')
+        + checkbox(`${p}.chatReader.userAvatar`, cr.userAvatar, '显示玩家头像')
+        + stickerRowsOf(false);
+    const fr = s.forumReader;
+    const forumDetail = perfSubhead('内容')
+        + field(`${p}.forumReader.posterText`, '楼主', textInput(`${p}.forumReader.posterText`, fr.posterText, '留空由 AI 挑'))
+        + field(`${p}.forumReader.replies`, '路人回帖', segmentedInput(`${p}.forumReader.replies`, fr.replies, [['off', '关'], ['few', '少'], ['normal', '标准']], '路人回帖'))
+        + field(`${p}.forumReader.anke`, '安科模式', segmentedInput(`${p}.forumReader.anke`, fr.anke, [['off', '关'], ['key', '关键节点'], ['every', '每轮']], '安科模式'))
+        + field(`${p}.forumReader.voteWeight`, '多数决玩家权重', segmentedInput(`${p}.forumReader.voteWeight`, fr.voteWeight, [[0, '不加权'], [25, '低'], [50, '标准'], [75, '高'], [100, '必胜']], '多数决玩家权重'), '投票时玩家所选那一项额外获得的胜率，其余按网友票数分配')
+        + field(`${p}.forumReader.voteScale`, '多数决票数规模', segmentedInput(`${p}.forumReader.voteScale`, fr.voteScale, [[1, '小圈子'], [10, '热帖'], [100, '爆帖'], [1000, '全服公投'], [10000, '宇宙大选']], '多数决票数规模'), '总票数的倍率：小圈子约二三十票，热帖数百，爆帖数千，全服公投数万，宇宙大选数十万')
+        + field(`${p}.forumReader.othersThoughts`, '其他人的心里话', segmentedInput(`${p}.forumReader.othersThoughts`, fr.othersThoughts, [['hide', '不显示'], ['show', '照常显示']], '其他人的心里话'))
+        + checkbox(`${p}.forumReader.chainTail`, fr.chainTail, '新一轮回复衔接上一轮末尾回帖')
+        + checkbox(`${p}.forumReader.prompt`, fr.prompt, '让 AI 登记标题与代号')
+        + checkbox(`${p}.forumReader.noImages`, fr.noImages, '暂停自动生图与保存素材')
+        + checkbox(`${p}.forumReader.noFx`, fr.noFx, '屏蔽演出')
+        + fold('forum-fx-keep', '屏蔽演出时保留', FORUM_FX_GROUPS.map((g) => checkbox(`${p}.forumReader.keepFx.${g.id}`, fr.keepFx[g.id], g.label)).join(''))
+        + perfSubhead('外观')
+        + field(`${p}.forumReader.palette`, '配色', selectInput(`${p}.forumReader.palette`, fr.palette, FORUM_PALETTES.map((x) => [x.id, x.name])))
+        + field(`${p}.forumReader.perPost`, '一楼最多行数', selectInput(`${p}.forumReader.perPost`, fr.perPost, Array.from({ length: FORUM_PER_POST_MAX - FORUM_PER_POST_MIN + 1 }, (_, i) => [FORUM_PER_POST_MIN + i, `${FORUM_PER_POST_MIN + i}行`])))
+        + field(`${p}.forumReader.mode`, '明暗', segmentedInput(`${p}.forumReader.mode`, fr.mode, [['light', '浅色'], ['dark', '黑夜'], ['auto', '跟随系统']], '明暗'))
+        + field(`${p}.forumReader.fontSize`, '正文字号', segmentedInput(`${p}.forumReader.fontSize`, fr.fontSize, [13, 14, 15, 16, 17, 18, 19].map((n) => [n, String(n)]), '正文字号'))
+        + field(`${p}.forumReader.lineHeight`, '行距', segmentedInput(`${p}.forumReader.lineHeight`, fr.lineHeight, [[140, '紧凑'], [155, '稍紧'], [175, '标准'], [195, '稍松'], [215, '宽松']], '行距'))
+        + field(`${p}.forumReader.paraGap`, '段距', segmentedInput(`${p}.forumReader.paraGap`, fr.paraGap, [[0, '无'], [3, '紧凑'], [5, '标准'], [9, '稍松'], [14, '宽松']], '段距'))
+        + field(`${p}.forumReader.edge`, '离边距离', segmentedInput(`${p}.forumReader.edge`, fr.edge, [['flush', '贴边'], ['normal', '标准'], ['wide', '宽松']], '离边距离'))
+        + field(`${p}.forumReader.sayInk`, '台词颜色', segmentedInput(`${p}.forumReader.sayInk`, fr.sayInk, [['body', '正文色'], ['name', '跟随名字']], '台词颜色'))
+        + field(`${p}.forumReader.quote`, '台词引号', segmentedInput(`${p}.forumReader.quote`, fr.quote, [['off', '关'], ['cn', '“”'], ['jp', '「」']], '台词引号'))
+        + field(`${p}.forumReader.mood`, '情绪标签', segmentedInput(`${p}.forumReader.mood`, fr.mood, [['off', '关'], ['all', '全部显示'], ['random', '随机显示']], '情绪标签'))
+        + checkbox(`${p}.forumReader.narrIndent`, fr.narrIndent, '旁白段首缩进两格')
+        + checkbox(`${p}.forumReader.foldNsfw`, fr.foldNsfw, 'NSFW 附图默认折叠')
+        + perfSubhead('播放')
+        + field(`${p}.forumReader.perTap`, '每次显示', segmentedInput(`${p}.forumReader.perTap`, fr.perTap, [[1, '1条'], [2, '2条'], [3, '3条'], [4, '4条'], [5, '5条'], [0, '全文']], '每次显示'))
+        + field(`${p}.forumReader.reveal`, '文字出现', segmentedInput(`${p}.forumReader.reveal`, fr.reveal, [['flow', '流水展开'], ['type', '打字机'], ['fade', '整句淡入'], ['off', '直接显示']], '文字出现'))
+        + field(`${p}.forumReader.speed`, '出字速度', segmentedInput(`${p}.forumReader.speed`, fr.speed, [['slow', '慢'], ['normal', '标准'], ['fast', '快'], ['faster', '很快']], '出字速度'))
+        + checkbox(`${p}.forumReader.chain`, fr.chain, '连续播放')
+        + checkbox(`${p}.forumReader.scrubber`, fr.scrubber, '页码进度条')
+        + perfSubhead('表情包')
+        + stickerRowsOf(true)
+        + perfSubhead('帖子与提示词')
+        + fold('forum-registry', '本聊天的帖子（标题、代号）', renderForumRegistryFields(forumRegistry))
+        + fold('forum-prompt', '论坛提示词', field(`${p}.forumReader.promptRule`, '论坛提示词', textareaInput(`${p}.forumReader.promptRule`, fr.promptRule || forumDefaultPromptText(fr)))
+            + `<div class="igs-feed-card-foot"><button type="button" class="igs-settings-action" data-action="forum-prompt-reset"${fr.promptRule ? '' : ' disabled'}>恢复默认</button></div>`)
+        + fold('forum-anke-prompt', '安科提示词', field(`${p}.forumReader.ankePromptRule`, '安科提示词', textareaInput(`${p}.forumReader.ankePromptRule`, fr.ankePromptRule || forumAnkePromptText(fr.anke === 'every' ? 'every' : 'key')))
+            + `<div class="igs-feed-card-foot"><button type="button" class="igs-settings-action" data-action="forum-anke-prompt-reset"${fr.ankePromptRule ? '' : ' disabled'}>恢复默认</button></div>`);
+    const cm = s.commReader;
+    const commDetail = perfSubhead('内容')
+        + field(`${p}.commReader.narration`, '旁白', segmentedInput(`${p}.commReader.narration`, cm.narration, [['noise', '当作杂音'], ['raw', '显示原文'], ['scene', '场景播报']], '旁白'), '选择「场景播报」时，会允许 AI 输出整段现场描写。')
+        + field(`${p}.commReader.thought`, '心里话', segmentedInput(`${p}.commReader.thought`, cm.thought, [['fold', '淡字收起'], ['hide', '隐藏'], ['raw', '显示原文']], '心里话'))
+        + field(`${p}.commReader.photoRate`, '照片频率', segmentedInput(`${p}.commReader.photoRate`, cm.photoRate, [['off', '不发'], ['low', '偶尔'], ['normal', '适中'], ['high', '常常']], '照片频率'))
+        + field(`${p}.commReader.optionAction`, '点选项后', segmentedInput(`${p}.commReader.optionAction`, cm.optionAction, [['fill', '填入输入框']], '点选项后'), '只填入输入框，不会自动发送。')
+        + checkbox(`${p}.commReader.wait`, cm.wait, '按剧情间隔等待（关闭则只显示时间条）')
+        + checkbox(`${p}.commReader.typing`, cm.typing, '消息出现前显示「正在输入」')
+        + checkbox(`${p}.commReader.sound`, cm.sound, '消息出现时播放提示音')
+        + checkbox(`${p}.commReader.chainTail`, cm.chainTail, '新一轮回复衔接上一轮末尾消息')
+        + checkbox(`${p}.commReader.prompt`, cm.prompt, '向 AI 发送通讯模式写法')
+        + checkbox(`${p}.commReader.noImages`, cm.noImages, '暂停自动生图与保存素材')
+        + checkbox(`${p}.commReader.noFx`, cm.noFx, '屏蔽演出')
+        + fold('comm-fx-keep', '屏蔽演出时保留', FORUM_FX_GROUPS.map((g) => checkbox(`${p}.commReader.keepFx.${g.id}`, cm.keepFx[g.id], g.label)).join(''))
+        + perfSubhead('外观')
+        + field(`${p}.commReader.skin`, '皮肤', selectInput(`${p}.commReader.skin`, cm.skin, COMM_SKIN_CHOICES))
+        + field(`${p}.commReader.bgStyle`, '底色风格', segmentedInput(`${p}.commReader.bgStyle`, cm.bgStyle, [['native', '皮肤原生'], ['grain', '微噪质感'], ['ambient', '微光氛围'], ['pattern', '细密暗纹'], ['solid', '极简纯色']], '底色风格'))
+        + field(`${p}.commReader.sceneMode`, '场景图', segmentedInput(`${p}.commReader.sceneMode`, cm.sceneMode, [['corner', '角落缩略图'], ['peek', '顶部视窗'], ['tint', '氛围底图'], ['none', '不显示']], '场景图'), '角落缩略图按皮肤造型挂在角落，点图可放大，不遮挡消息。')
+        + field(`${p}.commReader.bgVeil`, '场景压暗', rangeInput(`${p}.commReader.bgVeil`, cm.bgVeil, '场景压暗'), '用于调节顶部视窗与氛围底图的明暗层次。')
+        + field(`${p}.commReader.fontSize`, '正文字号', segmentedInput(`${p}.commReader.fontSize`, cm.fontSize, [13, 14, 15, 16, 17, 18, 19].map((n) => [n, String(n)]), '正文字号'))
+        + field(`${p}.commReader.lineHeight`, '行距', segmentedInput(`${p}.commReader.lineHeight`, cm.lineHeight, [[140, '紧凑'], [160, '标准'], [185, '稍松'], [215, '宽松']], '行距'))
+        + field(`${p}.commReader.paraGap`, '消息间距', segmentedInput(`${p}.commReader.paraGap`, cm.paraGap, [[4, '紧凑'], [8, '稍紧'], [11, '标准'], [14, '稍松'], [16, '宽松']], '消息间距'))
+        + field(`${p}.commReader.edge`, '离边距离', segmentedInput(`${p}.commReader.edge`, cm.edge, [['flush', '贴边'], ['normal', '标准'], ['wide', '宽松']], '离边距离'))
+        + perfSubhead('播放')
+        + field(`${p}.commReader.perTap`, '每次显示', segmentedInput(`${p}.commReader.perTap`, cm.perTap, [[1, '1条'], [2, '2条'], [3, '3条'], [4, '4条'], [5, '5条'], [0, '全文']], '每次显示'))
+        + field(`${p}.commReader.reveal`, '文字出现', segmentedInput(`${p}.commReader.reveal`, cm.reveal, [['flow', '流水展开'], ['type', '打字机'], ['fade', '整句淡入'], ['off', '直接显示']], '文字出现'))
+        + field(`${p}.commReader.speed`, '出字速度', segmentedInput(`${p}.commReader.speed`, cm.speed, [['slow', '慢'], ['normal', '标准'], ['fast', '快'], ['faster', '很快']], '出字速度'))
+        + checkbox(`${p}.commReader.chain`, cm.chain, '连续播放')
+        + checkbox(`${p}.commReader.scrubber`, cm.scrubber, '页码进度条')
+        + perfSubhead('提示词')
+        + fold('comm-prompt', '通讯提示词', field(`${p}.commReader.promptRule`, '通讯提示词', textareaInput(`${p}.commReader.promptRule`, cm.promptRule || commDefaultPromptText(cm)))
+            + `<div class="igs-feed-card-foot"><button type="button" class="igs-settings-action" data-action="comm-prompt-reset"${cm.promptRule ? '' : ' disabled'}>恢复默认</button></div>`);
+    return {
+        'mode-log': { path: `${p}.logReader.on`, on: lr.on, label: '启用纵向阅读模式', hint: '以对话列表流式阅读；关闭即回到 GAL模式。', detail: logDetail },
+        'mode-chat': { path: `${p}.chatReader.on`, on: cr.on, label: '启用线上聊天模式', hint: '以双侧聊天气泡展示对话；关闭即回到 GAL模式。', detail: chatDetail },
+        'mode-forum': { path: `${p}.forumReader.on`, on: fr.on, label: '启用论坛体模式', hint: '以匿名论坛帖与路人回帖展示对话；关闭即回到 GAL模式。', detail: forumDetail },
+        'mode-comm': { path: `${p}.commReader.on`, on: cm.on, label: '启用通讯模式', hint: '以一对一即时通讯界面展示对话；关闭即回到 GAL模式。', detail: commDetail },
+    };
+}
+
+export function renderReadingModePage(pageId, reader, forumRegistry = null, isOpen = () => false) {
+    const s = normalizeFxReaderSettings(reader);
+    const meta = buildReadingModeDetails(s, isOpen, forumRegistry)[pageId];
+    if (!meta) return '';
+    return `<div class="igs-source-filter igs-perf-group igs-perf-page" data-mode-page="${esc(pageId)}"><div class="igs-perf-group-body">${checkbox(meta.path, meta.on, meta.label)}<div class="igs-source-filter-note">${esc(meta.hint)}</div>${meta.detail}</div></div>`;
+}
+
 // 漫画演出各项的设置片段，由「演出」页按分类重新编排；持久化路径不变。
 export function renderFxFeatureFields(reader, more = collapsible, fontOptions = DIALOG_FONT_OPTIONS, forumRegistry = null) {
     const s = normalizeFxReaderSettings(reader);
@@ -133,120 +295,12 @@ export function renderFxFeatureFields(reader, more = collapsible, fontOptions = 
         + field(`${p}.comicMode.inputStyle`, '输入框', segmentedInput(`${p}.comicMode.inputStyle`, s.comicMode.inputStyle, [['comic', '漫画框'], ['plain', '对话框']], '输入框'))
         + perfSubhead('对话泡外形 · 触发情绪')
         + toneWords(COMIC_TONE_KINDS));
-    const lr = s.logReader;
-    const logReader = featureRow(more, 'log-reader', `${p}.logReader.on`, lr.on, '纵向阅读模式', '改为对话列表', field(`${p}.logReader.avatarStyle`, '头像样式', segmentedInput(`${p}.logReader.avatarStyle`, lr.avatarStyle, LOG_AVATAR_STYLE_ITEMS, '头像样式'))
-        + field(`${p}.logReader.perTap`, '每次显示', segmentedInput(`${p}.logReader.perTap`, lr.perTap, [[1, '1条'], [2, '2条'], [3, '3条'], [4, '4条'], [5, '5条']], '每次显示'))
-        + field(`${p}.logReader.reveal`, '文字出现', segmentedInput(`${p}.logReader.reveal`, lr.reveal, [['flow', '流水展开'], ['type', '打字机'], ['fade', '整句淡入'], ['off', '直接显示']], '文字出现'))
-        + field(`${p}.logReader.speed`, '出字速度', segmentedInput(`${p}.logReader.speed`, lr.speed, [['slow', '慢'], ['normal', '标准'], ['fast', '快'], ['faster', '很快']], '出字速度'))
-        + field(`${p}.logReader.emotion`, '情绪符号', segmentedInput(`${p}.logReader.emotion`, lr.emotion, [['once', '播一遍'], ['loop', '循环'], ['off', '关闭']], '情绪符号'))
-        + field(`${p}.logReader.edge`, '离边距离', segmentedInput(`${p}.logReader.edge`, lr.edge, [['flush', '贴边'], ['normal', '标准'], ['wide', '宽松']], '离边距离'))
-        + field(`${p}.logReader.moodSize`, '情绪符号大小', segmentedInput(`${p}.logReader.moodSize`, lr.moodSize, [['l', '大'], ['m', '中'], ['s', '小']], '情绪符号大小'))
-        + field(`${p}.logReader.veil`, '渐变高度', selectInput(`${p}.logReader.veil`, lr.veil, LOG_PERCENTS.map((n) => [n, `${n}%`])))
-        + field(`${p}.logReader.density`, '渐变浓度', selectInput(`${p}.logReader.density`, lr.density, LOG_PERCENTS.map((n) => [n, `${n}%`])))
-        + field(`${p}.logReader.userSide`, '玩家位置', segmentedInput(`${p}.logReader.userSide`, lr.userSide, [['same', '与角色同侧'], ['right', '靠右']], '玩家位置'))
-        + checkbox(`${p}.logReader.chain`, lr.chain, '连续播放')
-        + checkbox(`${p}.logReader.scrubber`, lr.scrubber, '页码进度条')
-        + checkbox(`${p}.logReader.chip`, lr.chip, '名字后显示情绪')
-        + checkbox(`${p}.logReader.userAvatar`, lr.userAvatar, '显示玩家头像'));
-    // 内置表情包：线上聊天与论坛两页读写同一个键 stickers。
-    const stickerRowsOf = (forum) => checkbox(`${p}.stickers.on`, s.stickers.on, '内置表情包')
-        + field(`${p}.stickers.freq`, '表情包频率', segmentedInput(`${p}.stickers.freq`, s.stickers.freq, [['low', '少'], ['mid', '适中'], ['high', '多']], '表情包频率'))
-        + (forum ? field(`${p}.stickers.set`, '表情套组', segmentedInput(`${p}.stickers.set`, s.stickers.set, [['daimao', '呆猫八条'], ['nga', 'AC娘']], '表情套组')) : '')
-        + '<div class="igs-settings-row"><button type="button" class="igs-settings-action" data-page="stickers">管理表情包</button></div>';
-    const cr = s.chatReader;
-    const chatReader = featureRow(more, 'chat-reader', `${p}.chatReader.on`, cr.on, '线上聊天模式', '改为聊天气泡', field(`${p}.chatReader.perTap`, '每次显示', segmentedInput(`${p}.chatReader.perTap`, cr.perTap, [[1, '1条'], [2, '2条'], [3, '3条'], [4, '4条'], [5, '5条']], '每次显示'))
-        + field(`${p}.chatReader.speed`, '出字速度', segmentedInput(`${p}.chatReader.speed`, cr.speed, [['slow', '慢'], ['normal', '标准'], ['fast', '快'], ['faster', '很快']], '出字速度'))
-        + field(`${p}.chatReader.radius`, '气泡圆角', selectInput(`${p}.chatReader.radius`, cr.radius, CHAT_READER_RADII.map((n) => [n, `${n}px`])))
-        + field(`${p}.chatReader.fontSize`, '气泡字号', selectInput(`${p}.chatReader.fontSize`, cr.fontSize, [13, 14, 15, 16, 17, 18, 19].map((n) => [n, `${n}px`])))
-        + field(`${p}.chatReader.groupGap`, '换人间距', segmentedInput(`${p}.chatReader.groupGap`, cr.groupGap, [['compact', '紧凑'], ['normal', '标准'], ['wide', '宽松']], '换人间距'))
-        + field(`${p}.chatReader.dim`, '背景压暗', selectInput(`${p}.chatReader.dim`, cr.dim, CHAT_READER_DIMS.map((n) => [n, n === 0 ? '不压暗' : `${Math.round(n * 100)}%`])))
-        + checkbox(`${p}.chatReader.followTheme`, cr.followTheme, '气泡颜色与字体跟随对话框皮肤')
-        + (cr.followTheme ? '' : field(`${p}.chatReader.leftColor`, '角色气泡色', colorInput(`${p}.chatReader.leftColor`, cr.leftColor)) + field(`${p}.chatReader.rightColor`, '玩家气泡色', colorInput(`${p}.chatReader.rightColor`, cr.rightColor)))
-        + field(`${p}.chatReader.narr`, '旁白样式', segmentedInput(`${p}.chatReader.narr`, cr.narr, [['bar', '深底条'], ['shadow', '投影字']], '旁白样式'))
-        + field(`${p}.chatReader.avatar`, '头像形状', segmentedInput(`${p}.chatReader.avatar`, cr.avatar, [['card', '圆角方'], ['circle', '圆形']], '头像形状'))
-        + field(`${p}.chatReader.emotion`, '情绪符号', segmentedInput(`${p}.chatReader.emotion`, cr.emotion, [['once', '播一遍'], ['loop', '循环'], ['off', '关闭']], '情绪符号'))
-        + field(`${p}.chatReader.moodSize`, '情绪符号大小', segmentedInput(`${p}.chatReader.moodSize`, cr.moodSize, [['l', '大'], ['m', '中'], ['s', '小']], '情绪符号大小'))
-        + checkbox(`${p}.chatReader.typing`, cr.typing, '角色发言前显示「正在输入」')
-        + checkbox(`${p}.chatReader.thoughtClear`, cr.thoughtClear, '心里话气泡透明')
-        + checkbox(`${p}.chatReader.chain`, cr.chain, '连续播放')
-        + checkbox(`${p}.chatReader.scrubber`, cr.scrubber, '页码进度条')
-        + checkbox(`${p}.chatReader.chip`, cr.chip, '名字后显示情绪')
-        + checkbox(`${p}.chatReader.charAvatar`, cr.charAvatar, '显示对方头像')
-        + checkbox(`${p}.chatReader.userAvatar`, cr.userAvatar, '显示玩家头像')
-        + stickerRowsOf(false));
-    const fr = s.forumReader;
-    const forumReader = featureRow(more, 'forum-reader', `${p}.forumReader.on`, fr.on, '论坛体模式', '改为匿名论坛帖', perfSubhead('内容')
-        + field(`${p}.forumReader.posterText`, '楼主', textInput(`${p}.forumReader.posterText`, fr.posterText, '留空由 AI 挑'))
-        + field(`${p}.forumReader.replies`, '路人回帖', segmentedInput(`${p}.forumReader.replies`, fr.replies, [['off', '关'], ['few', '少'], ['normal', '标准']], '路人回帖'))
-        + field(`${p}.forumReader.anke`, '安科模式', segmentedInput(`${p}.forumReader.anke`, fr.anke, [['off', '关'], ['key', '关键节点'], ['every', '每轮']], '安科模式'))
-        + field(`${p}.forumReader.voteWeight`, '多数决玩家权重', segmentedInput(`${p}.forumReader.voteWeight`, fr.voteWeight, [[0, '不加权'], [25, '低'], [50, '标准'], [75, '高'], [100, '必胜']], '多数决玩家权重'), '投票时玩家所选那一项额外获得的胜率，其余按网友票数分配')
-        + field(`${p}.forumReader.voteScale`, '多数决票数规模', segmentedInput(`${p}.forumReader.voteScale`, fr.voteScale, [[1, '小圈子'], [10, '热帖'], [100, '爆帖'], [1000, '全服公投'], [10000, '宇宙大选']], '多数决票数规模'), '总票数的倍率：小圈子约二三十票，热帖数百，爆帖数千，全服公投数万，宇宙大选数十万')
-        + field(`${p}.forumReader.othersThoughts`, '其他人的心里话', segmentedInput(`${p}.forumReader.othersThoughts`, fr.othersThoughts, [['hide', '不显示'], ['show', '照常显示']], '其他人的心里话'))
-        + checkbox(`${p}.forumReader.chainTail`, fr.chainTail, '新一轮回复衔接上一轮末尾回帖')
-        + checkbox(`${p}.forumReader.prompt`, fr.prompt, '让 AI 登记标题与代号')
-        + checkbox(`${p}.forumReader.noImages`, fr.noImages, '暂停自动生图与保存素材')
-        + checkbox(`${p}.forumReader.noFx`, fr.noFx, '屏蔽演出')
-        + collapsible('forum-fx-keep', '屏蔽演出时保留', FORUM_FX_GROUPS.map((g) => checkbox(`${p}.forumReader.keepFx.${g.id}`, fr.keepFx[g.id], g.label)).join(''))
-        + perfSubhead('外观')
-        + field(`${p}.forumReader.palette`, '配色', selectInput(`${p}.forumReader.palette`, fr.palette, FORUM_PALETTES.map((x) => [x.id, x.name])))
-        + field(`${p}.forumReader.perPost`, '一楼最多行数', selectInput(`${p}.forumReader.perPost`, fr.perPost, Array.from({ length: FORUM_PER_POST_MAX - FORUM_PER_POST_MIN + 1 }, (_, i) => [FORUM_PER_POST_MIN + i, `${FORUM_PER_POST_MIN + i}行`])))
-        + field(`${p}.forumReader.mode`, '明暗', segmentedInput(`${p}.forumReader.mode`, fr.mode, [['light', '浅色'], ['dark', '黑夜'], ['auto', '跟随系统']], '明暗'))
-        + field(`${p}.forumReader.fontSize`, '正文字号', segmentedInput(`${p}.forumReader.fontSize`, fr.fontSize, [13, 14, 15, 16, 17, 18, 19].map((n) => [n, String(n)]), '正文字号'))
-        + field(`${p}.forumReader.lineHeight`, '行距', segmentedInput(`${p}.forumReader.lineHeight`, fr.lineHeight, [[140, '紧凑'], [155, '稍紧'], [175, '标准'], [195, '稍松'], [215, '宽松']], '行距'))
-        + field(`${p}.forumReader.paraGap`, '段距', segmentedInput(`${p}.forumReader.paraGap`, fr.paraGap, [[0, '无'], [3, '紧凑'], [5, '标准'], [9, '稍松'], [14, '宽松']], '段距'))
-        + field(`${p}.forumReader.edge`, '离边距离', segmentedInput(`${p}.forumReader.edge`, fr.edge, [['flush', '贴边'], ['normal', '标准'], ['wide', '宽松']], '离边距离'))
-        + field(`${p}.forumReader.sayInk`, '台词颜色', segmentedInput(`${p}.forumReader.sayInk`, fr.sayInk, [['body', '正文色'], ['name', '跟随名字']], '台词颜色'))
-        + field(`${p}.forumReader.quote`, '台词引号', segmentedInput(`${p}.forumReader.quote`, fr.quote, [['off', '关'], ['cn', '“”'], ['jp', '「」']], '台词引号'))
-        + field(`${p}.forumReader.mood`, '情绪标签', segmentedInput(`${p}.forumReader.mood`, fr.mood, [['off', '关'], ['all', '全部显示'], ['random', '随机显示']], '情绪标签'))
-        + checkbox(`${p}.forumReader.narrIndent`, fr.narrIndent, '旁白段首缩进两格')
-        + checkbox(`${p}.forumReader.foldNsfw`, fr.foldNsfw, 'NSFW 附图默认折叠')
-        + perfSubhead('播放')
-        + field(`${p}.forumReader.perTap`, '每次显示', segmentedInput(`${p}.forumReader.perTap`, fr.perTap, [[1, '1条'], [2, '2条'], [3, '3条'], [4, '4条'], [5, '5条'], [0, '全文']], '每次显示'))
-        + field(`${p}.forumReader.reveal`, '文字出现', segmentedInput(`${p}.forumReader.reveal`, fr.reveal, [['flow', '流水展开'], ['type', '打字机'], ['fade', '整句淡入'], ['off', '直接显示']], '文字出现'))
-        + field(`${p}.forumReader.speed`, '出字速度', segmentedInput(`${p}.forumReader.speed`, fr.speed, [['slow', '慢'], ['normal', '标准'], ['fast', '快'], ['faster', '很快']], '出字速度'))
-        + checkbox(`${p}.forumReader.chain`, fr.chain, '连续播放')
-        + checkbox(`${p}.forumReader.scrubber`, fr.scrubber, '页码进度条')
-        + perfSubhead('表情包')
-        + stickerRowsOf(true)
-        + perfSubhead('帖子与提示词')
-        + collapsible('forum-registry', '本聊天的帖子（标题、代号）', renderForumRegistryFields(forumRegistry))
-        + collapsible('forum-prompt', '论坛提示词', field(`${p}.forumReader.promptRule`, '论坛提示词', textareaInput(`${p}.forumReader.promptRule`, fr.promptRule || forumDefaultPromptText(fr)))
-            + `<div class="igs-feed-card-foot"><button type="button" class="igs-settings-action" data-action="forum-prompt-reset"${fr.promptRule ? '' : ' disabled'}>恢复默认</button></div>`)
-        + collapsible('forum-anke-prompt', '安科提示词', field(`${p}.forumReader.ankePromptRule`, '安科提示词', textareaInput(`${p}.forumReader.ankePromptRule`, fr.ankePromptRule || forumAnkePromptText(fr.anke === 'every' ? 'every' : 'key')))
-            + `<div class="igs-feed-card-foot"><button type="button" class="igs-settings-action" data-action="forum-anke-prompt-reset"${fr.ankePromptRule ? '' : ' disabled'}>恢复默认</button></div>`));
-
-    const cm = s.commReader;
-    const commReader = featureRow(more, 'comm-reader', `${p}.commReader.on`, cm.on, '通讯模式', '改为一对一即时通讯', perfSubhead('内容')
-        + field(`${p}.commReader.narration`, '旁白', segmentedInput(`${p}.commReader.narration`, cm.narration, [['noise', '当作杂音'], ['raw', '显示原文'], ['scene', '场景播报']], '旁白'), '选择「场景播报」时，会允许 AI 输出整段现场描写。')
-        + field(`${p}.commReader.thought`, '心里话', segmentedInput(`${p}.commReader.thought`, cm.thought, [['fold', '淡字收起'], ['hide', '隐藏'], ['raw', '显示原文']], '心里话'))
-        + field(`${p}.commReader.photoRate`, '照片频率', segmentedInput(`${p}.commReader.photoRate`, cm.photoRate, [['off', '不发'], ['low', '偶尔'], ['normal', '适中'], ['high', '常常']], '照片频率'))
-        + field(`${p}.commReader.optionAction`, '点选项后', segmentedInput(`${p}.commReader.optionAction`, cm.optionAction, [['fill', '填入输入框']], '点选项后'), '只填入输入框，不会自动发送。')
-        + checkbox(`${p}.commReader.wait`, cm.wait, '按剧情间隔等待（关闭则只显示时间条）')
-        + checkbox(`${p}.commReader.typing`, cm.typing, '消息出现前显示「正在输入」')
-        + checkbox(`${p}.commReader.sound`, cm.sound, '消息出现时播放提示音')
-        + checkbox(`${p}.commReader.chainTail`, cm.chainTail, '新一轮回复衔接上一轮末尾消息')
-        + checkbox(`${p}.commReader.prompt`, cm.prompt, '向 AI 发送通讯模式写法')
-        + checkbox(`${p}.commReader.noImages`, cm.noImages, '暂停自动生图与保存素材')
-        + checkbox(`${p}.commReader.noFx`, cm.noFx, '屏蔽演出')
-        + collapsible('comm-fx-keep', '屏蔽演出时保留', FORUM_FX_GROUPS.map((g) => checkbox(`${p}.commReader.keepFx.${g.id}`, cm.keepFx[g.id], g.label)).join(''))
-        + perfSubhead('外观')
-        + field(`${p}.commReader.skin`, '皮肤', selectInput(`${p}.commReader.skin`, cm.skin, COMM_SKIN_CHOICES))
-        + field(`${p}.commReader.bgStyle`, '底色风格', segmentedInput(`${p}.commReader.bgStyle`, cm.bgStyle, [['native', '皮肤原生'], ['grain', '微噪质感'], ['ambient', '微光氛围'], ['pattern', '细密暗纹'], ['solid', '极简纯色']], '底色风格'))
-        + field(`${p}.commReader.sceneMode`, '场景图', segmentedInput(`${p}.commReader.sceneMode`, cm.sceneMode, [['corner', '角落缩略图'], ['peek', '顶部视窗'], ['tint', '氛围底图'], ['none', '不显示']], '场景图'), '角落缩略图按皮肤造型挂在角落，点图可放大，不遮挡消息。')
-        + field(`${p}.commReader.bgVeil`, '场景压暗', rangeInput(`${p}.commReader.bgVeil`, cm.bgVeil, '场景压暗'), '用于调节顶部视窗与氛围底图的明暗层次。')
-        + field(`${p}.commReader.fontSize`, '正文字号', segmentedInput(`${p}.commReader.fontSize`, cm.fontSize, [13, 14, 15, 16, 17, 18, 19].map((n) => [n, String(n)]), '正文字号'))
-        + field(`${p}.commReader.lineHeight`, '行距', segmentedInput(`${p}.commReader.lineHeight`, cm.lineHeight, [[140, '紧凑'], [160, '标准'], [185, '稍松'], [215, '宽松']], '行距'))
-        + field(`${p}.commReader.paraGap`, '消息间距', segmentedInput(`${p}.commReader.paraGap`, cm.paraGap, [[4, '紧凑'], [8, '稍紧'], [11, '标准'], [14, '稍松'], [16, '宽松']], '消息间距'))
-        + field(`${p}.commReader.edge`, '离边距离', segmentedInput(`${p}.commReader.edge`, cm.edge, [['flush', '贴边'], ['normal', '标准'], ['wide', '宽松']], '离边距离'))
-        + perfSubhead('播放')
-        + field(`${p}.commReader.perTap`, '每次显示', segmentedInput(`${p}.commReader.perTap`, cm.perTap, [[1, '1条'], [2, '2条'], [3, '3条'], [4, '4条'], [5, '5条'], [0, '全文']], '每次显示'))
-        + field(`${p}.commReader.reveal`, '文字出现', segmentedInput(`${p}.commReader.reveal`, cm.reveal, [['flow', '流水展开'], ['type', '打字机'], ['fade', '整句淡入'], ['off', '直接显示']], '文字出现'))
-        + field(`${p}.commReader.speed`, '出字速度', segmentedInput(`${p}.commReader.speed`, cm.speed, [['slow', '慢'], ['normal', '标准'], ['fast', '快'], ['faster', '很快']], '出字速度'))
-        + checkbox(`${p}.commReader.chain`, cm.chain, '连续播放')
-        + checkbox(`${p}.commReader.scrubber`, cm.scrubber, '页码进度条')
-        + perfSubhead('提示词')
-        + collapsible('comm-prompt', '通讯提示词', field(`${p}.commReader.promptRule`, '通讯提示词', textareaInput(`${p}.commReader.promptRule`, cm.promptRule || commDefaultPromptText(cm)))
-            + `<div class="igs-feed-card-foot"><button type="button" class="igs-settings-action" data-action="comm-prompt-reset"${cm.promptRule ? '' : ' disabled'}>恢复默认</button></div>`));
+    const modeIsOpen = (key) => (more && typeof more.isOpen === 'function' ? more.isOpen(key.replace(/^perf-/, '')) : false);
+    const modeDetails = buildReadingModeDetails(s, modeIsOpen, forumRegistry);
+    const logReader = featureRow(more, 'log-reader', `${p}.logReader.on`, s.logReader.on, '纵向阅读模式', '改为对话列表', modeDetails['mode-log'].detail);
+    const chatReader = featureRow(more, 'chat-reader', `${p}.chatReader.on`, s.chatReader.on, '线上聊天模式', '改为聊天气泡', modeDetails['mode-chat'].detail);
+    const forumReader = featureRow(more, 'forum-reader', `${p}.forumReader.on`, s.forumReader.on, '论坛体模式', '改为匿名论坛帖', modeDetails['mode-forum'].detail);
+    const commReader = featureRow(more, 'comm-reader', `${p}.commReader.on`, s.commReader.on, '通讯模式', '改为一对一即时通讯', modeDetails['mode-comm'].detail);
 
     const mangaBack = featureRow(more, 'manga-back', `${p}.mangaBack.enabled`, s.mangaBack.enabled, '漫画背景与特效', '花背景、气场、石化', MANGA_BACK_ALL_KINDS.map((kind) => renderWordListField(`mangaBack.words.${kind}`, MANGA_BACK_LABELS[kind], s.mangaBack.words[kind])).join(''));
     const crowd = featureRow(more, 'crowd-fx', `${p}.crowdFx.enabled`, s.crowdFx.enabled, '人群氛围', '人多的地点', checkbox(`${p}.crowdFx.react`, s.crowdFx.react, '正文写到鼓掌、欢呼时整群反应'));

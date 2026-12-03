@@ -195,12 +195,20 @@ function normalizePositiveInteger(value, fallback) {
 }
 
 function cloneData(value) {
-    if (value == null) return value;
-    if (Array.isArray(value)) return value.map(cloneData);
-    if (typeof value === 'object') {
-        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneData(item)]));
+    if (value == null || typeof value !== 'object') return value;
+    if (Array.isArray(value)) {
+        const len = value.length;
+        const out = new Array(len);
+        for (let i = 0; i < len; i++) out[i] = cloneData(value[i]);
+        return out;
     }
-    return value;
+    const out = {};
+    for (const key in value) {
+        if (Object.prototype.hasOwnProperty.call(value, key)) {
+            out[key] = cloneData(value[key]);
+        }
+    }
+    return out;
 }
 
 function isPlainObject(value) {

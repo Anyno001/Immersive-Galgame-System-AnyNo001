@@ -79,6 +79,7 @@ export const COMM_MESSAGE_SFX = Object.freeze({
     scifi: UI_SFX_FAMILIES.digital.message,
     magic: Object.freeze([p('sine', 1319, 1319, 0, 0.16, 0.3, { attack: 0.003 }), p('sine', 1976, 1976, 0.05, 0.22, 0.26, { attack: 0.003 }), p('sine', 3951, 3951, 0.09, 0.14, 0.07, { attack: 0.003 })]),
     wuxia: Object.freeze([p('triangle', 392, 330, 0, 0.09, 0.5, { attack: 0.001, sweep: 1 }), n(1500, 1500, 0, 0.03, 0.22, { filter: 'bandpass', q: 1.5, attack: 0.001 })]),
+    qinglv: Object.freeze([p('triangle', 587, 523, 0, 0.1, 0.38, { attack: 0.002, sweep: 1 }), p('sine', 1175, 1175, 0.045, 0.14, 0.16, { attack: 0.003 }), n(2200, 2200, 0, 0.025, 0.12, { filter: 'bandpass', q: 1.8, attack: 0.001 })]),
     mermaid: Object.freeze([p('sine', 523, 698, 0, 0.16, 0.35, { attack: 0.01, sweep: 1 }), p('sine', 1046, 1175, 0.07, 0.12, 0.18, { attack: 0.008, sweep: 1 })]),
     kawaii: Object.freeze([p('sine', 1047, 1047, 0, 0.06, 0.38, { attack: 0.003 }), p('sine', 1319, 1319, 0.06, 0.06, 0.38, { attack: 0.003 }), p('sine', 1568, 1568, 0.12, 0.1, 0.34, { attack: 0.003 })]),
     cafe: Object.freeze([p('triangle', 660, 523, 0, 0.07, 0.45, { attack: 0.001, sweep: 1 }), p('sine', 1568, 1568, 0.04, 0.16, 0.12, { attack: 0.002 })]),
@@ -87,6 +88,12 @@ export const COMM_MESSAGE_SFX = Object.freeze({
     monitor: Object.freeze([p('square', 880, 880, 0, 0.04, 0.1, { attack: 0.001 }), n(4000, 4000, 0.03, 0.04, 0.18, { filter: 'highpass', attack: 0.001 })]),
     folio: Object.freeze([p('sine', 1175, 1175, 0, 0.12, 0.28, { attack: 0.003 }), p('sine', 1760, 1760, 0.045, 0.18, 0.22, { attack: 0.003 }), n(2400, 2400, 0, 0.02, 0.1, { filter: 'bandpass', q: 1.8, attack: 0.001 })]),
     champagne: Object.freeze([p('sine', 1397, 1397, 0, 0.11, 0.24, { attack: 0.002 }), p('sine', 2093, 2093, 0.04, 0.16, 0.18, { attack: 0.002 })]),
+    'cute-pink': Object.freeze([p('sine', 988, 988, 0, 0.06, 0.34, { attack: 0.003 }), p('sine', 1319, 1319, 0.055, 0.09, 0.32, { attack: 0.003 })]),
+    wasteland: Object.freeze([p('square', 620, 580, 0, 0.05, 0.12, { attack: 0.001, sweep: 1 }), n(3200, 2400, 0.02, 0.05, 0.18, { filter: 'bandpass', q: 2.5, attack: 0.001 })]),
+    manga: Object.freeze([n(2600, 1800, 0, 0.035, 0.24, { filter: 'bandpass', q: 2, attack: 0.001 }), p('triangle', 520, 440, 0.02, 0.06, 0.28, { attack: 0.001, sweep: 1 })]),
+    'day-minimal': Object.freeze([p('sine', 880, 880, 0, 0.07, 0.26, { attack: 0.002 }), p('sine', 1320, 1320, 0.05, 0.09, 0.2, { attack: 0.002 })]),
+    'retro-jp': Object.freeze([p('triangle', 494, 440, 0, 0.09, 0.42, { attack: 0.001, sweep: 1 }), p('sine', 988, 988, 0.045, 0.14, 0.16, { attack: 0.002 })]),
+    'bread-diary': Object.freeze([p('triangle', 659, 659, 0, 0.07, 0.36, { attack: 0.003 }), p('sine', 988, 988, 0.055, 0.12, 0.24, { attack: 0.003 })]),
 });
 
 const SKIN_FAMILIES = Object.freeze({
@@ -99,6 +106,7 @@ const SKIN_FAMILIES = Object.freeze({
     'warm-picturebook': 'paper',
     'fairy-tale': 'paper',
     'plant-coffee': 'paper',
+    'bread-diary': 'paper',
     'western-classic': 'paper',
     'cute-pink': 'soft',
     'yume-kawaii': 'glass',

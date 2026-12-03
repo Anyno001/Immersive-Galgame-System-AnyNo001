@@ -192,16 +192,16 @@ export function createTavernSettingsSync(globalObject, { storage, onRestored, on
     // 配置散在各模块直接写 localStorage，只在本机这个 Storage 上、命中全局配置键时才记一笔。
     function hook() {
         if (!proto || proto === Object.prototype || typeof rawSet !== 'function' || typeof rawRemove !== 'function') return null;
-        // 先判键：页面上所有脚本的写入都会经过这里，不是全局配置键就直接写，不多读两遍（大值读一次就是一次同步 IO）。
+        // 先判键与状态：非全局配置键或正在回写/已停止时直接透传，避免无意义的同步 IO；写入成功后再与 String(value) 比对，省去第二次 getItem。
         const setItem = function setItem(key, value) {
-            if (this !== storage || !isGlobalSettingKey(key)) return rawSet.call(this, key, value);
+            if (this !== storage || applying || stopped || !isGlobalSettingKey(key)) return rawSet.call(this, key, value);
             const previous = this.getItem(key);
             const result = rawSet.call(this, key, value);
-            if (previous !== this.getItem(key)) markChanged(key);
+            if (previous !== String(value)) markChanged(key);
             return result;
         };
         const removeItem = function removeItem(key) {
-            if (this !== storage || !isGlobalSettingKey(key)) return rawRemove.call(this, key);
+            if (this !== storage || applying || stopped || !isGlobalSettingKey(key)) return rawRemove.call(this, key);
             const previous = this.getItem(key);
             const result = rawRemove.call(this, key);
             if (previous !== null) markChanged(key, true);

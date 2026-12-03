@@ -152,9 +152,11 @@ export function removeImageEmptyPlaceholder(container) {
 
 export function attachSettingsViewportEvents(domState, root) {
     if (!domState || !root) return;
+    const win = getOwnerWindow(root);
+    if (domState.viewportRoot === root && domState.overlay === root && domState.viewportHandler && domState.viewportWindow === win) return;
     detachSettingsViewportEvents(domState);
     domState.overlay = root;
-    const win = getOwnerWindow(root);
+    domState.viewportRoot = root;
     domState.viewportWindow = win;
     const schedule = () => {
         if (!domState.overlay) return;

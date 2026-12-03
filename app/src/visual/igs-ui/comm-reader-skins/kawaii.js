@@ -171,8 +171,8 @@ ${R} .foot::before{content:"";position:absolute;left:0;right:0;top:-11px;height:
 ${R} .input div{background-image:${STAR_SOFT};background-repeat:no-repeat;background-position:14px center;background-size:14px 14px}
 ${R} .gear{background:${BADGE('#ffffff','#c8d4e4')} center/contain no-repeat}
 ${R} .gear:hover,${R} .gear[aria-expanded="true"]{background:${BADGE(PINK,'#e9adc3')} center/contain no-repeat}
-${R} .noise>button::after,${R} .hes button::after{content:"偷看";display:inline-block;margin-left:4px;padding:3px 9px 3px 19px;border-radius:999px;background:${STAR_S(PINK)} 7px center/9px 9px no-repeat,#f6e4eb;color:#b9557d;font:700 10.5px/1.25 var(--font);letter-spacing:.1em}
-${R} .noise.open>button::after,${R} .hes.open button::after{content:"合上";background:${STAR_S(ICE)} 7px center/9px 9px no-repeat,#e4eaf2;color:#566d93}
+${R} .noise>button::after,${R} .hes button::after{content:"▾";display:inline-block;margin-left:4px;padding:2px 8px 2px 18px;border-radius:999px;background:${STAR_S(PINK)} 6px center/9px 9px no-repeat,#f6e4eb;color:#b9557d;font:700 10.5px/1.25 var(--font);letter-spacing:0}
+${R} .noise.open>button::after,${R} .hes.open button::after{content:"▴";background:${STAR_S(ICE)} 6px center/9px 9px no-repeat,#e4eaf2;color:#566d93}
 @media (prefers-reduced-motion:reduce){${R} .dots i,${R} .pop{animation:none!important}${R} .opt{transition:none}}
 `;
   export const jsCss = cssText;

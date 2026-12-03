@@ -6,12 +6,14 @@ import { normalizeDlcFxSettings } from '../../scene/fx-registry.js';
 // 设置快照的规范化（bridge 配置与阅读器设置）：纯函数，阅读器和设置器共用。
 import { MERMAID_ACCENT_DEFAULT, MERMAID_TONE_DEFAULT, normalizeMermaidAccent, normalizeMermaidTone } from './dialog-theme-mermaid.js';
 import { FOLIO_ACCENT_DEFAULT, FOLIO_TONE_DEFAULT, normalizeFolioAccent, normalizeFolioTone } from './dialog-theme-folio.js';
+import { QINGLV_ART_DEFAULT, QINGLV_LAYOUT_DEFAULT, normalizeQinglvArt, normalizeQinglvLayout } from './dialog-theme-guofeng.js';
+import { BREAD_DIARY_PAPER_DEFAULT, normalizeBreadDiaryPaper } from './dialog-theme-bread-diary.js';
 import { normalizeEventCgs } from '../../scene/event-cg.js';
 import { normalizeSourceFilter, normalizeVirtualRegex } from '../../scene/message-source.js';
 import { normalizeSpriteEnhance } from './sprite-enhance.js';
 import { normalizeWorldInfoExclude } from '../../host/world-info-filter.js';
 import { normalizeAssetCards } from '../../scene/asset-scope.js';
-import { FX_SETTINGS_NORMALIZERS, normalizeFxReaderSettings } from './fx-settings.js';
+import { FX_SETTINGS_NORMALIZERS } from './fx-settings.js';
 import { normalizeSpriteHeads } from './fx-anchor.js';
 import { normalizeGeneratedLibrary } from '../../scene/asset-match.js';
 import { normalizeCharacterDnaMap } from '../../scene/character-dna.js';
@@ -21,9 +23,9 @@ import { normalizeCharacterSeeds } from '../../scene/generation-seeds.js';
 import { normalizeMoodGroups } from '../../scene/mood-groups.js';
 import { normalizeAutoIllustrationSettings } from '../../generated-images/illustration/auto-illustration-settings.js';
 import { normalizeSettingsTheme } from './settings-theme.js';
-import { DEFAULT_IMAGE_API, DIALOG_FONT_OPTIONS, DEFAULT_PINNED_TOOLBAR_BUTTONS, normalizeScenePromptRule, READER_SETTINGS_SCHEMA_VERSION, TOOLBAR_ACTIONS, VN_THEME_PRESETS } from './reader-host-constants.js';
+import { DEFAULT_IMAGE_API, DIALOG_FONT_OPTIONS, DEFAULT_PINNED_TOOLBAR_BUTTONS, normalizeScenePromptRule, READER_SETTINGS_SCHEMA_VERSION, VN_THEME_PRESETS } from './reader-host-constants.js';
 import { normalizeShortcutOverrides } from './reader-shortcuts.js';
-import { cloneData, clampNumber, normalizeBoolean, normalizeFiniteNumber, normalizeNullableNumber, normalizeOpacity } from './reader-value-utils.js';
+import { clampNumber, normalizeBoolean, normalizeFiniteNumber, normalizeNullableNumber, normalizeOpacity } from './reader-value-utils.js';
 import { normalizeBtnOrder, normalizeCastSlotLayouts, normalizeDialogBarAlign, normalizeDialogBarButtons, normalizeToolbarPlate, normalizeToolbarSplit, normalizeHiddenButtons, normalizePerformanceSettings, normalizePinnedButtons, normalizeReaderMode, normalizeSpriteDefaultScale, normalizeSpriteDisplayScale, normalizeSpriteGenderScale, normalizeSpriteLayouts } from './settings-normalize.js';
 import { normalizeCharacterSpriteScales } from './sprite-height.js';
 import { normalizeStatusAvatarCrops, normalizeStatusHudSettings } from '../../data/shujuku/status-hud-model.js';
@@ -38,7 +40,7 @@ import { normalizeGradientVeil } from './gradient-veil-dialog-skin.js';
 import { SKIN_DIALOG_SCALE_DEFAULT, normalizeSkinDialogScale } from './dialog-skin-frame.js';
 import { normalizeStageShakeSettings } from './stage-shake-runtime.js';
 import { normalizeWeatherFxSettings } from './weather-fx-runtime.js';
-import { TYPEWRITER_DEFAULTS, normalizeTypewriterSettings } from './typewriter-runtime.js';
+import { normalizeTypewriterSettings } from './typewriter-runtime.js';
 import { normalizeChatShowSettings } from './chat-show-runtime.js';
 import { normalizeSystemRoleSettings } from './system-role.js';
 import { normalizePromptPlacement } from './tag-grammar.js';
@@ -125,10 +127,8 @@ export function normalizeEntryConfig(value) {
 const SPRITE_MATTE_COLORS = Object.freeze(['auto', 'white', 'grey', 'green', 'purple']);
 
 export function normalizeImageApi(value) {
-    const normalized = {
-        ...cloneData(DEFAULT_IMAGE_API),
-        ...cloneData(value || {}),
-    };
+    const src = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    const normalized = { ...DEFAULT_IMAGE_API, ...src };
     normalized.availableModels = Array.isArray(normalized.availableModels)
         ? normalized.availableModels.filter(Boolean)
         : [];
@@ -246,7 +246,7 @@ export function normalizeSceneAssets(value) {
 }
 
 export function normalizeVnTheme(value, fallback = VN_THEME_PRESETS.genshin) {
-    const normalized = cloneData(value || {});
+    const normalized = value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
     // 对话主题已取消预设选择，恒为自定义；用 genshin 作为各字段的初值来源（fallback）。
     normalized.preset = 'custom';
     const normalizeAlign = (value, def) => (value === 'left' || value === 'center' || value === 'indent') ? value : def;
@@ -282,81 +282,71 @@ function schemaBefore(value, target) {
     return false;
 }
 
+const FX_NORMALIZER_ENTRIES = Object.entries(FX_SETTINGS_NORMALIZERS).filter(([key]) => key !== 'myPhone');
+
+const READER_SETTINGS_BASE = Object.freeze({
+    // 新装默认用渐变黑幕；已存过的皮肤（含原来的「磨砂玻璃」= default）照旧。
+    dialogSkin: 'gradient-veil',
+    classicDialogWidthPercent: CLASSIC_DIALOG_WIDTH_PERCENT_DEFAULT,
+    skinDialogScale: SKIN_DIALOG_SCALE_DEFAULT,
+    magicHouse: MAGIC_HOUSE_DEFAULT,
+    horrorDreadCap: HORROR_DREAD_CAP_DEFAULT,
+    magicAccent: MAGIC_ACCENT_DEFAULT,
+    fontSize: 18,
+    dialogFontWeight: null,
+    dialogTextEffect: 'off',
+    dialogTextEffectColor: '#000000',
+    dialogTextEffectStrength: 20,
+    dialogTextEffectSize: 0.8,
+    optionFontSize: 14,
+    dialogWidth: null,
+    dialogHeight: null,
+    glassOpacity: 0.62,
+    glassBackdropFilter: false,
+    toolbarScale: 100,
+    toolbarDock: 'top',
+    inputPlacement: 'dialog',
+    inputScale: 100,
+    imgMode: 'adaptive',
+    imgBrightness: 100,
+    cgHoldPages: 4,
+    spriteDefaultScale: 100,
+    spriteDisplayScale: 100,
+    showStatusLine: false,
+    dblclickCgOnly: false,
+    dockCoverStatusBar: false,
+    titleScreen: true,
+    resumePrompt: 'title',
+    dialogAutoHeight: false,
+    embeddedHeight: 1,
+    frameRadius: null,
+    // 场景在水下时对话框自动换成深海人鱼。
+    underwaterSkin: true,
+    mermaidTone: MERMAID_TONE_DEFAULT,
+    mermaidAccent: MERMAID_ACCENT_DEFAULT,
+    folioTone: FOLIO_TONE_DEFAULT,
+    folioAccent: FOLIO_ACCENT_DEFAULT,
+    qinglvLayout: QINGLV_LAYOUT_DEFAULT,
+    qinglvArt: QINGLV_ART_DEFAULT,
+    breadDiaryPaper: BREAD_DIARY_PAPER_DEFAULT,
+    cinemaBars: false,
+    imageCountOverride: null,
+    pinnedBtns: DEFAULT_PINNED_TOOLBAR_BUTTONS,
+    // Live2D 是少数人用的实验功能：工具栏按钮默认隐藏，需要时在按钮管理里打开。
+    hiddenBtns: Object.freeze(['live2d-settings']),
+    toolbarSplit: 'split',
+    toolbarPlate: 'off',
+    toolbarColor: '',
+    dialogBarColor: '',
+    dialogBarAlign: 'auto',
+});
+
 export function normalizeReaderSettings(settings, legacyTheme) {
     const currentVersion = READER_SETTINGS_SCHEMA_VERSION;
     const src = (settings && typeof settings === 'object' && !Array.isArray(settings))
-        ? cloneData(settings)
+        ? settings
         : {};
-    const base = {
-        _v: currentVersion,
-        // 新装默认用渐变黑幕；已存过的皮肤（含原来的「磨砂玻璃」= default）照旧。
-        dialogSkin: 'gradient-veil',
-        gradientVeil: normalizeGradientVeil(null),
-        classicDialogWidthPercent: CLASSIC_DIALOG_WIDTH_PERCENT_DEFAULT,
-        skinDialogScale: SKIN_DIALOG_SCALE_DEFAULT,
-        magicHouse: MAGIC_HOUSE_DEFAULT,
-        horrorDreadCap: HORROR_DREAD_CAP_DEFAULT,
-        magicAccent: MAGIC_ACCENT_DEFAULT,
-        fontSize: 18,
-        dialogFontWeight: null,
-        dialogTextEffect: 'off',
-        dialogTextEffectColor: '#000000',
-        dialogTextEffectStrength: 20,
-        dialogTextEffectSize: 0.8,
-        optionFontSize: 14,
-        dialogWidth: null,
-        dialogHeight: null,
-        glassOpacity: 0.62,
-        glassBackdropFilter: false,
-        toolbarScale: 100,
-        toolbarDock: 'top',
-        inputPlacement: 'dialog',
-        inputScale: 100,
-        imgMode: 'adaptive',
-        imgBrightness: 100,
-        cgHoldPages: 4,
-        spriteDefaultScale: 100,
-        spriteGenderScale: normalizeSpriteGenderScale(null),
-        spriteDisplayScale: 100,
-        showStatusLine: false,
-        dblclickCgOnly: false,
-        dockCoverStatusBar: false,
-        titleScreen: true,
-        resumePrompt: 'title',
-        dialogAutoHeight: false,
-        embeddedHeight: 1,
-        frameRadius: null,
-        // 场景在水下时对话框自动换成深海人鱼。
-        underwaterSkin: true,
-        mermaidTone: MERMAID_TONE_DEFAULT,
-        mermaidAccent: MERMAID_ACCENT_DEFAULT,
-        folioTone: FOLIO_TONE_DEFAULT,
-        folioAccent: FOLIO_ACCENT_DEFAULT,
-        cinemaBars: false,
-        typewriter: { ...TYPEWRITER_DEFAULTS },
-        stageShake: normalizeStageShakeSettings(null),
-        voiceBark: normalizeVoiceBarkSettings(null),
-        tts: normalizeTtsSettings(null),
-        chatShow: normalizeChatShowSettings(null),
-        systemRole: normalizeSystemRoleSettings(null),
-        weatherFx: normalizeWeatherFxSettings(null),
-        ...normalizeFxReaderSettings(null),
-        imageCountOverride: null,
-        shortcuts: {},
-        pinnedBtns: Array.from(DEFAULT_PINNED_TOOLBAR_BUTTONS),
-        // Live2D 是少数人用的实验功能：工具栏按钮默认隐藏，需要时在按钮管理里打开。
-        hiddenBtns: ['live2d-settings'],
-        btnOrder: TOOLBAR_ACTIONS.map(([id]) => id),
-        toolbarSplit: 'split',
-        toolbarPlate: 'off',
-        toolbarColor: '',
-        dialogBarColor: '',
-        dialogBarAlign: 'auto',
-        dialogBarBtns: normalizeDialogBarButtons(null),
-        spriteLayouts: {},
-        spriteHeads: {},
-        castSlotLayouts: {},
-    };
+    const base = READER_SETTINGS_BASE;
     const normalized = { ...base, ...src, _v: currentVersion };
     delete normalized.emptyBackgroundColor;
     normalized.dialogSkin = normalizeDialogSkin(normalized.dialogSkin);
@@ -365,6 +355,8 @@ export function normalizeReaderSettings(settings, legacyTheme) {
     normalized.gradientVeil = normalizeGradientVeil(normalized.gradientVeil);
     // 仙侠水墨的姓名排布：left（默认，左侧落款式）| center（名字+下划线居中）。
     normalized.xianxiaSpeaker = normalized.xianxiaSpeaker === 'center' ? 'center' : 'left';
+    normalized.qinglvLayout = normalizeQinglvLayout(normalized.qinglvLayout);
+    normalized.qinglvArt = normalizeQinglvArt(normalized.qinglvArt);
     normalized.classicDialogWidthPercent = normalizeClassicDialogWidthPercent(normalized.classicDialogWidthPercent);
     normalized.skinDialogScale = normalizeSkinDialogScale(normalized.skinDialogScale);
     normalized.magicHouse = normalizeMagicHouse(normalized.magicHouse);
@@ -414,6 +406,7 @@ export function normalizeReaderSettings(settings, legacyTheme) {
     normalized.mermaidAccent = normalizeMermaidAccent(normalized.mermaidAccent);
     normalized.folioTone = normalizeFolioTone(normalized.folioTone);
     normalized.folioAccent = normalizeFolioAccent(normalized.folioAccent);
+    normalized.breadDiaryPaper = normalizeBreadDiaryPaper(normalized.breadDiaryPaper);
     normalized.cinemaBars = normalizeBoolean(normalized.cinemaBars, false);
     normalized.typewriter = normalizeTypewriterSettings(normalized.typewriter);
     normalized.stageShake = normalizeStageShakeSettings(normalized.stageShake);
@@ -423,8 +416,8 @@ export function normalizeReaderSettings(settings, legacyTheme) {
     normalized.systemRole = normalizeSystemRoleSettings(normalized.systemRole);
     normalized.weatherFx = normalizeWeatherFxSettings(normalized.weatherFx);
     normalized.performance = normalizePerformanceSettings(normalized.performance);
-    normalized.myPhone = normalizeMyPhone(normalized.myPhone, normalized.liveFx);
-    for (const [key, normalize] of Object.entries(FX_SETTINGS_NORMALIZERS)) normalized[key] = normalize(normalized[key]);
+    for (const [key, normalize] of FX_NORMALIZER_ENTRIES) normalized[key] = normalize(normalized[key]);
+    normalized.myPhone = normalizeMyPhone(src.myPhone, src.liveFx);
     normalized.statusHud = normalizeStatusHudSettings(normalized.statusHud);
     normalized.imageCountOverride = normalizeNullableNumber(normalized.imageCountOverride);
     normalized.shortcuts = normalizeShortcutOverrides(normalized.shortcuts);

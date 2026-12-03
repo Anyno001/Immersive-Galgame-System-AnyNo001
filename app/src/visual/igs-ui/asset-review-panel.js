@@ -1,5 +1,5 @@
 export const ASSET_REVIEW_STYLE_TEXT = `
-#igs-asset-review{position:absolute;right:16px;bottom:calc(var(--igs-dialog-h,180px) + 16px);z-index:40;width:min(360px,calc(100% - 32px));max-height:60%;overflow:auto;padding:12px;border-radius:12px;background:rgba(20,22,30,.86);color:#fff;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px);}
+#igs-asset-review{position:absolute;right:16px;bottom:calc(var(--igs-dialog-h,180px) + 16px);z-index:40;width:min(360px,calc(100% - 32px));max-height:60%;overflow:auto;padding:12px;border-radius:12px;background:rgba(20,22,30,.94);color:#fff;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);-webkit-backdrop-filter:none;backdrop-filter:none;}
 #igs-asset-review[hidden]{display:none;}
 .igs-asset-review-title{font-weight:600;margin-bottom:8px;}
 .igs-asset-review-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(255,255,255,.12);}

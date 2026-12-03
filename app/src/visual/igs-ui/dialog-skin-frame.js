@@ -51,6 +51,7 @@ export function buildDialogFrameCss(skin, { height, text, rise, frameCss, speake
         ...(mobilePlate !== 1 ? [`@media (max-width:640px){${scope} .igs-speaker{zoom:${mobilePlate};}}`] : []),
         ...(flush ? [
             `${scope},#igs-overlay.igs-floating .igs-dialog[data-igs-dialog-skin="${skin}"],#igs-overlay.igs-floating-mobile .igs-dialog[data-igs-dialog-skin="${skin}"],#igs-overlay.igs-mode-embedded .igs-dialog[data-igs-dialog-skin="${skin}"]{left:0;right:0;bottom:0;width:auto;margin:0;transform:none;}`,
+            `#igs-overlay[data-igs-dialog-skin="${skin}"]:not(.igs-toolbar-top):not(.igs-mode-embedded) #igs-toolbar-layer{bottom:0;}`,
             `${scope}.igs-hidden{transform:translateY(20px);}`,
         ] : []),
     ].join('\n');

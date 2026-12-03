@@ -21,6 +21,8 @@ export const ROMANCE_STYLE_TEXT = `
 #igs-stage-motion[data-igs-rm-backlight] .igs-rm-backlight{opacity:var(--igs-rm-backlight,0);visibility:visible;transition-delay:0s;}
 #igs-stage-motion[data-igs-rm-glow]:not([data-igs-fx-flashback]):not([data-igs-fx-dream]) #igs-bg{filter:brightness(var(--igs-bg-brightness,1)) blur(var(--igs-rm-bg-blur,0px)) saturate(1.06) var(--igs-grade-bg,)!important;-webkit-filter:brightness(var(--igs-bg-brightness,1)) blur(var(--igs-rm-bg-blur,0px)) saturate(1.06) var(--igs-grade-bg,)!important;transition:opacity .3s ease,scale .9s cubic-bezier(.3,.7,.2,1),filter 1.6s ease;animation-play-state:paused;}
 #igs-stage-motion[data-igs-rm-glow]:not([data-igs-fx-flashback]):not([data-igs-fx-dream]) #igs-bg-blur{display:block;}
+#igs-overlay[data-igs-quality="low"] #igs-stage-motion[data-igs-rm-glow]:not([data-igs-fx-flashback]):not([data-igs-fx-dream]) #igs-bg{filter:brightness(var(--igs-bg-brightness,1)) saturate(1.06) var(--igs-grade-bg,)!important;-webkit-filter:brightness(var(--igs-bg-brightness,1)) saturate(1.06) var(--igs-grade-bg,)!important;}
+#igs-overlay[data-igs-quality="low"] #igs-bg-blur{display:none!important;}
 #igs-stage-motion[data-igs-rm-level] #igs-sprite:not(.igs-sprite-editing){transition:translate 1.6s cubic-bezier(.3,.7,.2,1);}
 #igs-stage-motion[data-igs-rm-approach] #igs-sprite:not(.igs-sprite-editing){transform-origin:var(--igs-rm-origin-x,50%) var(--igs-rm-origin-y,28%);}
 #igs-stage-motion[data-igs-rm-breathe] #igs-sprite:not(.igs-sprite-editing){animation:igs-rm-breathe 5.4s ease-in-out infinite;}

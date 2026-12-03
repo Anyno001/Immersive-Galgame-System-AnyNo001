@@ -40,7 +40,10 @@ export function isLowEndDevice(nav = globalThis.navigator) {
     const memory = Number(nav.deviceMemory);
     if (Number.isFinite(memory) && memory > 0 && memory <= 4) return true;
     const cores = Number(nav.hardwareConcurrency);
-    return Number.isFinite(cores) && cores > 0 && cores <= 4 && isCoarsePointer(nav);
+    if (Number.isFinite(cores) && cores > 0 && cores <= 4) return true;
+    return isCoarsePointer(nav)
+        && Number.isFinite(memory) && memory > 0 && memory <= 6
+        && Number.isFinite(cores) && cores > 0 && cores <= 8;
 }
 
 export function resolveRenderQuality(setting) {

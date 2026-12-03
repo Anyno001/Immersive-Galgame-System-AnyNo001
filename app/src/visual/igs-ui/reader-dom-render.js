@@ -1,8 +1,9 @@
 import { syncLive2dStage } from './live2d-stage.js';
 import { normalizeFrameRadius } from '../../schemas/reader-mode.js';
-import { magicHouseFor, magicHouseVars } from './dialog-theme-css-skins.js';
-import { mermaidToneVars } from './dialog-theme-mermaid.js';
-import { folioThemeVars, normalizeFolioTone } from './dialog-theme-folio.js';
+import { DIALOG_SKIN_MAGIC_ACADEMY, magicHouseFor, magicHouseVars } from './dialog-theme-css-skins.js';
+import { DIALOG_SKIN_MERMAID, mermaidToneVars } from './dialog-theme-mermaid.js';
+import { DIALOG_SKIN_FOLIO, folioThemeVars, normalizeFolioTone, resolveFolioTone } from './dialog-theme-folio.js';
+import { syncReaderFeatureStyles } from './reader-lazy-styles.js';
 import { resolveSpeakerMagicHouse } from './magic-house.js';
 import { normalizeSkinDialogScale } from './dialog-skin-frame.js';
 import { RECORD_ICONS } from './record-icons.js';
@@ -856,6 +857,13 @@ function clearFrozenDialogHeight(current) {
     if (current) current.dialogHeightFreeze = null;
 }
 
+const rootSettingsCache = new WeakMap();
+
+function removeStyleProps(style, keys) {
+    if (!style || typeof style.removeProperty !== 'function' || !keys) return;
+    for (const key of keys) style.removeProperty(key);
+}
+
 export function applyReaderSettingsToDom(root, snapshot, current, refs = {}) {
     const dialog = refs.dialog || root.querySelector('#igs-dialog');
     const textEl = refs.textEl || root.querySelector('#igs-text');
@@ -864,7 +872,8 @@ export function applyReaderSettingsToDom(root, snapshot, current, refs = {}) {
     const bg = root.querySelector('#igs-bg');
     const bgBlur = root.querySelector('#igs-bg-blur');
     // 漫画模式下对话框本体按默认外观渲染（皮肤素材、九宫格都不挂），泡的配色由 comic-bubble 另取。
-    const readerSettings = dialogRenderSettings(snapshot.readerSettings || {});
+    const rawSettings = snapshot.readerSettings || {};
+    const readerSettings = dialogRenderSettings(rawSettings);
     const classicDialog = isClassicDialogSkin(readerSettings);
     const materialDialog = isMaterialDialogSkin(readerSettings);
     const inlineMode = snapshot.mode === 'pc' || snapshot.mode === 'mobile';
@@ -873,21 +882,84 @@ export function applyReaderSettingsToDom(root, snapshot, current, refs = {}) {
     const win = getOwnerWindow(root);
     const overlayWidth = readElementWidth(root, win && win.innerWidth);
     const overlayHeight = readElementHeight(root, win && win.innerHeight);
-    applyTransparentGlassMaterial(root, readerSettings.glassOpacity, {
-        backdropFilter: readerSettings.glassBackdropFilter,
-    });
-    applyDialogBgOverride(root, snapshot, materialDialog);
-    if (root.style) root.style.setProperty('--igs-skin-scale', String(normalizeSkinDialogScale(readerSettings.skinDialogScale)));
+    let cache = rootSettingsCache.get(root);
+    if (!cache) {
+        cache = {};
+        rootSettingsCache.set(root, cache);
+    }
+    const activeTheme = materialDialog ? null : resolveActiveTheme(snapshot);
+    const glassSig = `${readerSettings.glassOpacity ?? ''}|${readerSettings.glassBackdropFilter ?? ''}|${materialDialog ? 1 : 0}|${activeTheme?.dialogBg || ''}|${activeTheme?.bgOpacity ?? ''}`;
+    if (cache.glassSig !== glassSig) {
+        applyTransparentGlassMaterial(root, readerSettings.glassOpacity, {
+            backdropFilter: readerSettings.glassBackdropFilter,
+        });
+        applyDialogBgOverride(root, snapshot, materialDialog);
+        cache.glassSig = glassSig;
+    }
     if (root.style) {
-        // 魔法世界观下魔法星夜随说话角色换学院色；旁白、系统台词、没学院的角色与其他世界观一律用全局配色。
-        const content = snapshot.content || {};
-        const byCharacter = readerSettings._worldview === 'magic' && content.textType !== 'narration' && content.textType !== 'system';
-        const speaker = byCharacter ? (content.spriteCharacter || content.speaker) : '';
-        const house = magicHouseFor(resolveSpeakerMagicHouse(readerSettings._sceneAssets, speaker, readerSettings.magicHouse), readerSettings._worldview);
-        for (const [name, value] of Object.entries(magicHouseVars(house, readerSettings.magicAccent))) root.style.setProperty(name, value);
-        for (const [name, value] of Object.entries(mermaidToneVars(readerSettings.mermaidTone, readerSettings.mermaidAccent))) root.style.setProperty(name, value);
-        for (const [name, value] of Object.entries(folioThemeVars(readerSettings.folioTone, readerSettings.folioAccent))) root.style.setProperty(name, value);
-        if (typeof root.setAttribute === 'function') root.setAttribute('data-igs-folio-tone', normalizeFolioTone(readerSettings.folioTone));
+        const skinScale = String(normalizeSkinDialogScale(readerSettings.skinDialogScale));
+        if (cache.skinScale !== skinScale) {
+            root.style.setProperty('--igs-skin-scale', skinScale);
+            cache.skinScale = skinScale;
+        }
+        const activeSkin = readerSettings.dialogSkin;
+        const commSkin = rawSettings.commReader && rawSettings.commReader.on ? rawSettings.commReader.skin : '';
+        if (activeSkin === DIALOG_SKIN_MAGIC_ACADEMY || commSkin === 'magic') {
+            // 魔法世界观下魔法星夜随说话角色换学院色；旁白、系统台词、没学院的角色与其他世界观一律用全局配色。
+            const content = snapshot.content || {};
+            const byCharacter = readerSettings._worldview === 'magic' && content.textType !== 'narration' && content.textType !== 'system';
+            const speaker = byCharacter ? (content.spriteCharacter || content.speaker) : '';
+            const house = magicHouseFor(resolveSpeakerMagicHouse(readerSettings._sceneAssets, speaker, readerSettings.magicHouse), readerSettings._worldview);
+            const magicSig = `${house}|${readerSettings.magicAccent || ''}`;
+            if (cache.magicSig !== magicSig) {
+                const vars = magicHouseVars(house, readerSettings.magicAccent);
+                for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+                cache.magicSig = magicSig;
+                cache.magicKeys = Object.keys(vars);
+            }
+        } else if (cache.magicKeys) {
+            removeStyleProps(root.style, cache.magicKeys);
+            cache.magicKeys = null;
+            cache.magicSig = '';
+        }
+        if (activeSkin === DIALOG_SKIN_MERMAID || commSkin === 'mermaid') {
+            const mermaidSig = `${readerSettings.mermaidTone || ''}|${readerSettings.mermaidAccent || ''}`;
+            if (cache.mermaidSig !== mermaidSig) {
+                const vars = mermaidToneVars(readerSettings.mermaidTone, readerSettings.mermaidAccent);
+                for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+                cache.mermaidSig = mermaidSig;
+                cache.mermaidKeys = Object.keys(vars);
+            }
+        } else if (cache.mermaidKeys) {
+            removeStyleProps(root.style, cache.mermaidKeys);
+            cache.mermaidKeys = null;
+            cache.mermaidSig = '';
+        }
+        const activeSceneTime = resolveWeatherFxTime(snapshot.content && snapshot.content.sceneTime) || '';
+        const folioMode = normalizeFolioTone(readerSettings.folioTone);
+        const effectiveFolioTone = resolveFolioTone(folioMode, activeSceneTime);
+        if (activeSkin === DIALOG_SKIN_FOLIO || commSkin === 'folio') {
+            const folioSig = `${folioMode}|${readerSettings.folioAccent || ''}|${folioMode === 'auto' ? activeSceneTime : ''}`;
+            if (cache.folioSig !== folioSig) {
+                const vars = folioThemeVars(folioMode, readerSettings.folioAccent, activeSceneTime);
+                for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+                cache.folioSig = folioSig;
+                cache.folioKeys = Object.keys(vars);
+            }
+        } else if (cache.folioKeys) {
+            removeStyleProps(root.style, cache.folioKeys);
+            cache.folioKeys = null;
+            cache.folioSig = '';
+        }
+        if (typeof root.setAttribute === 'function') {
+            const qlvLayout = readerSettings.qinglvLayout === 'float' ? 'float' : 'flush';
+            const qlvArt = readerSettings.qinglvArt === 'rich' ? 'rich' : 'subtle';
+            const breadPaper = readerSettings.breadDiaryPaper === 'grid' ? 'grid' : 'flat';
+            if (cache.folioTone !== effectiveFolioTone) { root.setAttribute('data-igs-folio-tone', effectiveFolioTone); cache.folioTone = effectiveFolioTone; }
+            if (cache.qlvLayout !== qlvLayout) { root.setAttribute('data-igs-qlv-layout', qlvLayout); cache.qlvLayout = qlvLayout; }
+            if (cache.qlvArt !== qlvArt) { root.setAttribute('data-igs-qlv-art', qlvArt); cache.qlvArt = qlvArt; }
+            if (cache.breadPaper !== breadPaper) { root.setAttribute('data-igs-bread-paper', breadPaper); cache.breadPaper = breadPaper; }
+        }
     }
     applyGradientVeilToDom(root, dialog, readerSettings);
 
@@ -1610,8 +1682,10 @@ const ROOT_TOGGLED_CLASSES = new Set(['igs-default-reader-chrome', 'igs-gradient
 // 盖住舞台的面板（资料 / 地图 / 战斗 / 卡组构筑共用 igs-record-screen-open，楼层目录用 igs-turn-index-open）自己挂在根节点上的开关类，
 // 不在快照里；整串改写类名时必须原样保留，否则面板打开期间一次重渲染就会让工具栏、对话层、状态栏重新露出来。
 const PANEL_OPEN_CLASSES = Object.freeze(['igs-record-screen-open', 'igs-turn-index-open']);
+const chromeColorCache = new WeakMap();
 
 export function applyReaderSnapshotToDom(root, snapshot, current, ctx = {}) {
+    syncReaderFeatureStyles(root && root.ownerDocument, snapshot, current);
     const comicActive = isComicModeActive(snapshot.readerSettings);
     const dialogSettings = dialogRenderSettings(snapshot.readerSettings);
     const materialDialog = isMaterialDialogSkin(dialogSettings);
@@ -2188,31 +2262,59 @@ export function applyReaderSnapshotToDom(root, snapshot, current, ctx = {}) {
         // 对话框底部快捷栏跟正文同色：颜色只写在正文上，按钮栏继承到的是对话框外层的浅色，浅色对话框上就看不见。
         const quickBar = dialog && dialog.querySelector('#igs-dialog-bar');
         const view = textEl.ownerDocument && textEl.ownerDocument.defaultView;
-        // 正文与对话框的计算样式各只取一次，先读后写（下面写样式不会再触发重算）。
-        const canComputed = Boolean(view && typeof view.getComputedStyle === 'function');
-        const textComputed = canComputed ? view.getComputedStyle(textEl) : null;
-        const dialogComputed = canComputed && dialog ? view.getComputedStyle(dialog) : null;
-        const inkNow = textComputed ? textComputed.color || '' : '';
-        const plateRaw = dialogComputed ? dialogComputed.backgroundColor : '';
-        const blurRaw = dialogComputed ? dialogComputed.backdropFilter : '';
         const barRs = snapshot.readerSettings;
-        const customBarColor = /^#[0-9a-fA-F]{6}$/.test(barRs.dialogBarColor) || /^#[0-9a-fA-F]{6}$/.test(barRs.toolbarColor);
-        if (quickBar && canComputed) quickBar.style.color = customBarColor ? '' : inkNow;
-        // 顶部工具栏淡淡跟随皮肤：底板取对话框底色、图标取正文色；切图皮肤的对话框没有底色，按正文深浅配一块反差底。
-        if (view && typeof view.getComputedStyle === 'function' && root.style && typeof root.style.setProperty === 'function') {
-            const ink = inkNow;
-            const rgba = (value) => (String(value).match(/[\d.]+/g) || []).map(Number);
-            const [r = 255, g = 255, b = 255] = rgba(ink);
-            const plateParts = rgba(plateRaw);
-            const plateAlpha = plateParts.length > 3 ? plateParts[3] : (plateParts.length ? 1 : 0);
-            const lightInk = (r * 299 + g * 587 + b * 114) / 1000 > 140;
-            const plateLight = plateParts.length >= 3 && (plateParts[0] * 299 + plateParts[1] * 587 + plateParts[2] * 114) / 1000 > 140;
-            const plate = plateAlpha >= 0.15 && plateLight !== lightInk ? `rgb(${plateParts.slice(0, 3).join(',')})` : (lightInk ? 'rgb(18,18,20)' : 'rgb(246,244,240)');
-            if (ink) root.style.setProperty('--igs-bar-ink', ink);
-            root.style.setProperty('--igs-bar-plate', plate);
-            // 展开工具栏的羽化底板也跟对话框的毛玻璃走：有就照搬（封顶 10px 保持轻量），没有用 6px。
-            const dialogBlur = dialog ? Number((String(blurRaw || '').match(/blur\(([\d.]+)px\)/) || [])[1]) : 0;
-            root.style.setProperty('--igs-bar-blur', `blur(${dialogBlur > 0 ? Math.min(dialogBlur, 10) : 6}px)`);
+        const quality = typeof root.getAttribute === 'function' ? (root.getAttribute('data-igs-quality') || '') : '';
+        const chromeSceneTime = resolveWeatherFxTime(snapshot.content && snapshot.content.sceneTime) || '';
+        const chromeSig = [
+            dialogSettings.dialogSkin || '',
+            textType,
+            chromeSceneTime,
+            themeEnabled ? 1 : 0,
+            segColor || '',
+            theme.textColor || '',
+            theme.thoughtColor || '',
+            theme.narrationColor || '',
+            theme.dialogBg || '',
+            theme.bgOpacity ?? '',
+            barRs.glassOpacity ?? '',
+            barRs.glassBackdropFilter ?? '',
+            barRs.dialogBarColor || '',
+            barRs.toolbarColor || '',
+            barRs.folioTone || '',
+            barRs.magicHouse || '',
+            barRs.magicAccent || '',
+            barRs.mermaidTone || '',
+            barRs.mermaidAccent || '',
+            materialDialog ? 1 : 0,
+            quality,
+        ].join('|');
+        const cachedChrome = chromeColorCache.get(root);
+        if (!cachedChrome || cachedChrome.sig !== chromeSig || cachedChrome.quickBar !== quickBar) {
+            // 正文与对话框的计算样式各只取一次，先读后写（下面写样式不会再触发重算）。
+            const canComputed = Boolean(view && typeof view.getComputedStyle === 'function');
+            const textComputed = canComputed ? view.getComputedStyle(textEl) : null;
+            const dialogComputed = canComputed && dialog ? view.getComputedStyle(dialog) : null;
+            const inkNow = textComputed ? textComputed.color || '' : '';
+            const plateRaw = dialogComputed ? dialogComputed.backgroundColor : '';
+            const blurRaw = dialogComputed ? dialogComputed.backdropFilter : '';
+            const customBarColor = /^#[0-9a-fA-F]{6}$/.test(barRs.dialogBarColor) || /^#[0-9a-fA-F]{6}$/.test(barRs.toolbarColor);
+            if (quickBar && canComputed) quickBar.style.color = customBarColor ? '' : inkNow;
+            // 顶部工具栏淡淡跟随皮肤：底板取对话框底色、图标取正文色；切图皮肤的对话框没有底色，按正文深浅配一块反差底。
+            if (canComputed && root.style && typeof root.style.setProperty === 'function') {
+                const ink = inkNow;
+                const rgba = (value) => (String(value).match(/[\d.]+/g) || []).map(Number);
+                const [r = 255, g = 255, b = 255] = rgba(ink);
+                const plateParts = rgba(plateRaw);
+                const plateAlpha = plateParts.length > 3 ? plateParts[3] : (plateParts.length ? 1 : 0);
+                const lightInk = (r * 299 + g * 587 + b * 114) / 1000 > 140;
+                const plateLight = plateParts.length >= 3 && (plateParts[0] * 299 + plateParts[1] * 587 + plateParts[2] * 114) / 1000 > 140;
+                const plate = plateAlpha >= 0.15 && plateLight !== lightInk ? `rgb(${plateParts.slice(0, 3).join(',')})` : (lightInk ? 'rgb(18,18,20)' : 'rgb(246,244,240)');
+                if (ink) root.style.setProperty('--igs-bar-ink', ink);
+                root.style.setProperty('--igs-bar-plate', plate);
+                const dialogBlur = dialog ? Number((String(blurRaw || '').match(/blur\(([\d.]+)px\)/) || [])[1]) : 0;
+                root.style.setProperty('--igs-bar-blur', dialogBlur > 0 && quality !== 'low' ? `blur(${Math.min(dialogBlur, 10)}px)` : 'none');
+            }
+            chromeColorCache.set(root, { sig: chromeSig, quickBar });
         }
         // 字体、字号定下后再量：放不下一行的注音改成译文单独成行，打字机随后按改好的排版测量。
         if (isBilingualRuby(bilingualDisplay)) fitBilingualRuby(textEl);

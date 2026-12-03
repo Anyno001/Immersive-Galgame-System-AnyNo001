@@ -4,6 +4,7 @@
 
 export const SETTINGS_CATEGORIES = Object.freeze([
     Object.freeze(['dash', '仪表盘']),
+    Object.freeze(['mode', '阅读模式']),
     Object.freeze(['style', '对话框']),
     Object.freeze(['text', '文字']),
     Object.freeze(['ui', '界面']),
@@ -21,11 +22,16 @@ export const SETTINGS_CATEGORIES = Object.freeze([
 ]);
 
 // 侧边栏小组标题：键为该组第一个分类 id。
-export const SETTINGS_NAV_GROUPS = Object.freeze({ style: '阅读体验', chars: '素材', ai: 'API与提示词', stats: '玩法与数据' });
+export const SETTINGS_NAV_GROUPS = Object.freeze({ mode: '阅读体验', chars: '素材', ai: 'API与提示词', stats: '玩法与数据' });
 
 // [页面 id, 子页名, 所属分类]
 export const SETTINGS_PAGES = Object.freeze([
     Object.freeze(['dash', '仪表盘', 'dash']),
+    Object.freeze(['mode-log', '纵向阅读', 'mode']),
+    Object.freeze(['mode-chat', '线上聊天', 'mode']),
+    Object.freeze(['mode-forum', '论坛体', 'mode']),
+    Object.freeze(['mode-comm', '通讯模式', 'mode']),
+    Object.freeze(['stickers', '表情包', 'mode']),
     Object.freeze(['style', '对话框', 'style']),
     Object.freeze(['text', '文字', 'text']),
     Object.freeze(['ui-reader', '阅读器', 'ui']),
@@ -37,7 +43,6 @@ export const SETTINGS_PAGES = Object.freeze([
     Object.freeze(['perf-story', '情绪与提示', 'perf']),
     Object.freeze(['perf-special', '题材', 'perf']),
     Object.freeze(['perf-rhythm', '节奏', 'perf']),
-    Object.freeze(['stickers', '表情包', 'perf']),
     Object.freeze(['sound', '声音', 'sound']),
     Object.freeze(['chars', '角色', 'chars']),
     Object.freeze(['wardrobe', '衣柜与情绪', 'chars']),
@@ -78,7 +83,7 @@ const CATEGORY_LABELS = new Map(SETTINGS_CATEGORIES);
 
 // 点分类时进入的页面（分类 id 与页面 id 相同的直接进同名页）。
 const CATEGORY_DEFAULT_PAGE = Object.freeze({
-    ui: 'ui-reader', perf: 'perf-text', chars: 'chars', scenes: 'scenes', ai: 'source', prompt: 'kinds', textfmt: 'rules', data: 'data',
+    mode: 'mode-log', ui: 'ui-reader', perf: 'perf-text', chars: 'chars', scenes: 'scenes', ai: 'source', prompt: 'kinds', textfmt: 'rules', data: 'data',
 });
 
 // 演出组 id → 页面 id（旧 open key `perf-group-<g>` 用）。

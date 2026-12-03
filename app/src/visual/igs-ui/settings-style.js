@@ -12,18 +12,12 @@ import { STATS_HERO_CARD_STYLE_TEXT } from './stats-hero-card-style.js';
 const BASE = getSettingsThemePalette(SETTINGS_THEME_BASE);
 const THEMED = SETTINGS_THEME_OPTIONS.filter((option) => option.value !== SETTINGS_THEME_BASE).map((option) => [option.value, getSettingsThemePalette(option.value)]);
 const themeSelector = (value) => `#igs-unified-settings[data-igs-settings-theme="${value}"]`;
-// 遮罩铺满全屏，模糊半径直接决定 GPU 开销：用阅读器面板（28px）的一半，观感接近、手机上省很多。
-const SETTINGS_BLUR = 'blur(14px) saturate(150%)';
-// 不模糊时（系统要求减少透明度、阅读器省电画质）换实心底，免得后面的页面透出来。
 const solidBackdrop = (selector) => `${selector}{-webkit-backdrop-filter:none;backdrop-filter:none;background:${BASE.backdropSolid};--igs-settings-shell-bg:${BASE.shellSolid}}${THEMED.map(([value, palette]) => `${selector.replace('#igs-unified-settings', themeSelector(value))}{background:${palette.backdropSolid};--igs-settings-shell-bg:${palette.shellSolid}}`).join('')}`;
 
-// 四套设置器配色共用同一材质：遮罩层做唯一一层模糊，面板保留厚材质，
-// 面板内控件使用参考主题的语义 token；不支持模糊或减少透明度时回退为实心。
-// 遮罩底色贴近面板本身，只靠阴影分层；水波纹用该主题高亮色的高饱和版本，淡而不灰。
+// 四套设置器配色共用同一高浓度光学半透底色与厚材质，不挂全屏模糊。
 const SETTINGS_STYLE_TEXT = `
-#igs-unified-settings{${settingsThemeVars(SETTINGS_THEME_BASE)}--igs-settings-vleft:0px;--igs-settings-vtop:0px;--igs-settings-vw:100vw;--igs-settings-vh:100dvh;--igs-settings-width:min(760px,calc(var(--igs-settings-vw) - 48px));--igs-settings-height:min(760px,calc(var(--igs-settings-vh) - 48px));position:fixed;left:var(--igs-settings-vleft);top:var(--igs-settings-vtop);width:var(--igs-settings-vw);height:var(--igs-settings-vh);z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;overflow:hidden;background:${BASE.backdrop};font-family:${IGS_UI_FONT_SANS};-webkit-font-smoothing:antialiased;color:var(--igs-settings-ink);color-scheme:${BASE.scheme};-webkit-backdrop-filter:${SETTINGS_BLUR};backdrop-filter:${SETTINGS_BLUR}}
+#igs-unified-settings{${settingsThemeVars(SETTINGS_THEME_BASE)}--igs-settings-vleft:0px;--igs-settings-vtop:0px;--igs-settings-vw:100vw;--igs-settings-vh:100dvh;--igs-settings-width:min(760px,calc(var(--igs-settings-vw) - 48px));--igs-settings-height:min(760px,calc(var(--igs-settings-vh) - 48px));position:fixed;left:var(--igs-settings-vleft);top:var(--igs-settings-vtop);width:var(--igs-settings-vw);height:var(--igs-settings-vh);z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;overflow:hidden;background:${BASE.backdrop};font-family:${IGS_UI_FONT_SANS};-webkit-font-smoothing:antialiased;color:var(--igs-settings-ink);color-scheme:${BASE.scheme};-webkit-backdrop-filter:none;backdrop-filter:none}
 ${THEMED.map(([value, palette]) => `${themeSelector(value)}{${settingsThemeVars(value)}background:${palette.backdrop};color-scheme:${palette.scheme}}`).join('\n')}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#igs-unified-settings{background:${BASE.backdropSolid}}${THEMED.map(([value, palette]) => `${themeSelector(value)}{background:${palette.backdropSolid}}`).join('')}}
 @media (prefers-reduced-transparency:reduce){${solidBackdrop('#igs-unified-settings')}}
 ${solidBackdrop('#igs-unified-settings[data-igs-quality="low"]')}
 #igs-unified-settings{--igs-settings-radius-shell:${IGS_UI_RADIUS.card};--igs-settings-radius-control:${IGS_UI_RADIUS.control};--igs-settings-radius-small:${IGS_UI_RADIUS.small}}
@@ -151,7 +145,7 @@ ${THEMED.map(([value, palette]) => `${themeSelector(value)}::before{opacity:${pa
 .igs-segmented-btn.is-active{background:var(--igs-settings-raised);color:var(--igs-settings-ink);text-shadow:none}
 #igs-unified-settings .igs-segmented-field .igs-segmented{display:grid;grid-template-columns:repeat(var(--igs-segment-count,3),minmax(0,1fr))}
 #igs-unified-settings .igs-segmented-field .igs-segmented>.igs-segmented-btn{width:100%;min-width:0;max-width:none;flex:1 1 0;justify-self:stretch;margin:0}
-@media (max-width:640px){#igs-unified-settings .igs-open-mode-field .igs-segmented{height:auto;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:2px}}
+@media (max-width:640px){#igs-unified-settings .igs-open-mode-field .igs-segmented,#igs-unified-settings .igs-play-mode-field .igs-segmented{height:auto;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:2px}}
 .igs-switch{height:38px;display:flex;align-items:center;gap:10px;border:0;background:var(--igs-settings-field);color:var(--igs-settings-ink-2);border-radius:var(--igs-settings-radius-control);padding:0 12px;cursor:pointer;text-align:left;font:inherit;font-size:13px;transition:background-color .14s ease,color .14s ease}
 .igs-switch:hover,.igs-switch:focus-visible{background:var(--igs-settings-highlight);color:var(--igs-settings-ink);outline:none}
 .igs-switch-note,.igs-segmented-btn-note{margin-left:6px;font-size:11px;font-weight:400;color:var(--igs-settings-ink-4)}
@@ -703,6 +697,8 @@ details.igs-perf-more>summary{cursor:pointer;user-select:none}
 .igs-dash-subhead{padding:2px 4px 6px;font-size:11px;letter-spacing:.04em;color:var(--igs-settings-ink-4)}
 .igs-dash-hint{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;margin:-6px 0 -4px;padding:6px 4px;border:0;background:transparent;color:var(--igs-settings-ink-4);font:inherit;font-size:12px;text-align:left;cursor:pointer}
 .igs-dash-hint:hover,.igs-dash-hint:focus-visible{color:var(--igs-settings-ink);outline:none}
+.igs-play-mode-go{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;margin:-6px 0 -4px;padding:6px 4px;border:0;background:transparent;color:var(--igs-settings-ink-3);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.igs-play-mode-go:hover,.igs-play-mode-go:focus-visible{color:var(--igs-settings-ink);outline:none}
 /* 电脑：面板加宽，分类栏常驻在左侧，☰ 和遮罩不再出现。 */
 @media (min-width:900px){
 #igs-unified-settings{--igs-settings-width:min(980px,calc(var(--igs-settings-vw) - 48px))}
@@ -726,7 +722,7 @@ const SETTINGS_SECTION_RESET_STYLE_TEXT = `
 `;
 
 // 触屏时按钮外观保持扁平长方形，只用透明伪元素把点按区上下外扩到 44px；鼠标设备不变。
-const TOUCH_TARGETS = ['.igs-settings-action', '.igs-page-tab', '.igs-settings-nav-item', '.igs-settings-nav-toggle', '.igs-dash-row', '.igs-dash-hint', '.igs-perf-preset', '.igs-settings-section-reset', '.igs-settings-dialog-actions button'];
+const TOUCH_TARGETS = ['.igs-settings-action', '.igs-page-tab', '.igs-settings-nav-item', '.igs-settings-nav-toggle', '.igs-dash-row', '.igs-dash-hint', '.igs-play-mode-go', '.igs-perf-preset', '.igs-settings-section-reset', '.igs-settings-dialog-actions button'];
 const touchSel = (suffix = '') => TOUCH_TARGETS.map((sel) => `#igs-unified-settings ${sel}${suffix}`).join(',');
 const SETTINGS_TOUCH_STYLE_TEXT = `
 @media (pointer:coarse){

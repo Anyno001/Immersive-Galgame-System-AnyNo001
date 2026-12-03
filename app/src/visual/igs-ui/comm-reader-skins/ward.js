@@ -110,8 +110,8 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
 :root[data-skin="ward"] .list>.time:first-child::before{content:"接班"}
 :root[data-skin="ward"] .list>.time:first-child::after{height:1px;background:var(--rule)}
 
-/* 撤回：一行被划去的记录 */
-:root[data-skin="ward"] .list>.recall{display:flex;align-items:center;gap:10px;padding:7px 14px 7px var(--cx);text-align:left;
+/* 撤回：一行被划去的记录（在记录栏内居中） */
+:root[data-skin="ward"] .list>.recall{display:flex;align-items:center;justify-content:center;gap:10px;padding:7px 14px 7px var(--cx);text-align:center;
   font:500 11px/1.4 var(--font-sys);letter-spacing:.14em;color:#55636a}
 :root[data-skin="ward"] .list>.recall::before{content:"";position:absolute;left:12px;top:50%;width:20px;height:5px;margin-top:-2px;
   border-top:1px solid #7b878c;border-bottom:1px solid #7b878c}
@@ -126,8 +126,8 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
 :root[data-skin="ward"] .list>.narr{padding:8px 14px 8px var(--cx);font-size:var(--fs-s);color:#3e4a50;text-wrap:balance}
 :root[data-skin="ward"] .list>.narr::before{content:"旁注";position:absolute;left:0;top:10px;width:var(--tcol);text-align:center;
   font:500 10.5px/20px var(--font-sys);letter-spacing:.1em;color:#55636a}
-/* 草稿：对方写了又划掉 */
-:root[data-skin="ward"] .list>.hes{align-self:stretch;max-width:none;padding:4px 14px 4px var(--cx);text-align:left}
+/* 草稿：对方写了又划掉（在记录栏内居中） */
+:root[data-skin="ward"] .list>.hes{align-self:stretch;max-width:none;padding:4px 14px 4px var(--cx);text-align:center}
 :root[data-skin="ward"] .hes button{padding:0;font-family:var(--font-sys);font-size:11.5px;letter-spacing:.14em;color:#55636a}
 :root[data-skin="ward"] .hes button:hover{background:none}
 :root[data-skin="ward"] .hes button i b{border-radius:0;width:3px;height:3px}
@@ -178,11 +178,11 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
 :root[data-skin="ward"] .hes button i{display:none}
 :root[data-skin="ward"] .list>.hes::before{content:"草稿";position:absolute;left:0;top:8px;width:var(--tcol);text-align:center;
   font:500 10.5px/20px var(--font-sys);letter-spacing:.1em;color:#55636a}
-/* 折叠键：病历调阅语言。收起「＋ 调阅」，展开「－ 归档」（冰青字）；浅灰底小签，不描边 */
+/* 折叠键：纯病历符号「＋ / －」（展开转冰青）；浅灰底小方签，不描边 */
 :root[data-skin="ward"] .noise>button svg{display:none}
-:root[data-skin="ward"] .noise>button::after,:root[data-skin="ward"] .hes button::after{content:"＋ 查看";margin-left:6px;padding:4px 7px 4px 6px;
-  background:#d2dadc;color:#3e4a50;font:600 10px/1 var(--font-sys);letter-spacing:.12em;transition:background .15s,color .15s}
-:root[data-skin="ward"] .noise.open>button::after,:root[data-skin="ward"] .hes.open button::after{content:"－ 收起";color:var(--ice-ink)}
+:root[data-skin="ward"] .noise>button::after,:root[data-skin="ward"] .hes button::after{content:"＋";display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 4px;
+  background:#d2dadc;color:#3e4a50;font:600 11px/1 var(--font-sys);letter-spacing:0;transition:background .15s,color .15s}
+:root[data-skin="ward"] .noise.open>button::after,:root[data-skin="ward"] .hes.open button::after{content:"－";color:var(--ice-ink)}
 :root[data-skin="ward"] .noise>button:hover::after,:root[data-skin="ward"] .hes button:hover::after{background:var(--btn-hover);color:var(--ice-ink)}
 
 @media (prefers-reduced-motion:reduce){

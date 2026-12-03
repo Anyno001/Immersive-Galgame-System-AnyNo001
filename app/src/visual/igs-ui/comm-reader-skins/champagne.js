@@ -33,7 +33,7 @@ export const css = `
   --radius:4px;--card-pad:12px 24px 12px 16px;--card-bd:0px;
   --gap:13px;--gap-block:22px;--time-gap:12px;--edge:20px;--col-w:560px;
   --lh:1.76;--ls:.03em;--fs:14.5px;--fs-s:13.5px;--fs-sys:12px;
-  --opt-radius:4px;--opt-h:40px;--opt-gap:9px;--opt-pad:9px 44px 9px 20px;--opt-clip:none;
+  --opt-radius:4px;--opt-h:40px;--opt-gap:9px;--opt-pad:9px 44px;--opt-clip:none;
   /* 默认星夜时段令牌 */
   --cm-ac:#f1e5cd;--cm-ac-rgb:241,229,205;--cm-veil-rgb:13,14,19;
   --cm-sheen:rgba(241,229,205,.10);--cm-grid:${CS_STAR_GRID_LIGHT};--cm-me-grid:${CS_STAR_GRID_DARK};
@@ -95,7 +95,7 @@ ${ON_TIME('midnight')}{
   content:"";position:absolute;left:2px;top:50%;width:11px;height:11px;margin-top:-5.5px;
   background:var(--cm-ac);-webkit-mask:var(--cm-phase) center/contain no-repeat;mask:var(--cm-phase) center/contain no-repeat;
 }
-:root[data-skin="champagne"] .recall{text-align:left;padding-left:24px;letter-spacing:.14em;color:var(--muted)}
+:root[data-skin="champagne"] .recall{text-align:center;padding:0;letter-spacing:.14em;color:var(--muted)}
 
 /* 对方消息：贴轴展开（右侧留负空间）、连发合并、无毛玻璃透明光学薄片、右端四芒星羽化 */
 :root[data-skin="champagne"] .list .card:not(.me):not(.busy):not(.photo){
@@ -165,7 +165,8 @@ ${ON_TIME('midnight')}{
 
 /* 旁白、杂音、草稿与星芒折叠键（浅反白无描边，落左轴线） */
 :root[data-skin="champagne"] .narr{padding:2px 16px 2px 24px;color:var(--narr-ink)}
-:root[data-skin="champagne"] .noise,:root[data-skin="champagne"] .hes{align-self:stretch;text-align:left;max-width:none;padding:0 0 0 22px}
+:root[data-skin="champagne"] .noise{align-self:stretch;text-align:left;max-width:none;padding:0 0 0 22px}
+:root[data-skin="champagne"] .hes{align-self:center;text-align:center;max-width:92%;padding:0}
 :root[data-skin="champagne"] .noise>button svg,:root[data-skin="champagne"] .hes button i{display:none}
 :root[data-skin="champagne"] .noise>button,:root[data-skin="champagne"] .hes button{
   display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:4px 12px;border-radius:3px;
@@ -179,7 +180,7 @@ ${ON_TIME('midnight')}{
 :root[data-skin="champagne"] .noise.open>button::before,:root[data-skin="champagne"] .hes.open button::before{transform:rotate(45deg)}
 :root[data-skin="champagne"] .noise>button:hover,:root[data-skin="champagne"] .hes button:hover{background:rgba(255,255,255,.12)}
 :root[data-skin="champagne"] .noise .raw{padding:7px 16px 4px 0;color:var(--narr-ink)}
-:root[data-skin="champagne"] .hes .raw{padding:6px 16px 4px 0;color:var(--muted);text-decoration-color:rgba(var(--cm-ac-rgb),.45)}
+:root[data-skin="champagne"] .hes .raw{padding:6px 12px 4px;color:var(--muted);text-decoration-color:rgba(var(--cm-ac-rgb),.45)}
 
 /* 场景播报：去掉满宽上下横框，改为轻盈居中呼吸剧场段 + 顶心时相徽记 */
 :root[data-skin="champagne"] .cast{
@@ -212,9 +213,9 @@ ${ON_TIME('midnight')}{
 }
 
 /* 回复选项：右浮光夜太阳/弯月抉择条 + 右端星格羽化，选中翻转为星昼珍珠白 */
-:root[data-skin="champagne"] .choices{flex-direction:column;align-items:flex-end;gap:9px;padding-left:32px}
+:root[data-skin="champagne"] .choices{flex-direction:column;align-items:center;gap:9px;padding-left:0}
 :root[data-skin="champagne"] .opt{
-  position:relative;width:90%;border:0;text-align:left;overflow:visible;letter-spacing:.05em;
+  position:relative;width:92%;border:0;text-align:center;overflow:visible;letter-spacing:.05em;
   background:linear-gradient(115deg,rgba(255,255,255,.05) 0 26%,transparent 54%),var(--btn);
   color:var(--btn-ink);transition:background .18s,color .18s,transform .15s;
 }

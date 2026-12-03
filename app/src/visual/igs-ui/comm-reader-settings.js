@@ -8,14 +8,21 @@ export const COMM_SKIN_LIST = Object.freeze([
     ['scifi', '全息投影'],
     ['magic', '魔法星夜'],
     ['wuxia', '水墨武侠'],
+    ['qinglv', '青绿山水'],
     ['mermaid', '深海人鱼'],
     ['kawaii', '可盐可甜'],
+    ['cute-pink', '超可爱粉'],
     ['cafe', '植物咖啡'],
+    ['bread-diary', '面包日记'],
     ['adventure', '冒险旅途'],
     ['ward', '无影灯'],
     ['monitor', '断帧监控'],
     ['folio', '浮光画笺'],
     ['champagne', '香槟星昼'],
+    ['wasteland', '废土锈铁'],
+    ['manga', '黑白漫画'],
+    ['day-minimal', '日间简约'],
+    ['retro-jp', '复古日式'],
 ]);
 // 基底皮肤只是搭建时的中性底，不给用户选；存档里的 base 按全息投影处理。
 export const COMM_SKIN_CHOICES = Object.freeze(COMM_SKIN_LIST.filter((x) => x[0] !== 'base'));

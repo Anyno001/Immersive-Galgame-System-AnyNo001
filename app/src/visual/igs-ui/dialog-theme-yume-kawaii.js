@@ -70,7 +70,7 @@ export const YUME_KAWAII_DIALOG_STYLE = [
     scalePx(`${scope}::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:radial-gradient(ellipse 55% 45% at 18% 0%,rgba(255,255,255,.5),transparent 70%),${YK_CREST} right 6px bottom 6px/170px 128px no-repeat,linear-gradient(rgba(234,240,249,.6),rgba(234,240,249,.6)),${YK_STAR_TILE} 0 0/38px 38px;}`),
     // ::after 是右上角探出框外的两张拍立得。
     scalePx(`${scope}::after{content:"";position:absolute;right:-22px;top:-82px;width:158px;height:136px;pointer-events:none;z-index:3;background:${YK_POLAROIDS} center/contain no-repeat;filter:drop-shadow(0 4px 6px rgba(44,56,82,.16));}`),
-    `${scope} > *{position:relative;z-index:1;}`,
+    `${scope} > :is(.igs-progress,.igs-divider,.igs-text,.igs-controls,#igs-dialog-bar){position:relative;z-index:1;}`,
     // 姓名牌不建自己的层叠上下文（z-index:auto），它的五线谱 ::after 才能落到框的层叠上下文里、压在姓名牌和拍立得下面。
     `${scope} .igs-speaker{position:absolute;z-index:auto;}`,
     // 姓名牌：左端斜插星星针，尾部接一段五线谱（z-index:-1：在姓名牌、拍立得、正文之下，框的玻璃底之上）。
@@ -95,6 +95,8 @@ export const YUME_KAWAII_DIALOG_STYLE = [
         `${scope} .igs-speaker::before{left:1px;top:-12px;width:31px;height:49px;}`,
         `${scope} .igs-speaker::after{top:-28px;width:160px;height:44px;}`,
     ].join(''))}}`,
+    `#igs-overlay[data-igs-quality="low"] .igs-dialog[data-igs-dialog-skin="${DIALOG_SKIN_YUME_KAWAII}"]{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(135deg,rgba(214,225,241,.92),rgba(236,242,250,.9));}`,
+    `#igs-overlay[data-igs-quality="low"] .igs-dialog[data-igs-dialog-skin="${DIALOG_SKIN_YUME_KAWAII}"] .igs-speaker{-webkit-backdrop-filter:none;backdrop-filter:none;}`,
 ].join('\n');
 
 // 句末等待：一只小翅膀，上下轻点并扇一下。形状不走单色遮罩（翅膀是白底灰蓝边的双色图）。
@@ -140,6 +142,7 @@ export const YUME_KAWAII_CHOICE_STYLE = [
     `${choiceScope}:active{transform:translateY(1px);}`,
     `@media (max-width:640px){${choiceScope}{min-height:40px;padding:9px 32px 9px 30px;background-size:18px 13px,11px 11px,auto;background-position:right 10px center,left 12px center,0 0;}${choiceScope}::before,${choiceScope}::after{width:24px;height:23px;margin-top:-18px;}${choiceScope}::before{left:-10px;}${choiceScope}::after{right:-10px;}}`,
     `@media (prefers-reduced-motion: reduce){${choiceScope}::before,${choiceScope}::after{transition:none;}}`,
+    `#igs-overlay[data-igs-quality="low"][data-igs-dialog-skin="${DIALOG_SKIN_YUME_KAWAII}"] .igs-option-bubble{-webkit-backdrop-filter:none;backdrop-filter:none;}`,
 ].join('\n');
 
 const s = (value) => `calc(${value}px * var(--igs-hud-scale,1))`;
@@ -174,6 +177,7 @@ export const YUME_KAWAII_HUD_EXTRA_STYLE = [
     `${overlayScope} #igs-status-hud .igs-hud-entry-arrow,${overlayScope} #igs-status-hud .igs-hud-entry-item{color:${YK_INK_SOFT};}`,
     // 状态栏整体用寒蝉全圆体（情绪签、数值、标签、地点、BGM 等）。
     `${overlayScope} #igs-status-hud{font-family:${YK_FONT_BODY};}`,
+    `#igs-overlay[data-igs-quality="low"][data-igs-dialog-skin="${DIALOG_SKIN_YUME_KAWAII}"] #igs-status-hud.igs-hud-bg-dialog{-webkit-backdrop-filter:none;backdrop-filter:none;}`,
 ].join('\n');
 
 // 物品卡、物品大演出、随身系统面板、结果卡、关键事件卡、提示弹窗：卡片标题用珠圆体，其余文字用寒蝉全圆体。

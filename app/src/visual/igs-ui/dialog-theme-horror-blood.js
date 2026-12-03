@@ -151,20 +151,24 @@ export const GORE_CHOICE_STYLE = [
     `@media (max-width:640px){${choice}{padding:10px 16px 10px 34px;}${choice}::before{left:14px;}}`,
 ].join('\n');
 
-const panel = (alpha) => `background:rgba(18,18,20,${alpha});border:0;border-radius:0;box-shadow:inset 0 0 0 1px ${LINE};`;
+const GORE_TOP_LINE = `linear-gradient(90deg,${BLOOD},rgba(156,27,36,.28) 38%,${LINE} 72%,transparent) left top/100% 1px no-repeat`;
+const GORE_BOT_LINE = `linear-gradient(90deg,rgba(228,225,217,.14),${LINE} 58%,transparent) left bottom/100% 1px no-repeat`;
+const GORE_STAIN = `radial-gradient(ellipse 42% 80% at 96% 100%,rgba(156,27,36,.22),transparent 72%)`;
+const panel = (alpha) => `background:${GORE_TOP_LINE},${GORE_BOT_LINE},${GORE_STAIN},linear-gradient(135deg,rgba(16,15,18,${alpha}) 0%,rgba(12,12,14,${alpha}) 100%);border:0;border-radius:0;box-shadow:0 10px 24px rgba(0,0,0,.52);-webkit-backdrop-filter:none;backdrop-filter:none;`;
 export const GORE_HUD_THEME = Object.freeze({
     neutral: DIM,
     panel: panel('.9'),
-    toast: `${panel('.94')}color:${BONE};text-shadow:none;`,
+    toast: `${panel('.95')}color:${BONE};text-shadow:none;`,
     ink: BONE,
-    emotion: `padding:0 ${s(12)};border:0;border-radius:0;background:${BLOOD_DEEP};color:${BONE};font-weight:400;letter-spacing:.12em;text-shadow:none;`,
-    avatar: `filter:${ring(INK, 2)};`,
+    emotion: `position:relative;padding:${s(1)} ${s(10)} ${s(1)} ${s(19)};border:1px solid rgba(156,27,36,.52);border-radius:0;background:linear-gradient(90deg,rgba(107,23,32,.46),rgba(18,18,20,.84));color:${BONE};font-family:${FONT_SERIF};font-weight:400;letter-spacing:.14em;text-shadow:none;`,
+    emotionBefore: `content:"";position:absolute;left:${s(7)};top:50%;width:${s(5.5)};height:${s(10)};margin-top:${s(-5)};background:${BLOOD};-webkit-mask:${HORROR_DROP_MASK} center/contain no-repeat;mask:${HORROR_DROP_MASK} center/contain no-repeat;`,
+    avatar: `filter:${ring(INK, 1.5)} ${ring('rgba(156,27,36,.55)', 1)};`,
     badge: `content:"";position:absolute;right:${s(-2)};bottom:${s(-4)};width:${s(6)};height:${s(12)};background:${BLOOD};-webkit-mask:${HORROR_DROP_MASK} center/contain no-repeat;mask:${HORROR_DROP_MASK} center/contain no-repeat;`,
-    placeholder: `background:${INK};color:${BLOOD_TEXT};`,
+    placeholder: `background:${INK};box-shadow:inset 0 0 0 1px rgba(156,27,36,.38);color:${BLOOD_TEXT};`,
     placeholderSvg: `fill:none;stroke:${BLOOD_TEXT};stroke-width:1.4;`,
-    track: `height:${s(4)};border:0;border-radius:0;background:${LINE};`,
-    fill: `background:${BLOOD} !important;border-radius:0;`,
-    value: 'font-weight:400;',
+    track: `height:${s(4)};border:0;border-radius:0;background:rgba(228,225,217,.12);`,
+    fill: `background:linear-gradient(90deg,${BLOOD_DEEP},${BLOOD} 68%,#c43842) !important;border-radius:0;`,
+    value: `font-family:${FONT_SERIF};font-weight:400;color:${BLOOD_TEXT};`,
 });
 
 // 其余注册表里登记成字面量的条目，在这里集中给出新值，供登记的人逐项替换（旧值见交付说明）。

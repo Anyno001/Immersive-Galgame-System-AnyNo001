@@ -52,10 +52,14 @@ function patchChildren(parent, next, active) {
 }
 
 function patchAttributes(cur, next) {
-    for (const { name, value } of Array.from(next.attributes)) {
-        if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
+    const nextAttrs = next.attributes;
+    for (let i = 0; i < nextAttrs.length; i += 1) {
+        const attr = nextAttrs[i];
+        if (cur.getAttribute(attr.name) !== attr.value) cur.setAttribute(attr.name, attr.value);
     }
-    for (const { name } of Array.from(cur.attributes)) {
+    const curAttrs = cur.attributes;
+    for (let i = curAttrs.length - 1; i >= 0; i -= 1) {
+        const name = curAttrs[i].name;
         if (!next.hasAttribute(name)) cur.removeAttribute(name);
     }
 }

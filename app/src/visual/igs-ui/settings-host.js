@@ -43,7 +43,7 @@ import { SETTINGS_NOTICE_MS, beginSettingsProgress, describeSettingsFailure, mar
 import { createSettingsDialogs } from './settings-dialog.js';
 import { captureSettingsFocus, restoreSettingsFocus } from './settings-focus.js';
 import { CLASSIC_DIALOG_THEME_DEFAULTS } from './classic-dialog-skin.js';
-import { SETTINGS_SEARCH_INDEX, buildSettingsSearchIndex, findSettingNode, renderSettingsSearchResults } from './settings-search.js';
+import { SETTINGS_SEARCH_INDEX, createSettingsSearchIndexBuilder, findSettingNode, renderSettingsSearchResults } from './settings-search.js';
 import { tryTogglePopupBridge } from '../../media/popup-bridge-unlock.js';
 import { isMatteEntry, isMatteQueryBlocked, isMatteUnlocked, tryToggleMatteUnlock } from '../../media/matte-unlock.js';
 import { eventToShortcut } from './reader-shortcuts.js';
@@ -66,6 +66,7 @@ import { refreshStatsWallets } from './stats-hero-card.js';
 import { refreshCocAlloc, refreshStatsBuildStatus } from './stats-settings-fields.js';
 import { ABILITY_KEYS, ABILITY_LABELS, MANUAL_BUILD, MANUAL_TOTAL } from '../../combat/abilities.js';
 import { BATTLE_MODE_PATH, COMBAT_PRESET_PATH, checkCombatExpansionReady, planBattleMode, planCombatPreset } from './combat-settings.js';
+import { PLAY_MODE_PAGES, PLAY_MODE_PATH, currentPlayMode, planPlayModeWrites } from './fx-settings-fields.js';
 import { ensureEnemyAtlas } from './combat-enemy-atlas.js';
 import { probeCombatTableSupport } from '../../data/shujuku/combat-tables.js';
 import { getAttachedOrigin, originChatStatus, runAttachedOriginOp } from './origin-attach.js';
@@ -388,41 +389,110 @@ export function createSettingsHost(deps) {
         return { ok: true };
     }
 
-    // 打开设置后趁空闲预建搜索索引，首次按键就不必同步渲染全部页面；关掉设置时取消未执行的预建。
-    function scheduleSearchIndexPrebuild(panel) {
-        const host = options.global || globalThis;
-        const run = () => {
-            panel.searchIndexIdle = null;
-            if (state.activeSettings !== panel || panel.searchIndex) return;
-            ensureSearchIndex();
-        };
-        if (typeof host.requestIdleCallback === 'function') {
-            const id = host.requestIdleCallback(run, { timeout: 4000 });
-            panel.searchIndexIdle = { cancel: () => { if (typeof host.cancelIdleCallback === 'function') host.cancelIdleCallback(id); } };
-        } else {
-            const id = setTimeout(run, 300);
-            if (id && typeof id.unref === 'function') id.unref();
-            panel.searchIndexIdle = { cancel: () => clearTimeout(id) };
+    function getCachedSearchIndex() {
+        const cache = state.settingsSearchIndexCache;
+        const matteUnlocked = isMatteUnlocked(options.global || globalThis);
+        if (cache && cache.matteUnlocked === matteUnlocked) return cache.index;
+        return null;
+    }
+
+    function storeSearchIndex(panel, index) {
+        const matteUnlocked = isMatteUnlocked(options.global || globalThis);
+        state.settingsSearchIndexCache = { index, matteUnlocked };
+        if (panel) {
+            panel.searchIndex = index;
+            panel.searchIndexBuilder = null;
         }
+        return index;
+    }
+
+    function getSearchIndexBuilder(panel) {
+        if (!panel.searchIndexBuilder) {
+            const cache = panel.normalizedDraftCache;
+            const indexDraft = (cache && cache.source === panel.draft && cache.revision === (panel.draftRevision || 0))
+                ? cache.value
+                : normalizeUnifiedSettings(panel.draft, undefined, { mutableSource: true });
+            panel.searchIndexBuilder = createSettingsSearchIndexBuilder((page) => renderPageForIndex(panel, page, indexDraft));
+        }
+        return panel.searchIndexBuilder;
+    }
+
+    // 打开设置后趁空闲分片预建搜索索引，每次只跑 1–2 页，避免阻塞主线程；完成后缓存在 state 上跨开合复用。
+    function scheduleSearchIndexPrebuild(panel) {
+        if (!panel || state.activeSettings !== panel) return;
+        const cached = getCachedSearchIndex();
+        if (cached) {
+            panel.searchIndex = cached;
+            return;
+        }
+        if (panel.searchIndex || panel.searchIndexIdle) return;
+        const host = options.global || globalThis;
+        const hasIdle = typeof host.requestIdleCallback === 'function';
+        const scheduleNext = (delay) => {
+            const run = (deadline) => {
+                panel.searchIndexIdle = null;
+                if (state.activeSettings !== panel || panel.searchIndex) return;
+                const hit = getCachedSearchIndex();
+                if (hit) { panel.searchIndex = hit; return; }
+                try {
+                    const builder = getSearchIndexBuilder(panel);
+                    const pagesPerSlice = hasIdle && deadline && typeof deadline.timeRemaining === 'function' && deadline.timeRemaining() >= 12 ? 2 : 1;
+                    if (builder.step(pagesPerSlice)) {
+                        storeSearchIndex(panel, builder.result);
+                        return;
+                    }
+                } catch (error) {
+                    try { console.warn('[IGS] 设置搜索索引构建失败：', error); } catch { /* 控制台不可用时忽略 */ }
+                    panel.searchIndexBuilder = null;
+                    panel.searchIndex = SETTINGS_SEARCH_INDEX;
+                    return;
+                }
+                scheduleNext(16);
+            };
+            if (hasIdle) {
+                const id = host.requestIdleCallback(run, { timeout: 2000 });
+                panel.searchIndexIdle = { cancel: () => { if (typeof host.cancelIdleCallback === 'function') host.cancelIdleCallback(id); } };
+            } else {
+                const id = setTimeout(run, delay);
+                if (id && typeof id.unref === 'function') id.unref();
+                panel.searchIndexIdle = { cancel: () => clearTimeout(id) };
+            }
+        };
+        scheduleNext(120);
     }
 
     function cancelSearchIndexPrebuild(panel) {
-        const idle = panel && panel.searchIndexIdle;
+        if (!panel) return;
+        const idle = panel.searchIndexIdle;
         panel.searchIndexIdle = null;
         if (idle) idle.cancel();
     }
 
-    // 搜索索引：打开设置后空闲时预建；预建前就搜索则第一次输入时同步建，缓存在本次打开的设置状态上，关掉设置即丢弃。
+    // 搜索索引：预建完成直接复用 state 缓存；预建途中被搜索触发则只同步补跑剩余页。
     function ensureSearchIndex() {
         const current = state.activeSettings;
         if (!current) return null;
+        const matteUnlocked = isMatteUnlocked(options.global || globalThis);
+        const cache = state.settingsSearchIndexCache;
+        if (cache && cache.matteUnlocked === matteUnlocked) {
+            cancelSearchIndexPrebuild(current);
+            current.searchIndex = cache.index;
+            current.searchIndexBuilder = null;
+            return cache.index;
+        }
+        if (cache && cache.matteUnlocked !== matteUnlocked) {
+            state.settingsSearchIndexCache = null;
+            current.searchIndex = null;
+            current.searchIndexBuilder = null;
+        }
         if (!current.searchIndex) {
             cancelSearchIndexPrebuild(current);
             try {
-                const indexDraft = normalizeUnifiedSettings(current.draft, undefined, { mutableSource: true });
-                current.searchIndex = buildSettingsSearchIndex((page) => renderPageForIndex(current, page, indexDraft));
+                const builder = getSearchIndexBuilder(current);
+                storeSearchIndex(current, builder.finish());
             } catch (error) {
                 try { console.warn('[IGS] 设置搜索索引构建失败：', error); } catch { /* 控制台不可用时忽略 */ }
+                current.searchIndexBuilder = null;
                 current.searchIndex = SETTINGS_SEARCH_INDEX;
             }
         }
@@ -469,7 +539,10 @@ export function createSettingsHost(deps) {
                 const page = resolveSettingsPage({ tab });
                 const remembered = state.activeSettings.asyncState.pageByCategory && state.activeSettings.asyncState.pageByCategory[String(tab).trim()];
                 const keep = isSettingsCategory(tab) && isSettingsPage(remembered) && defaultPageOfCategory(tab) === page;
-                openSettingsPage(state.activeSettings, keep ? remembered : page);
+                const activeModePage = !keep && String(tab).trim() === 'mode'
+                    ? PLAY_MODE_PAGES[currentPlayMode(state.activeSettings.draft && state.activeSettings.draft.readerSettings)] || ''
+                    : '';
+                openSettingsPage(state.activeSettings, keep ? remembered : (activeModePage || page));
                 state.activeSettings.asyncState.wardrobeFocus = '';
                 rememberSettingsPage(state.activeSettings);
                 return rerenderSettings({ draftUnchanged: true });
@@ -631,6 +704,11 @@ export function createSettingsHost(deps) {
             }
             registry.commit({ ...data, threads: data.threads.map((t) => (t.id === thread.id ? next : t)) });
             return { ok: true };
+        }
+        // 仪表盘「阅读模式」五选一：虚拟 path，互斥写入四个阅读模式的开关（选 GAL模式 时四个全关）。
+        if (path === PLAY_MODE_PATH) {
+            for (const [writePath, writeValue] of planPlayModeWrites(value)) setPath(draft, writePath, writeValue);
+            return editOptions.liveInput ? { ok: true } : rerenderSettings();
         }
         // 纵向阅读、线上聊天、论坛体、通讯模式四种模式并列互斥：打开一个，自动关掉其余三个。
         const readerModePath = /^readerSettings\.(logReader|chatReader|forumReader|commReader)\.on$/.exec(path);
@@ -1189,6 +1267,7 @@ export function createSettingsHost(deps) {
                     delete customAttrs[name];
                     const picks = Object.fromEntries(Object.entries(build.picks).map(([slot, v]) => [slot, v === name ? '' : v]));
                     setPath(draft, STATS_BUILD_PATH, { ...build, custom: build.custom.filter((x) => x !== name), customAttrs, picks });
+                    touchDraft();
                     persistSettingsDraft();
                 }
             } else if (kind === 'sheet-edit') {
@@ -1869,7 +1948,13 @@ export function createSettingsHost(deps) {
                 // 暗号：切换抠图设置的显示，重建搜索索引并重绘当前页。
                 const unlocked = tryToggleMatteUnlock(target.value, searchGlobal);
                 if (unlocked !== null) {
-                    if (state.activeSettings) state.activeSettings.searchIndex = null;
+                    state.settingsSearchIndexCache = null;
+                    if (state.activeSettings) {
+                        cancelSearchIndexPrebuild(state.activeSettings);
+                        state.activeSettings.searchIndex = null;
+                        state.activeSettings.searchIndexBuilder = null;
+                        scheduleSearchIndexPrebuild(state.activeSettings);
+                    }
                     target.value = '';
                     rerenderSettings({ draftUnchanged: true });
                     const freshList = root.querySelector('[data-settings-search-results]');
@@ -1945,6 +2030,7 @@ export function createSettingsHost(deps) {
                 const avatars = assets.statusAvatars || (assets.statusAvatars = {});
                 if (Object.hasOwn(avatars, statusAvatarChar) || !['__proto__', 'constructor', 'prototype'].includes(statusAvatarChar)) {
                     avatars[statusAvatarChar] = target.value;
+                    touchDraft();
                     state.activeSettings.snapshot.draft = state.activeSettings.draft;
                 }
                 return;
@@ -1959,6 +2045,7 @@ export function createSettingsHost(deps) {
                 const entry = wardrobe[wardrobeName] && typeof wardrobe[wardrobeName] === 'object' && !Array.isArray(wardrobe[wardrobeName])
                     ? wardrobe[wardrobeName] : (wardrobe[wardrobeName] = { prompt: '' });
                 entry.prompt = target.value;
+                touchDraft();
                 state.activeSettings.snapshot.draft = state.activeSettings.draft;
                 return;
             }
@@ -1973,6 +2060,7 @@ export function createSettingsHost(deps) {
                     ? assets.characterDna : (assets.characterDna = {});
                 const entry = Object.hasOwn(dnaMap, dnaChar) && dnaMap[dnaChar] && typeof dnaMap[dnaChar] === 'object' ? dnaMap[dnaChar] : (dnaMap[dnaChar] = {});
                 dnaMap[dnaChar] = editCharacterDnaField(entry, dnaField, target.value);
+                touchDraft();
                 state.activeSettings.snapshot.draft = state.activeSettings.draft;
                 return;
             }
@@ -2311,9 +2399,10 @@ export function createSettingsHost(deps) {
         root.addEventListener('pointerdown', pointerDown, true);
         root.addEventListener('pointerup', pointerUp, true);
         root.addEventListener('pointercancel', pointerUp, true);
-        // 草稿修订号：用户操作（输入、改选、点按钮等）都可能原地改草稿，捕获阶段先递增；纯导航点击（换分类、换页、跳转）不碰草稿，放过。
-        const DRAFT_EVENTS = ['input', 'change', 'keydown', 'paste', 'cut', 'drop', 'compositionend', 'focusout', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dragend', 'touchend'];
-        const PURE_NAV = '[data-cat],[data-page],[data-tab],[data-image-subtab],[data-reader-subtab],[data-scene-subtab],[data-setting-go],[data-recent-path],[data-nav-toggle]';
+        // 草稿修订号：只在实际编辑类事件时递增，避免点击空白、搜索框或展开折叠破坏整理缓存；
+        // 通过 controller 触发的写操作已各自调用 touchDraft()。
+        const DRAFT_EVENTS = ['input', 'change', 'paste', 'cut', 'drop', 'compositionend'];
+        const PURE_NAV = '[data-cat],[data-page],[data-tab],[data-image-subtab],[data-reader-subtab],[data-scene-subtab],[data-setting-go],[data-recent-path],[data-nav-toggle],[data-settings-search],summary';
         for (const type of DRAFT_EVENTS) {
             root.addEventListener(type, (event) => {
                 const el = event.target;
@@ -2485,7 +2574,15 @@ export function createSettingsHost(deps) {
     return {
         settingsInteracting, openSettings, syncSettingsStagePause, rerenderSettings, closeSettings,
         persistSettingsDraft, reportSettingsFailure, renderImageJobLogList, renderLlmCallLogList,
-        withCharacterDnaDraftSync: target => withCharacterDnaDraftSync(target, () => state.activeSettings),
+        withCharacterDnaDraftSync: target => {
+            const wrapped = withCharacterDnaDraftSync(target, () => state.activeSettings);
+            if (!wrapped) return wrapped;
+            return {
+                ...wrapped,
+                save(dna) { const result = wrapped.save(dna); if (result?.ok === true) touchDraft(); return result; },
+                saveOutfit(clothing) { const result = wrapped.saveOutfit(clothing); if (result?.ok === true && result.created) touchDraft(); return result; },
+            };
+        },
     };
 }
 

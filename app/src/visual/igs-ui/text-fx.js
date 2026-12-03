@@ -163,11 +163,12 @@ export const TEXT_FX_STYLE_TEXT = `
 #igs-overlay :is(#igs-text,.igs-comic-text,.igs-log-text) .igs-tfx-whisper{opacity:.55;letter-spacing:.08em;font-style:italic;}
 #igs-overlay :is(#igs-text,.igs-comic-text,.igs-log-text) .igs-tfx-strong{color:var(--igs-tfx-accent,#ffd479);text-shadow:0 0 .4em var(--igs-tfx-glow,rgba(255,196,90,.55));}
 #igs-overlay[data-igs-dialog-skin="western-classic"]{--igs-tfx-accent:#ffd98a;--igs-tfx-glow:rgba(255,200,110,.5);}
-#igs-overlay[data-igs-dialog-skin="elegant-european"]{--igs-tfx-accent:#e6d8ff;--igs-tfx-glow:rgba(195,180,230,.8);}
+#igs-overlay[data-igs-dialog-skin="elegant-european"]{--igs-tfx-accent:#f3efe6;--igs-tfx-glow:rgba(223,211,188,.55);}
 #igs-overlay[data-igs-dialog-skin="gradient-veil"]{--igs-tfx-accent:#ffe08f;--igs-tfx-glow:rgba(255,200,110,.45);}
 #igs-overlay[data-igs-dialog-skin="retro-japanese"]{--igs-tfx-accent:#b8321f;--igs-tfx-glow:#f5ead3;}
 #igs-overlay[data-igs-dialog-skin="adventure-journey"]{--igs-tfx-accent:#8a4f16;--igs-tfx-glow:rgba(255,250,238,.95);}
 #igs-overlay[data-igs-dialog-skin="plant-coffee"]{--igs-tfx-accent:#a4492a;--igs-tfx-glow:rgba(255,255,255,.9);}
+#igs-overlay[data-igs-dialog-skin="bread-diary"]{--igs-tfx-accent:#c63f38;--igs-tfx-glow:rgba(255,245,225,.95);}
 #igs-overlay[data-igs-dialog-skin="magic-academy"]{--igs-tfx-accent:#f0cf78;--igs-tfx-glow:rgba(255,214,120,.85);}
 #igs-overlay[data-igs-dialog-skin="mermaid-deep"]{--igs-tfx-accent:#b6d4ff;--igs-tfx-glow:rgba(140,180,255,.8);}
 #igs-overlay[data-igs-dialog-skin="luminous-folio"]{--igs-tfx-accent:var(--igs-fl-accent,#3861ad);--igs-tfx-glow:rgba(240,237,233,.9);}

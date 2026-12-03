@@ -294,11 +294,34 @@ function playCgFocus(state, bg, url, reduced, identity, entrance = {}) {
         return;
     }
     const [hold, sharpen] = timing || CG_FOCUS_TIMING.medium;
+    const lowQuality = entrance.lowQuality === true
+        || (entrance.root && typeof entrance.root.getAttribute === 'function' && entrance.root.getAttribute('data-igs-quality') === 'low');
     state.cgFocusUrl = key;
     state.cgFocusing = true;
     bg.style.setProperty('transition', 'none', 'important');
-    bg.style.setProperty('filter', 'blur(28px)', 'important');
-    bg.style.setProperty('-webkit-filter', 'blur(28px)', 'important');
+    if (lowQuality) {
+        bg.style.setProperty('opacity', '0.18', 'important');
+        bg.style.setProperty('filter', 'none', 'important');
+        bg.style.setProperty('-webkit-filter', 'none', 'important');
+        later(state, () => {
+            if (state.cgFocusUrl !== key) return;
+            bg.style.setProperty('transition', `opacity ${sharpen}ms ease-in-out`, 'important');
+            bg.style.removeProperty('opacity');
+            sharpenCg(bg);
+            later(state, () => {
+                if (state.cgFocusUrl !== key) return;
+                state.cgFocusing = false;
+                const transition = bg.style && typeof bg.style.getPropertyValue === 'function'
+                    ? bg.style.getPropertyValue('transition') : '';
+                if (bg.style && typeof bg.style.removeProperty === 'function' && String(transition || '').includes('opacity')) {
+                    bg.style.removeProperty('transition');
+                }
+            }, sharpen + 100);
+        }, hold);
+        return;
+    }
+    bg.style.setProperty('filter', 'blur(12px)', 'important');
+    bg.style.setProperty('-webkit-filter', 'blur(12px)', 'important');
     later(state, () => {
         if (state.cgFocusUrl !== key) return;
         bg.style.setProperty('transition', `filter ${sharpen}ms ease-in-out, -webkit-filter ${sharpen}ms ease-in-out`, 'important');

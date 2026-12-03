@@ -194,20 +194,30 @@ export const PSYCH_CHOICE_STYLE = [
     `${psychChoiceAt(3)}::before{-webkit-mask-image:${HORROR_EYE_MASK};mask-image:${HORROR_EYE_MASK};width:16px;height:16px;margin-top:-8px;background:${BLOOD};}`,
     `${psychChoiceAt(3)}:hover{background:${BLOOD};color:#fff;}`,
     `${psychChoiceAt(3)}:hover::before{background:#fff;}`,
+    // 3 档爆发时状态栏同步崩坏为黑底红线，与对话框、选项保持一体
+    `${overlayAtLevel(DIALOG_SKIN_HORROR_PSYCH, 3)} #igs-status-hud.igs-hud-bg-dialog{background:rgba(11,11,13,.92);border-color:rgba(179,22,27,.72);border-radius:2px;box-shadow:0 8px 22px rgba(0,0,0,.55);}`,
+    `${overlayAtLevel(DIALOG_SKIN_HORROR_PSYCH, 3)} #igs-status-hud.igs-hud-bg-dialog :is(.igs-hud-metric-label,.igs-hud-metric-value,.igs-hud-overflow,.igs-hud-location-label,.igs-hud-location-icon,.igs-hud-entry-arrow,.igs-hud-entry-item,.igs-hud-bgm,.igs-hud-bgm-bars){color:#ece8e8;}`,
+    `${overlayAtLevel(DIALOG_SKIN_HORROR_PSYCH, 3)} #igs-status-hud .igs-hud-emotion{background:${BLOOD};color:#fff;border-radius:2px;box-shadow:none;}`,
+    `${overlayAtLevel(DIALOG_SKIN_HORROR_PSYCH, 3)} #igs-status-hud .igs-hud-avatar{filter:${ring('#0b0b0d', 1.5)} ${ring(BLOOD, 1)};}`,
+    `${overlayAtLevel(DIALOG_SKIN_HORROR_PSYCH, 3)} #igs-status-hud .igs-hud-avatar-empty{background:#181416;color:${BLOOD};}`,
+    `${overlayAtLevel(DIALOG_SKIN_HORROR_PSYCH, 3)} #igs-status-hud .igs-hud-avatar-empty svg circle,${overlayAtLevel(DIALOG_SKIN_HORROR_PSYCH, 3)} #igs-status-hud .igs-hud-avatar-empty svg path{stroke:${BLOOD};}`,
 ].join('\n');
 
-const psychPanel = (alpha) => `background:rgba(255,250,252,${alpha});border:0;border-radius:${s(14)};box-shadow:inset 0 0 0 ${s(2)} ${PINK},0 ${s(3)} 0 rgba(224,119,157,.22);`;
+const PSYCH_HUD_DECO = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 28"><path d="${HEART}" transform="translate(50 18) scale(.52)" fill="${PINK}" opacity=".35"/><path d="${STAR}" transform="translate(34 11) scale(.42)" fill="${LILAC}" opacity=".48"/><circle cx="18" cy="20" r="2" fill="${MINT}" opacity=".5"/></svg>`);
+const PSYCH_HUD_GRID = 'repeating-linear-gradient(180deg,transparent 0 11px,rgba(244,163,192,.14) 11px 12px)';
+const psychPanel = (alpha) => `background:${PSYCH_HUD_DECO} right ${s(4)} bottom ${s(2)}/${s(64)} ${s(28)} no-repeat,${PSYCH_HUD_GRID},rgba(255,250,252,${alpha});border:1.5px solid ${PINK};border-radius:${s(14)};box-shadow:inset 0 0 0 2px rgba(255,255,255,.78),0 8px 22px rgba(132,68,96,.15);-webkit-backdrop-filter:none;backdrop-filter:none;`;
 export const PSYCH_HUD_THEME = Object.freeze({
     neutral: '#c9b3bf',
-    panel: psychPanel('.95'),
+    panel: psychPanel('.94'),
     toast: `${psychPanel('.96')}color:${PLUM};text-shadow:none;`,
     ink: PLUM,
-    emotion: `padding:0 ${s(12)};border:0;border-radius:999px;background:${PINK_DEEP};box-shadow:0 0 0 ${s(2)} ${CREAM};color:#fff;letter-spacing:.1em;text-shadow:none;`,
+    emotion: `position:relative;padding:${s(1.5)} ${s(11)} ${s(1.5)} ${s(20)};border:1px solid rgba(224,119,157,.38);border-radius:999px;background:${PINK_DEEP};box-shadow:0 2px 6px rgba(224,119,157,.24);color:#fff;letter-spacing:.1em;text-shadow:none;`,
+    emotionBefore: `content:"";position:absolute;left:${s(7)};top:50%;width:${s(8.5)};height:${s(7.5)};margin-top:${s(-3.75)};background:${CREAM};-webkit-mask:${HORROR_HEART_MASK} center/contain no-repeat;mask:${HORROR_HEART_MASK} center/contain no-repeat;`,
     avatar: `filter:${ring(CREAM, 2)} ${ring(PINK, 1.5)};`,
     badge: `content:"";position:absolute;right:${s(-3)};bottom:${s(-3)};width:${s(11)};height:${s(10)};background:${PINK_DEEP};-webkit-mask:${HORROR_HEART_MASK} center/contain no-repeat;mask:${HORROR_HEART_MASK} center/contain no-repeat;`,
     placeholder: `background:linear-gradient(180deg,${CREAM},#f3e3f6);color:${PINK_DEEP};`,
     placeholderSvg: `fill:none;stroke:${PINK_DEEP};stroke-width:1.3;`,
-    track: `height:${s(6)};border:0;border-radius:999px;background:rgba(199,180,240,.3);`,
-    fill: `background:color-mix(in srgb,var(--igs-hud-fill-color) 85%,${PINK}) !important;border-radius:999px;`,
-    value: 'font-weight:400;',
+    track: `height:${s(6)};border:1px solid rgba(244,163,192,.36);border-radius:999px;background:rgba(199,180,240,.22);`,
+    fill: `background:linear-gradient(90deg,color-mix(in srgb,var(--igs-hud-fill-color) 82%,${PINK}),${LILAC}) !important;border-radius:999px;`,
+    value: 'font-weight:500;',
 });

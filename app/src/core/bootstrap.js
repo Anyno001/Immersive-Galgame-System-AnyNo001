@@ -119,7 +119,7 @@ import { attachPopupToasts } from './popup-toasts.js';
 import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
 import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
 
-const IGS_VERSION = '0.41.80';
+const IGS_VERSION = '0.41.81';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -1309,9 +1309,20 @@ export function bootstrapIGS(options = {}) {
         syncStatusBarRegex(on, globalObject).then((result) => console.info('[IGS 状态栏]', on ? '开启' : '关闭', result), () => {});
     };
     let lastStatusBarOn = null;
-    try { globalObject.addEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ }
-    state.statusBarOff = () => { popupToastsOff(); if (statusBarPoll != null && typeof globalObject.clearInterval === 'function') globalObject.clearInterval(statusBarPoll);  try { globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ } };
-    const statusBarPoll = typeof globalObject.setInterval === 'function' ? globalObject.setInterval(syncStatusBar, 2000) : null;
+    const onStatusBarStorage = (event) => {
+        if (!event || event.key == null || event.key === 'igs.popupBridge') syncStatusBar();
+    };
+    try {
+        globalObject.addEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar);
+        globalObject.addEventListener?.('storage', onStatusBarStorage);
+    } catch (error) { /* */ }
+    state.statusBarOff = () => {
+        popupToastsOff();
+        try {
+            globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar);
+            globalObject.removeEventListener?.('storage', onStatusBarStorage);
+        } catch (error) { /* */ }
+    };
     syncStatusBar();
     // 状态栏关闭时阅读器直接丢弃；开启时把好感、成长、阶段变化接到现有飘字。
     state.statsFxOff = events.on('igs:stats-fx', (fx) => { try { popupBridge.emit('stats-fx', { fx }); } catch (error) { /* */ } try { app.igsUi && typeof app.igsUi.playStatsFeedback === 'function' && app.igsUi.playStatsFeedback(fx); } catch (error) { /* 反馈出错不影响结算 */ } });
@@ -2155,10 +2166,18 @@ function mergeInitialConfig(explicitConfig, legacyIgs) {
 }
 
 function cloneData(value) {
-    if (value == null) return value;
-    if (Array.isArray(value)) return value.map(cloneData);
-    if (typeof value === 'object') {
-        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneData(item)]));
+    if (value == null || typeof value !== 'object') return value;
+    if (Array.isArray(value)) {
+        const len = value.length;
+        const out = new Array(len);
+        for (let i = 0; i < len; i++) out[i] = cloneData(value[i]);
+        return out;
     }
-    return value;
+    const out = {};
+    for (const key in value) {
+        if (Object.prototype.hasOwnProperty.call(value, key)) {
+            out[key] = cloneData(value[key]);
+        }
+    }
+    return out;
 }

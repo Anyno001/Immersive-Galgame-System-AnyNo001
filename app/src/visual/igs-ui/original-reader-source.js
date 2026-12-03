@@ -130,7 +130,7 @@ const DIALOG_BAR_STYLE_TEXT = `
 .igs-mode-embedded #igs-dialog-bar{margin-top:2px;}
 `;
 
-const ORIGINAL_READER_STYLE_TEXT = `
+const CORE_READER_STYLE_TEXT = `
 #igs-overlay{position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;z-index:900;background:var(--igs-empty-bg,#16181a);overflow:hidden;overscroll-behavior:none;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;color:#d8d5cf;--igs-empty-bg:#16181a;--igs-glass-fill-alpha:.62;--igs-glass-density:.62;--igs-glass-opacity:.62;--igs-transparent-glass-bg:rgba(31,34,37,.62);--igs-glass-bg:var(--igs-transparent-glass-bg);--igs-glass-border:rgba(207,204,198,.08);--igs-glass-blur:none;--igs-glass-radius:8px;--igs-glass-shadow:none;--igs-choice-soft-shadow:none;--igs-dialog-bg:var(--igs-glass-bg);--igs-dialog-border:transparent;--igs-dialog-blur:var(--igs-glass-blur);--igs-dialog-radius:8px;--igs-dialog-shadow:none;--igs-toolbar-bg:var(--igs-glass-bg);--igs-toolbar-border:var(--igs-glass-border);--igs-toolbar-blur:var(--igs-glass-blur);--igs-toolbar-radius:8px;--igs-toolbar-shadow:none;--igs-choice-bg:var(--igs-glass-bg);--igs-choice-border:rgba(207,204,198,.08);--igs-choice-blur:var(--igs-glass-blur);--igs-choice-radius:6px;--igs-choice-shadow:none;--igs-db-bg:var(--igs-glass-bg);--igs-db-border:var(--igs-glass-border);--igs-db-blur:var(--igs-glass-blur);--igs-db-head-bg:var(--igs-db-bg);--igs-db-head-blur:var(--igs-db-blur);--igs-db-radius:var(--igs-glass-radius);--igs-db-shadow:none;--igs-toolbar-h:50px;}
 #igs-overlay,#igs-overlay *{scrollbar-width:none;-ms-overflow-style:none;}
 #igs-overlay ::-webkit-scrollbar{display:none;width:0;height:0;}
@@ -170,7 +170,7 @@ const ORIGINAL_READER_STYLE_TEXT = `
 /* 双击看全 CG：收起对话框、状态栏、工具栏、选项、立绘。背景和演出层不动。 */
 #igs-overlay[data-igs-cg-only="1"] :is(#igs-dialog-layer,#igs-status-hud,#igs-toolbar-layer,#igs-option-layer,#igs-db-layer,#igs-toast,#igs-sprite,#igs-cast,#igs-sprite-edit-bar,#igs-asset-review,#igs-bg-blur,#igs-map-panel,#igs-record-panel,#igs-cg-gallery,#igs-turn-index,#igs-resume-bar){display:none!important;pointer-events:none!important;}
 #igs-status-hud{position:absolute;z-index:8;top:14px;left:14px;pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:calc(6px * var(--igs-hud-scale,1));width:calc(340px * var(--igs-hud-scale,1));max-width:calc(100% - 28px);padding:calc(8px * var(--igs-hud-scale,1));border-radius:calc(10px * var(--igs-hud-scale,1));box-sizing:border-box;}
-#igs-status-hud.igs-hud-bg-dialog{background:color-mix(in srgb,var(--igs-dialog-bg,var(--igs-glass-bg,rgba(31,34,37,.62))) 50%,transparent);border-radius:calc(6px * var(--igs-hud-scale,1));}
+#igs-status-hud.igs-hud-bg-dialog{padding:calc(13px * var(--igs-hud-scale,1)) calc(15px * var(--igs-hud-scale,1));background:color-mix(in srgb,var(--igs-dialog-bg,var(--igs-glass-bg,rgba(31,34,37,.62))) 50%,transparent);border-radius:calc(6px * var(--igs-hud-scale,1));}
 #igs-overlay.igs-toolbar-top #igs-status-hud{top:14px;}
 #igs-overlay.igs-mode-embedded #igs-status-hud{top:14px;left:12px;--igs-hud-edge-x:12px;width:calc(320px * var(--igs-hud-scale,1));}
 #igs-overlay #igs-status-hud[data-igs-hud-pos]{z-index:6;--igs-hud-px:var(--igs-hud-x,0);--igs-hud-py:var(--igs-hud-y,0);top:calc(14px + (100% - 28px) * var(--igs-hud-py) / 100);left:calc(var(--igs-hud-edge-x,14px) + (100% - var(--igs-hud-edge-x,14px) * 2) * var(--igs-hud-px) / 100);transform:translate(calc(var(--igs-hud-px) * -1%),calc(var(--igs-hud-py) * -1%));}
@@ -179,7 +179,7 @@ const ORIGINAL_READER_STYLE_TEXT = `
 #igs-overlay #igs-status-hud.igs-hud-bg-dialog:not(.igs-hud-collapsed){width:max-content;min-width:calc(340px * var(--igs-hud-scale,1));}
 #igs-overlay.igs-mode-embedded #igs-status-hud.igs-hud-bg-dialog:not(.igs-hud-collapsed){min-width:calc(320px * var(--igs-hud-scale,1));}
 /* 折叠态与入口坞同宽 38px，坞内入口（电脑 28px、手机 24px）按中线居中：--igs-hud-scale 只挂在状态栏上，入口坞拿不到它，跟着缩放会让两者中心错开。 */
-#igs-overlay #igs-status-hud.igs-hud-collapsed,#igs-overlay #igs-status-hud[data-igs-hud-pos].igs-hud-collapsed{width:38px;height:38px;padding:0;}
+#igs-overlay #igs-status-hud.igs-hud-collapsed,#igs-overlay #igs-status-hud[data-igs-hud-pos].igs-hud-collapsed{width:38px;height:38px;padding:0!important;}
 @media ${STATUS_HUD_PHONE_MEDIA}{#igs-overlay #igs-status-hud[data-igs-hud-pos]{--igs-hud-px:var(--igs-hud-mx,0);--igs-hud-py:var(--igs-hud-my,0);}}
 #igs-status-hud.igs-hud-suppressed{opacity:0;}
 #igs-status-hud .igs-hud-toggle{position:absolute;inset:0;width:100%;height:100%;align-self:center;padding:0;pointer-events:auto;border:0;background:transparent;border-radius:0;box-shadow:none;color:rgba(255,255,255,.48);cursor:pointer;}
@@ -432,6 +432,7 @@ ${TOAST_THEME_STYLE_TEXT}
 /* 底板三态：默认 blur 走上面的羽化毛玻璃；solid 实色不糊；off 完全无底板。 */
 #igs-overlay[data-igs-bar-plate="solid"].igs-toolbar-expanded #igs-ctrl-bar::before{background:color-mix(in srgb,var(--igs-bar-plate,rgb(18,18,20)) 88%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none;}
 #igs-overlay[data-igs-bar-plate="off"].igs-toolbar-expanded #igs-ctrl-bar::before{display:none;}
+#igs-overlay[data-igs-quality="low"].igs-toolbar-expanded #igs-ctrl-bar::before{-webkit-backdrop-filter:none;backdrop-filter:none;}
 .igs-mode-embedded .igs-ctrl-bar,.igs-mode-embedded #igs-bar-btns,#igs-overlay.igs-default-reader-chrome:not(.igs-toolbar-top) .igs-ctrl-bar,#igs-overlay.igs-default-reader-chrome:not(.igs-toolbar-top) #igs-bar-btns{justify-content:flex-end;}
 .igs-mode-embedded #igs-option-bubbles[data-igs-pos]{top:calc(14px + var(--igs-toolbar-h,32px) + 8px);bottom:calc(14px + var(--igs-dialog-h,220px) + 10px);max-height:none;overflow-y:auto;overscroll-behavior:contain;}
 .igs-mode-embedded #igs-option-bubbles[data-igs-width="dialog"]{max-width:calc(100% - 24px);}
@@ -452,13 +453,9 @@ ${TOAST_THEME_STYLE_TEXT}
 #igs-stage-motion.igs-stage-shake-active[data-igs-stage-shake-intensity="medium"]{animation:igs-stage-shake-medium .36s ease-out both}
 #igs-stage-motion.igs-stage-shake-active[data-igs-stage-shake-intensity="strong"]{animation:igs-stage-shake-strong .48s ease-out both}
 @media (prefers-reduced-motion: reduce){#igs-stage-motion.igs-stage-shake-active{animation:none!important;transform:none!important;}}
-${WEATHER_FX_STYLE_TEXT}
 ${ASSET_REVIEW_STYLE_TEXT}
 ${MAP_PANEL_STYLE_TEXT}
 ${BGM_NOTE_STYLE_TEXT}
-${MAP_LIGHT_LAYER_STYLE_TEXT}
-${RECORD_PAGE_SHELL_STYLE_TEXT}
-${RECORD_PANEL_STYLE_TEXT}
 ${GRADIENT_VEIL_STYLE_TEXT}
 ${DIALOG_THEME_CHOICE_BASE_STYLE_TEXT}
 ${HTML_CARD_LAYER_STYLE_TEXT}
@@ -470,49 +467,85 @@ ${STAGE_DIRECTION_STYLE_TEXT}
 ${STAGE_CAST_STYLE_TEXT}
 ${CREATURE_LAYOUT_STYLE_TEXT}
 ${SCENE_GRADE_STYLE_TEXT}
-${ROMANCE_STYLE_TEXT}
-${INTIMATE_STYLE_TEXT}
-${SENSES_STYLE_TEXT}
-${DREAM_STYLE_TEXT}
-${META_STYLE_TEXT}
-${CG_PORTRAIT_STYLE_TEXT}
 ${DIALOG_TYPESETTING_STYLE_TEXT}
 ${TEXT_FX_STYLE_TEXT}
 ${BILINGUAL_STYLE_TEXT}
 ${CLICK_WAIT_MARK_STYLE_TEXT}
 ${WAIT_STAGE_STYLE_TEXT}
-${DAILY_FX_STYLE_TEXT}
 ${ITEM_FX_STYLE_TEXT}
-${BATTLE_FX_STYLE_TEXT}
-${COMBAT_PANEL_STYLE_TEXT}
-${COMBAT_DECK_PANEL_STYLE_TEXT}
-${GROWTH_FX_STYLE_TEXT}
-${CHECK_BADGE_STYLE_TEXT}
-${CLASH_STYLE_TEXT}
-${INNER_DEMON_STYLE_TEXT}
-${RESULT_FX_STYLE_TEXT}
-${DANMAKU_STYLE_TEXT}
-${LIVE_SKIN_STYLE_TEXT}
-${FEED_STYLE_TEXT}
-${STORM_STYLE_TEXT}
-${NOTIFY_CENTER_STYLE_TEXT}
-${ORIGIN_PANEL_STYLE_TEXT}
-${SPAM_SMS_STYLE_TEXT}
-${COMIC_STYLE_TEXT}
-${MANGA_BACK_STYLE_TEXT}
-${CROWD_STYLE_TEXT}
-${CG_GALLERY_STYLE_TEXT}
-${TURN_INDEX_STYLE_TEXT}
 ${DIALOG_BAR_STYLE_TEXT}
 ${GENERATION_STRIP_STYLE_TEXT}
 ${INVENTORY_IMAGE_STYLE_TEXT}
 ${ITEM_IMAGE_VIEWER_STYLE_TEXT}
 ${STAGE_PAUSE_STYLE_TEXT}
-${LOG_READER_STYLE_TEXT}
-${CHAT_READER_STYLE_TEXT}
-${FORUM_READER_STYLE_TEXT}
-${COMM_READER_STYLE_TEXT}
 `.trim();
+
+const FEATURE_STYLE_PARTS = Object.freeze({
+    'daily-fx': [DAILY_FX_STYLE_TEXT],
+    'combat-fx': [
+        BATTLE_FX_STYLE_TEXT,
+        GROWTH_FX_STYLE_TEXT,
+        CHECK_BADGE_STYLE_TEXT,
+        CLASH_STYLE_TEXT,
+        RESULT_FX_STYLE_TEXT,
+    ],
+    'combat-panel': [COMBAT_PANEL_STYLE_TEXT],
+    'combat-deck': [COMBAT_DECK_PANEL_STYLE_TEXT],
+    'danmaku-feed': [
+        DANMAKU_STYLE_TEXT,
+        LIVE_SKIN_STYLE_TEXT,
+        FEED_STYLE_TEXT,
+        STORM_STYLE_TEXT,
+        NOTIFY_CENTER_STYLE_TEXT,
+        SPAM_SMS_STYLE_TEXT,
+    ],
+    'log-reader': [LOG_READER_STYLE_TEXT],
+    'chat-reader': [CHAT_READER_STYLE_TEXT],
+    'forum-reader': [FORUM_READER_STYLE_TEXT],
+    'comm-reader': [COMM_READER_STYLE_TEXT],
+    comic: [COMIC_STYLE_TEXT],
+    panels: [
+        MAP_LIGHT_LAYER_STYLE_TEXT,
+        RECORD_PAGE_SHELL_STYLE_TEXT,
+        RECORD_PANEL_STYLE_TEXT,
+        CG_GALLERY_STYLE_TEXT,
+        TURN_INDEX_STYLE_TEXT,
+        ORIGIN_PANEL_STYLE_TEXT,
+    ],
+    romance: [
+        ROMANCE_STYLE_TEXT,
+        INTIMATE_STYLE_TEXT,
+        SENSES_STYLE_TEXT,
+        DREAM_STYLE_TEXT,
+        META_STYLE_TEXT,
+        CG_PORTRAIT_STYLE_TEXT,
+    ],
+    'weather-crowd': [
+        WEATHER_FX_STYLE_TEXT,
+        MANGA_BACK_STYLE_TEXT,
+        CROWD_STYLE_TEXT,
+        INNER_DEMON_STYLE_TEXT,
+    ],
+});
+
+export const READER_FEATURE_STYLE_GROUPS = Object.freeze(Object.keys(FEATURE_STYLE_PARTS));
+
+const featureStyleCache = new Map();
+let fullOriginalStyleCache = '';
+
+export function getCoreReaderStyleText() {
+    return CORE_READER_STYLE_TEXT;
+}
+
+export function getReaderFeatureStyleText(group) {
+    if (!Object.prototype.hasOwnProperty.call(FEATURE_STYLE_PARTS, group)) return '';
+    let cached = featureStyleCache.get(group);
+    if (cached === undefined) {
+        cached = FEATURE_STYLE_PARTS[group].join('\n').trim();
+        featureStyleCache.set(group, cached);
+    }
+    return cached;
+}
 
 const ORIGINAL_READER_HTML = `
 <div id="igs-stage-motion">
@@ -593,7 +626,15 @@ export const ORIGINAL_READER_STYLE_CONTRACT = Object.freeze({
 });
 
 export function getOriginalReaderStyleText() {
-    return ORIGINAL_READER_STYLE_TEXT;
+    if (!fullOriginalStyleCache) {
+        const chunks = [CORE_READER_STYLE_TEXT];
+        for (const group of READER_FEATURE_STYLE_GROUPS) {
+            const text = getReaderFeatureStyleText(group);
+            if (text) chunks.push(text);
+        }
+        fullOriginalStyleCache = chunks.join('\n').trim();
+    }
+    return fullOriginalStyleCache;
 }
 
 export function getOriginalReaderHtml() {
@@ -603,7 +644,9 @@ export function getOriginalReaderHtml() {
 export function getOriginalReaderSource(version = '0.5.4') {
     return {
         version,
-        styleText: ORIGINAL_READER_STYLE_TEXT,
+        get styleText() {
+            return getOriginalReaderStyleText();
+        },
         html: ORIGINAL_READER_HTML,
         selectors: Array.from(ORIGINAL_READER_REQUIRED_SELECTORS),
         styleContract: { ...ORIGINAL_READER_STYLE_CONTRACT },

@@ -168,20 +168,23 @@ export function createMagicWandEntry(options = {}) {
         handleMagicEntryClick(event, target);
     }
 
+    const menuSelector = menuSelectors.join(', ');
+    // Reader overlay, settings modal, and #chat streaming churn never contain host extensions menus.
+    const skipContainerSelector = '#igs-overlay, #igs-unified-settings, #chat, [data-igs-internal-reader="1"], [data-igs-parallel-blocks="1"]';
+
     function isMenuMutation(records) {
-        const selector = menuSelectors.join(', ');
         const containsMenu = (node) => {
+            if (!node || (!node.matches && !node.querySelector)) return false;
             try {
-                return Boolean(node && (node.matches?.(selector) || node.querySelector?.(selector)));
+                return Boolean(node.matches?.(menuSelector) || node.querySelector?.(menuSelector));
             } catch (error) {
                 return false;
             }
         };
         for (const record of records || []) {
-            // Reader overlay churn (FX, HUD, typewriter) never touches host menus — embedded reader and lifted plugin blocks included.
-            if (record.target?.closest?.('#igs-overlay, [data-igs-internal-reader="1"], [data-igs-parallel-blocks="1"]')) continue;
+            if (record.target?.closest?.(skipContainerSelector)) continue;
             // Changes inside an existing menu may remove or replace our entry.
-            if (record.target?.closest?.(selector)) return true;
+            if (record.target?.closest?.(menuSelector)) return true;
             for (const node of record.addedNodes || []) if (containsMenu(node)) return true;
             for (const node of record.removedNodes || []) if (containsMenu(node)) return true;
         }

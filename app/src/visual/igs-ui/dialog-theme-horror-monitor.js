@@ -133,21 +133,24 @@ export const MONITOR_CHOICE_STYLE = [
     `${choice}:active{transform:translateY(1px);}`,
 ].join('\n');
 
-// ── HUD：面板为近黑实色，左侧一根冷灰细线；血红只给情绪标签的角标 ──
-const panel = (alpha) => `background:rgba(18,18,18,${alpha});border:0;border-radius:0;box-shadow:inset ${s(2)} 0 0 ${FRAME_LINE};`;
+// ── HUD：监控取景框面板（四角细取景折角 + 轻扫描线 + 顶部发丝线，去左竖条）；情绪签带 REC 红点 ──
+const ring = (color, width) => `drop-shadow(${width}px 0 0 ${color}) drop-shadow(-${width}px 0 0 ${color}) drop-shadow(0 ${width}px 0 ${color}) drop-shadow(0 -${width}px 0 ${color})`;
+const MONITOR_SCAN = 'repeating-linear-gradient(180deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px)';
+const panel = (alpha) => `background:${bars(7, FRAME_LINE, 3, SIDES).join(',')},${MONITOR_SCAN},rgba(16,18,20,${alpha});border:1px solid ${HAIR};border-radius:0;box-shadow:0 8px 22px rgba(0,0,0,.48);-webkit-backdrop-filter:none;backdrop-filter:none;`;
 export const MONITOR_HUD_THEME = Object.freeze({
     neutral: DIM,
     panel: panel('.9'),
-    toast: `${panel('.92')}color:${BONE};text-shadow:none;`,
+    toast: `${panel('.94')}color:${BONE};text-shadow:none;`,
     ink: BONE,
-    emotion: `padding:0 ${s(12)};border:0;border-radius:0;background:${INK_RAISED};color:${BONE};font-weight:400;letter-spacing:.14em;text-shadow:none;box-shadow:inset 0 -${s(2)} 0 ${BLOOD_DEEP};`,
-    avatar: `filter:grayscale(.4) contrast(1.05);`,
-    badge: `content:"";position:absolute;right:${s(-2)};bottom:${s(-2)};width:${s(7)};height:${s(7)};background:${BLOOD};`,
-    placeholder: `background:${INK};color:${DIM};`,
+    emotion: `position:relative;padding:${s(1)} ${s(10)} ${s(1)} ${s(19)};border:1px solid ${HAIR};border-radius:0;background:${INK_RAISED};color:${BONE};font-weight:400;letter-spacing:.14em;text-shadow:none;box-shadow:inset 0 -${s(1.5)} 0 ${BLOOD_DEEP};`,
+    emotionBefore: `content:"";position:absolute;left:${s(7)};top:50%;width:${s(5.5)};height:${s(5.5)};margin-top:${s(-2.75)};border-radius:50%;background:${BLOOD};box-shadow:0 0 4px rgba(211,48,58,.7);`,
+    avatar: `filter:grayscale(.35) contrast(1.06) ${ring(HAIR, 1)};`,
+    badge: `content:"";position:absolute;right:${s(-2)};bottom:${s(-2)};width:${s(7)};height:${s(7)};border-radius:50%;background:${BLOOD};box-shadow:0 0 0 ${s(1.5)} ${INK};`,
+    placeholder: `background:${INK};box-shadow:inset 0 0 0 1px ${HAIR};color:${DIM};`,
     placeholderSvg: `fill:none;stroke:${DIM};stroke-width:1.4;`,
-    track: `height:${s(3)};border:0;border-radius:0;background:rgba(141,143,147,.28);`,
+    track: `height:${s(4)};border:0;border-radius:0;background:repeating-linear-gradient(90deg,transparent 0 ${s(9)},rgba(16,18,20,.65) ${s(9)} ${s(10)}),rgba(141,143,147,.26);`,
     fill: `background:${BONE} !important;border-radius:0;`,
-    value: 'font-weight:400;letter-spacing:.06em;',
+    value: `font-family:${NUM_FONT};font-weight:400;letter-spacing:.06em;`,
 });
 
 // ── 句末图标（click-wait-mark.js 的 CLICK_WAIT_MARK_SKINS 项与 DREAD_RULES 项） ──

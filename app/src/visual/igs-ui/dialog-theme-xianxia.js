@@ -144,20 +144,27 @@ export const XIANXIA_CHOICE_STYLE = [
 
 const s = (value) => `calc(${value}px * var(--igs-hud-scale,1))`;
 const ring = (color, width) => `drop-shadow(${width}px 0 0 ${color}) drop-shadow(-${width}px 0 0 ${color}) drop-shadow(0 ${width}px 0 ${color}) drop-shadow(0 -${width}px 0 ${color})`;
-const panel = (alpha) => `background:${ink(alpha)};border:0;border-radius:${s(2)};box-shadow:inset 0 1px 0 rgba(243,236,221,.14),inset 0 -1px 0 rgba(6,8,11,.5);`;
+const xianxiaCorner = (at, size) => `linear-gradient(rgba(${IVORY_RGB},.48),rgba(${IVORY_RGB},.48)) ${at}/${size} no-repeat`;
+const XIANXIA_HUD_CORNERS = ['left 3px top 3px', 'right 3px top 3px', 'left 3px bottom 3px', 'right 3px bottom 3px']
+    .map((at) => `${xianxiaCorner(at, '7px 1px')},${xianxiaCorner(at, '1px 7px')}`).join(',');
+const XIANXIA_TOP_RULE = `linear-gradient(90deg,transparent,rgba(${QING_RGB},.46) 18%,rgba(${IVORY_RGB},.34) 52%,transparent) left top/100% 1px no-repeat`;
+const XIANXIA_BOT_RULE = `linear-gradient(90deg,transparent,rgba(${IVORY_RGB},.28) 22%,rgba(${QING_RGB},.22) 76%,transparent) left bottom/100% 1px no-repeat`;
+const XIANXIA_MIST = `radial-gradient(ellipse 52% 90% at 92% 96%,rgba(${QING_RGB},.14),transparent 72%)`;
+const panel = (alpha) => `background:${XIANXIA_HUD_CORNERS},${XIANXIA_TOP_RULE},${XIANXIA_BOT_RULE},${XIANXIA_MIST},linear-gradient(135deg,${ink(alpha)} 0%,rgba(12,15,20,${alpha}) 100%);border:0;border-radius:${s(2)};box-shadow:0 10px 26px rgba(4,6,10,.46);-webkit-backdrop-filter:none;backdrop-filter:none;`;
 
-// 状态栏零件：墨面板（上缘一线浅墨、下缘更暗）、象牙细进度条、头像 ivory 细环加右下一方朱砂小印。
+// 状态栏零件：焦墨云气画框（四角淡象牙细折角 + 上下青墨双发丝线）、朱砂剑气下划线情绪签、头像 ivory 细环加右下朱砂方印。
 export const XIANXIA_HUD_THEME = Object.freeze({
     neutral: 'rgba(243,236,221,.5)',
     panel: panel('.9'),
-    toast: `${panel('.96')}color:${IVORY};text-shadow:0 1px 0 rgba(6,8,11,.6);`,
+    toast: `${panel('.95')}color:${IVORY};text-shadow:0 1px 0 rgba(6,8,11,.6);`,
     ink: IVORY,
-    emotion: `padding:0 ${s(12)};border:0;border-radius:0;background:${ink('.84')};box-shadow:inset 0 -1px 0 rgba(${ZHU_RGB},.62);color:#e6dcc6;letter-spacing:.2em;text-shadow:none;`,
-    avatar: `filter:${ring('rgba(243,236,221,.62)', 1.5)} drop-shadow(0 2px 6px rgba(6,8,11,.6));`,
+    emotion: `position:relative;padding:${s(1)} ${s(10)} ${s(2)} ${s(18)};border:0;border-radius:0;background:linear-gradient(90deg,rgba(${ZHU_RGB},0),${ZHU} 18%,${ZHU} 82%,rgba(${ZHU_RGB},0)) left bottom/100% 1.5px no-repeat,linear-gradient(90deg,rgba(${IVORY_RGB},.08),transparent 88%);color:${IVORY};letter-spacing:.18em;text-shadow:none;`,
+    emotionBefore: `content:"";position:absolute;left:${s(6)};top:50%;width:${s(5)};height:${s(5)};margin-top:${s(-2.5)};transform:rotate(45deg);background:${ZHU};`,
+    avatar: `filter:${ring('rgba(243,236,221,.68)', 1.2)} drop-shadow(0 2px 6px rgba(6,8,11,.6));`,
     badge: `content:"";position:absolute;right:${s(-3)};bottom:${s(-3)};width:${s(9)};height:${s(9)};border-radius:${s(1.5)};background:${ZHU};box-shadow:0 0 0 1.5px rgba(14,17,21,.92);`,
     placeholder: 'background:linear-gradient(180deg,#2b2f32,#13171b);color:rgba(243,236,221,.72);',
     placeholderSvg: `fill:none;stroke:rgba(${QING_RGB},.65);stroke-width:1.3;`,
-    track: `height:${s(4)};border:0;border-radius:0;background:rgba(243,236,221,.16);`,
-    fill: `background:color-mix(in srgb,var(--igs-hud-fill-color) 88%,#f3ecdd) !important;border-radius:0;`,
-    value: 'font-weight:400;',
+    track: `height:${s(3)};border:0;border-radius:0;background:rgba(243,236,221,.16);`,
+    fill: `background:linear-gradient(90deg,color-mix(in srgb,var(--igs-hud-fill-color) 76%,rgb(${QING_RGB})),${IVORY}) !important;border-radius:0;`,
+    value: 'font-weight:400;letter-spacing:.05em;',
 });

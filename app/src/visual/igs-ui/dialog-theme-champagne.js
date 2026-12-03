@@ -1,4 +1,4 @@
-import { buildDialogFrameCss, scalePx } from './dialog-skin-frame.js';
+import { buildDialogFrameCss, scalePx, sp } from './dialog-skin-frame.js';
 import { DIALOG_FONT_NEO_XIHEI, DIALOG_FONT_NEO_ZHISONG, DIALOG_FONT_WENKAI } from './dialog-theme-typography.js';
 
 export const DIALOG_SKIN_CHAMPAGNE = 'champagne-star';
@@ -92,17 +92,27 @@ function phaseVarsCss(p) {
 const overlayScope = `#igs-overlay[data-igs-dialog-skin="${DIALOG_SKIN_CHAMPAGNE}"]`;
 const scope = `#igs-overlay .igs-dialog[data-igs-dialog-skin="${DIALOG_SKIN_CHAMPAGNE}"]`;
 const LINE_Y = 52;
-const NARR_LINE_Y = 38;
 
+// 5 层背景（自顶向下叠绘）：
+// 1. 底沿时相流光菱针（left <pos> bottom 4px，必须带 left 关键字，避免四值定位失效回落 0 0 跑到顶部）
+// 2. 底沿时尚标尺刻度（1px 细刻度不随 scalePx 缩窄）
+// 3. 底沿香槟金收口细边线（两端渐隐，稳稳托住底边）
+// 4. 姓名下沿渐隐香槟细线（仅说话态显示，旁白态为 none，绝不在顶部拉出金边）
+// 5. 零毛玻璃纯净冷近黑透明渐隐纱
 const DIALOG_BG = [
     'var(--cs-pin)',
-    'repeating-linear-gradient(90deg,rgba(var(--cs-ac-rgb,241,229,205),.28) 0 1px,transparent 1px 42px)',
+    'repeating-linear-gradient(90deg,rgba(var(--cs-ac-rgb,241,229,205),.30) 0 1px,transparent 1px 42px)',
+    'linear-gradient(90deg,transparent,rgba(var(--cs-ac-rgb,241,229,205),.36) 8%,rgba(var(--cs-ac-rgb,241,229,205),.36) 92%,transparent)',
     'var(--cs-horizon)',
     'linear-gradient(180deg,rgba(var(--cs-veil-rgb,13,14,19),0) 0%,rgba(var(--cs-veil-rgb,13,14,19),calc(var(--cs-veil-mid,.72) * .65)) 22%,rgba(var(--cs-veil-rgb,13,14,19),var(--cs-veil-mid,.72)) 52%,rgba(var(--cs-veil-rgb,13,14,19),var(--cs-veil-bot,.88)) 100%)',
 ].join(',');
 
+const DIALOG_BG_POS = `left var(--cs-ruler-pos,74%) bottom ${sp(4)},left ${sp(28)} bottom ${sp(6)},left ${sp(28)} bottom ${sp(6)},left ${sp(86)} top ${sp(LINE_Y)},0 0`;
+const DIALOG_BG_SIZE = `${sp(9)} ${sp(9)},calc(100% - ${sp(56)}) ${sp(6)},calc(100% - ${sp(56)}) 1px,calc(100% - ${sp(172)}) 1px,100% 100%`;
+const DIALOG_BG_POS_MOBILE = `left var(--cs-ruler-pos,74%) bottom ${sp(4)},left ${sp(16)} bottom ${sp(6)},left ${sp(16)} bottom ${sp(6)},left ${sp(24)} top ${sp(LINE_Y)},0 0`;
+const DIALOG_BG_SIZE_MOBILE = `${sp(8)} ${sp(8)},calc(100% - ${sp(32)}) ${sp(6)},calc(100% - ${sp(32)}) 1px,calc(100% - ${sp(48)}) 1px,100% 100%`;
+
 const HORIZON_SPEAKER = 'linear-gradient(90deg,rgba(var(--cs-ac-rgb,241,229,205),.76) 0,rgba(var(--cs-ac-rgb,241,229,205),.22) 38%,rgba(var(--cs-ac-rgb,241,229,205),.04) 76%,transparent)';
-const HORIZON_NARR = 'linear-gradient(90deg,rgba(var(--cs-ac-rgb,241,229,205),.36) 0,rgba(var(--cs-ac-rgb,241,229,205),.1) 24%,transparent 48%)';
 
 const PHASE_VAR_RULES = [
     `${overlayScope}{${phaseVarsCss(TIME_PHASES.night)}}`,
@@ -113,21 +123,24 @@ export const CHAMPAGNE_DIALOG_STYLE = [
     ...PHASE_VAR_RULES,
     buildDialogFrameCss(DIALOG_SKIN_CHAMPAGNE, {
         height: 204,
-        text: { top: 48, speakerTop: 62, right: 86, bottom: 22, left: 86 },
+        text: { top: 38, speakerTop: 62, right: 86, bottom: 20, left: 86 },
         rise: 0,
         flush: true,
-        frameCss: `background-color:transparent;background-image:${DIALOG_BG};background-position:var(--cs-ruler-pos,74%) bottom 5px,left 28px bottom 7px,left 86px top var(--cs-line-y,${LINE_Y}px),0 0;background-size:9px 9px,calc(100% - 56px) 6px,calc(100% - 172px) 1px,100% 100%;background-repeat:no-repeat;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate;`,
+        frameCss: 'background-color:transparent;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate;',
         speakerCss: `left:86px;top:${LINE_Y - 38}px;width:max-content;max-width:calc(100% - 180px);height:32px;line-height:32px;margin:0;padding:0 0 0 26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;font-size:20px;font-weight:400;letter-spacing:.18em;text-shadow:0 1px 10px rgba(0,0,0,.72);`,
         textCss: 'letter-spacing:.05em;line-height:1.9;text-shadow:0 1px 3px rgba(0,0,0,.78),0 0 1px rgba(0,0,0,.62);',
         mobilePlate: 1,
     }),
-    scalePx(`${scope}{--cs-horizon:${HORIZON_SPEAKER};--cs-line-y:${LINE_Y}px;}`),
-    scalePx(`${scope}:not([data-igs-has-speaker="1"]){--cs-horizon:${HORIZON_NARR};--cs-line-y:${NARR_LINE_Y}px;}`),
+    `${scope}{--cs-horizon:${HORIZON_SPEAKER};background-image:${DIALOG_BG};background-position:${DIALOG_BG_POS};background-size:${DIALOG_BG_SIZE};background-repeat:no-repeat;}`,
+    `${scope}:not([data-igs-has-speaker="1"]){--cs-horizon:none;}`,
+    // 香槟顶部为全透明渐隐薄纱（姓名在 top:14px），悬浮工具栏紧贴对话框上沿（bottom:100%）不悬空飞高
+    `${overlayScope}:not(.igs-toolbar-top):not(.igs-mode-embedded) #igs-ctrl-bar{bottom:100%;}`,
     // 两侧边缘向内羽化的四芒星菱格点阵（还原光夜原版剧情截图，不抢立绘和正文）
     `${scope}::before,${scope}::after{content:"";position:absolute;top:36px;bottom:14px;width:116px;pointer-events:none;z-index:0;background:var(--cs-grid) 0 0/16px 16px repeat;opacity:var(--cs-star-op,.16);}`,
     `${scope}::before{left:0;-webkit-mask:radial-gradient(ellipse 92% 76% at 0% 56%,#000 18%,transparent 78%);mask:radial-gradient(ellipse 92% 76% at 0% 56%,#000 18%,transparent 78%);}`,
     `${scope}::after{right:0;-webkit-mask:radial-gradient(ellipse 92% 76% at 100% 56%,#000 18%,transparent 78%);mask:radial-gradient(ellipse 92% 76% at 100% 56%,#000 18%,transparent 78%);}`,
-    `${scope}>*{position:relative;z-index:1;}`,
+    // 仅提升常规流子节点层级，绝不覆写 #igs-stats-chip / #igs-gen-strip / #igs-missed-hint 的 position:absolute
+    `${scope}>:is(.igs-progress,.igs-divider,.igs-text,.igs-controls,#igs-dialog-bar){position:relative;z-index:1;}`,
     `${scope} .igs-speaker{position:absolute;z-index:2;}`,
     // 姓名左端随正文时间变形的光夜时相徽记（晨星日出→白昼太阳→晨昏日月→星夜新月→子夜残月）
     scalePx(`${scope} .igs-speaker::before{content:"";position:absolute;left:1px;top:50%;width:16px;height:16px;margin-top:-8px;background:var(--cs-ac,#f1e5cd);-webkit-mask:var(--cs-phase) center/contain no-repeat;mask:var(--cs-phase) center/contain no-repeat;filter:drop-shadow(0 0 6px rgba(var(--cs-ac-rgb,241,229,205),.55));}`),
@@ -142,7 +155,7 @@ export const CHAMPAGNE_DIALOG_STYLE = [
     `${scope} .igs-send-btn{font-family:${DIALOG_FONT_NEO_XIHEI};background:rgba(247,244,238,.92);border:0;border-radius:3px;color:${CS_DAY_INK};font-weight:500;letter-spacing:.12em;box-shadow:none;text-shadow:none;}`,
     `${scope} .igs-send-btn:hover{background:var(--cs-ac,#f1e5cd);}`,
     // 窄屏收紧两侧留白与星格宽
-    `@media (max-width:640px){${scalePx(`${scope},${scope}[data-igs-has-speaker="1"]{padding-left:24px;padding-right:24px;}${scope}{background-position:var(--cs-ruler-pos,74%) bottom 5px,left 16px bottom 7px,left 24px top var(--cs-line-y,${LINE_Y}px),0 0;background-size:8px 8px,calc(100% - 32px) 6px,calc(100% - 48px) 1px,100% 100%;}${scope}::before,${scope}::after{width:58px;opacity:.12;}${scope} .igs-speaker{left:24px;max-width:calc(100% - 48px);font-size:17px;padding-left:22px;}`)}}`,
+    `@media (max-width:640px){${scope}{background-position:${DIALOG_BG_POS_MOBILE};background-size:${DIALOG_BG_SIZE_MOBILE};}${scalePx(`${scope},${scope}[data-igs-has-speaker="1"]{padding-left:24px;padding-right:24px;}${scope}::before,${scope}::after{width:58px;opacity:.12;}${scope} .igs-speaker{left:24px;max-width:calc(100% - 48px);font-size:17px;padding-left:22px;}`)}}`,
 ].join('\n');
 
 // 选项气泡：复刻《光与夜之恋》原版光夜抉择条（清澈无毛玻璃半透 + 条外太阳/弯月与骑缝菱形 + 右端四芒星点阵羽化）。

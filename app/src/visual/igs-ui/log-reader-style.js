@@ -6,6 +6,12 @@ import { logPartsStyleText } from './log-reader-parts.js';
 import { WUXIA_LOG_READER_STYLE } from './dialog-theme-wuxia.js';
 import { YUME_KAWAII_LOG_READER_STYLE } from './dialog-theme-yume-kawaii.js';
 import { CHAMPAGNE_LOG_READER_STYLE } from './dialog-theme-champagne.js';
+import { MERMAID_LOG_READER_STYLE } from './dialog-theme-mermaid.js';
+import { BREAD_DIARY_LOG_READER_STYLE } from './dialog-theme-bread-diary.js';
+import { FOLIO_LOG_READER_STYLE } from './dialog-theme-folio.js';
+import { WARM_PICTUREBOOK_LOG_READER_STYLE } from './dialog-theme-css-skins.js';
+import { QINGLV_LOG_READER_STYLE } from './dialog-theme-guofeng.js';
+import { FAIRY_LOG_READER_STYLE } from './dialog-theme-fairytale.js';
 
 // 情绪胶囊的字色取漫画符号同一套色相（fx-style 里 .igs-fx-symbol[data-kind] 的 --igs-fx-hue），不另抄一份。
 const CHIP_HUES = [...FX_STYLE_TEXT.matchAll(/\.igs-fx-symbol\[data-kind="([a-z-]+)"\]\{--igs-fx-hue:(#[0-9a-fA-F]{3,8})/g)]
@@ -174,6 +180,12 @@ ${logPartsStyleText()}
 ${WUXIA_LOG_READER_STYLE}
 ${YUME_KAWAII_LOG_READER_STYLE}
 ${CHAMPAGNE_LOG_READER_STYLE}
+${MERMAID_LOG_READER_STYLE}
+${BREAD_DIARY_LOG_READER_STYLE}
+${FOLIO_LOG_READER_STYLE}
+${WARM_PICTUREBOOK_LOG_READER_STYLE}
+${QINGLV_LOG_READER_STYLE}
+${FAIRY_LOG_READER_STYLE}
 #igs-log{--igs-log-plate-h:${BREAK.plate}px;}
 /* 破框的皮肤框线跟着底框外形走：各皮肤自带的圆角（0 / 2 / 12 等）不再带进来，三种外形各一套。 */
 ${ON} #igs-log[data-shape="break"] .igs-log-av:not(.is-letter)::after{border-radius:${PLATE_R}px;}

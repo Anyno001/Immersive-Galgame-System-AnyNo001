@@ -16,6 +16,7 @@ ${C} #igs-dialog .igs-controls{position:absolute;left:50%;bottom:18px;transform:
 ${CI} #igs-dialog .igs-controls{background:var(--igs-comic-paper);border:2.5px solid var(--igs-comic-ink);}
 ${C}:not(.igs-awaiting-reply) #igs-dialog .igs-controls[data-igs-comic-sent="1"]{display:none!important;}
 ${C}[data-igs-comic-input="plain"] #igs-dialog .igs-controls{background:var(--igs-dialog-bg,var(--igs-glass-bg,rgba(31,34,37,.62)));border:0;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);}
+${C}[data-igs-quality="low"][data-igs-comic-input="plain"] #igs-dialog .igs-controls{background:var(--igs-dialog-bg,var(--igs-glass-bg,rgba(31,34,37,.88)));-webkit-backdrop-filter:none;backdrop-filter:none;}
 ${CI} #igs-dialog .igs-input{background:transparent;color:var(--igs-comic-text);border:1.5px solid color-mix(in srgb,var(--igs-comic-ink) 35%,transparent);}
 ${CI} #igs-dialog .igs-input::placeholder{color:color-mix(in srgb,var(--igs-comic-text) 50%,transparent);}
 ${CI} #igs-dialog .igs-send-btn{background:var(--igs-comic-ink);color:var(--igs-comic-paper);border:0;}
@@ -58,6 +59,7 @@ ${C} #igs-dialog.igs-hidden .igs-comic-group,${C} #igs-dialog.igs-hidden .igs-co
 
 ${MONO} #igs-bg{filter:brightness(var(--igs-bg-brightness,1)) var(--igs-grade-bg,) grayscale(1) contrast(1.18);-webkit-filter:brightness(var(--igs-bg-brightness,1)) var(--igs-grade-bg,) grayscale(1) contrast(1.18);}
 ${MONO} #igs-bg-blur{filter:blur(40px) brightness(.55) grayscale(1);-webkit-filter:blur(40px) brightness(.55) grayscale(1);}
+${MONO}[data-igs-quality="low"] #igs-bg-blur{display:none!important;}
 ${MONO} #igs-sprite:not(.igs-sprite-editing),${MONO} .igs-sd-sprite-ghost{filter:var(--igs-sprite-dim,) var(--igs-grade-sprite,) var(--igs-sprite-enhance,) grayscale(1) contrast(1.12);-webkit-filter:var(--igs-sprite-dim,) var(--igs-grade-sprite,) var(--igs-sprite-enhance,) grayscale(1) contrast(1.12);}
 ${MONO} #igs-cast{filter:var(--igs-grade-sprite,) grayscale(1) contrast(1.12);-webkit-filter:var(--igs-grade-sprite,) grayscale(1) contrast(1.12);}
 ${MONO} .igs-grade-layer{filter:grayscale(1);}

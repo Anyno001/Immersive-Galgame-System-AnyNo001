@@ -145,10 +145,10 @@ export const css = `/* ========== 断帧监控：每条对方消息是一块「�
 :root[data-skin="monitor"] .choices .opt.on{background:var(--btn-on);color:var(--btn-on-ink)}
 :root[data-skin="monitor"] .foot{border-top:0;background:#0d1013}
 :root[data-skin="monitor"] .input div{background:#171c20}
-/* 折叠键：录像机按键语言，收起「▶ 回放」，展开「■ 停止」；浅反白小底，不描边 */
-:root[data-skin="monitor"] .noise>button svg{display:none}
-:root[data-skin="monitor"] .noise>button::after{content:"▶ 回放";margin-left:4px;padding:4px 8px;background:rgba(236,232,222,.14);color:#dfe3e0;font:600 10px/1 var(--font-sys);letter-spacing:.12em}
-:root[data-skin="monitor"] .noise.open>button::after{content:"■ 停止"}
+/* 折叠键：纯录像机符号，收起「▶」，展开「■」；浅反白小方键，不描边 */
+:root[data-skin="monitor"] .noise>button svg,:root[data-skin="monitor"] .hes button i{display:none}
+:root[data-skin="monitor"] .noise>button::after,:root[data-skin="monitor"] .hes button::after{content:"▶";display:inline-grid;place-items:center;min-width:19px;height:18px;margin-left:4px;padding:0 5px;background:rgba(236,232,222,.14);color:#dfe3e0;font:600 9px/1 var(--font-sys);letter-spacing:0}
+:root[data-skin="monitor"] .noise.open>button::after,:root[data-skin="monitor"] .hes.open button::after{content:"■";color:#f0c4c7;background:rgba(211,48,58,.22)}
 /* ===== v5 克制精修：保留取景框、CAM 02、时间码与轻断帧特色，连发合框、正文去重影、柔和扫描线 ===== */
 :root[data-skin="monitor"]{--card-pad:32px 20px 16px 26px;--gap:12px}
 :root[data-skin="monitor"] .stage::before{

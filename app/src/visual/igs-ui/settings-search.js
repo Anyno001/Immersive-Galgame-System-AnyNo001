@@ -57,12 +57,13 @@ const EXTRA_ENTRIES = Object.freeze([
     { id: 'expression-route', label: '表情差分方式', aliases: ['表情差分', '只改脸部', '脸部重绘', '导演工具', '换表情'], page: 'kinds', open: ['prompt-group-inpaint'], path: 'bridge.autoIllustration.nai.expressionRoute' },
     { id: 'my-phone', label: '我的手机', group: 'special', open: ['perf-my-phone'], aliases: ['手机壳', '机型', '壁纸', '铃声', '手机外观', '壳色', '折叠屏', '刘海屏', '平板'] },
     { id: 'comic-mode', label: '漫画演出模式', group: 'stage', open: ['perf-comic-mode'], path: 'readerSettings.comicMode.enabled', aliases: ['漫画', '对话泡', '气泡', '竖排', '黑白', '漫画模式', '吹き出し'] },
-    { id: 'chat-reader', label: '线上聊天模式', group: 'text', open: ['perf-chat-reader'], path: 'readerSettings.chatReader.on', aliases: ['线上', '聊天模式', '微信', '气泡', '聊天气泡', '正在输入', '心里话', '旁白条', '气泡颜色'] },
-    { id: 'comm-reader', label: '通讯模式', group: 'text', open: ['perf-comm-reader'], path: 'readerSettings.commReader.on', aliases: ['通讯', '即时通讯', '聊天记录', '私聊', '短信', '照片', '发照片', '撤回', '草稿', '忙碌', '正在输入', '选项留痕', '旁白', '心理活动', '消息音效', '上楼末尾', '新楼开头', '承接', '底色风格', '顶部挂卡', '顶部视窗', '同色冲洗', '场景图', '屏蔽生图', '屏蔽演出', 'Lifeline'] },
-    { id: 'forum-reader', label: '论坛体模式', group: 'text', open: ['perf-forum-reader'], path: 'readerSettings.forumReader.on', aliases: ['论坛', '匿名版', '帖子', 'A岛', '楼主', 'PO主', '无名氏', '代号', '回帖', '屏蔽生图', '不生图', '关闭生图', '屏蔽演出', '关闭演出', '豁免', '安科', '安价', '多数决', '权重', '投票', 'User权重'] },
-    { id: 'forum-vote-scale', label: '多数决票数规模', group: 'text', open: ['perf-forum-reader'], path: 'readerSettings.forumReader.voteScale', aliases: ['票数', '基数', '多数决', '投票', '安科', '安价', '倍率', '爆帖', '公投'] },
-    { id: 'forum-vote-weight', label: '多数决User权重', group: 'text', open: ['perf-forum-reader'], path: 'readerSettings.forumReader.voteWeight', aliases: ['权重', '多数决', '投票', '安科', '安价', '胜率', '必胜', '加权'] },
-    { id: 'log-reader', label: '纵向阅读模式', group: 'text', open: ['perf-log-reader'], path: 'readerSettings.logReader.on', aliases: ['窄屏阅读模式', '窄屏', '手机阅读', '对话列表', '列表模式', 'log', '回想式', '头像', '破框', '流水展开', '每次显示', '出字速度', '直接显示'] },
+    { id: 'play-mode', label: '阅读模式', page: 'dash', path: 'readerSettings.__playMode', aliases: ['GAL模式', 'gal模式', 'GAL', '默认模式', '切模式', '切换模式'] },
+    { id: 'chat-reader', label: '线上聊天模式', page: 'mode-chat', path: 'readerSettings.chatReader.on', aliases: ['线上', '聊天模式', '微信', '气泡', '聊天气泡', '正在输入', '心里话', '旁白条', '气泡颜色'] },
+    { id: 'comm-reader', label: '通讯模式', page: 'mode-comm', path: 'readerSettings.commReader.on', aliases: ['通讯', '即时通讯', '聊天记录', '私聊', '短信', '照片', '发照片', '撤回', '草稿', '忙碌', '正在输入', '选项留痕', '旁白', '心理活动', '消息音效', '上楼末尾', '新楼开头', '承接', '底色风格', '顶部挂卡', '顶部视窗', '同色冲洗', '场景图', '屏蔽生图', '屏蔽演出', 'Lifeline'] },
+    { id: 'forum-reader', label: '论坛体模式', page: 'mode-forum', path: 'readerSettings.forumReader.on', aliases: ['论坛', '匿名版', '帖子', 'A岛', '楼主', 'PO主', '无名氏', '代号', '回帖', '屏蔽生图', '不生图', '关闭生图', '屏蔽演出', '关闭演出', '豁免', '安科', '安价', '多数决', '权重', '投票', 'User权重'] },
+    { id: 'forum-vote-scale', label: '多数决票数规模', page: 'mode-forum', path: 'readerSettings.forumReader.voteScale', aliases: ['票数', '基数', '多数决', '投票', '安科', '安价', '倍率', '爆帖', '公投'] },
+    { id: 'forum-vote-weight', label: '多数决User权重', page: 'mode-forum', path: 'readerSettings.forumReader.voteWeight', aliases: ['权重', '多数决', '投票', '安科', '安价', '胜率', '必胜', '加权'] },
+    { id: 'log-reader', label: '纵向阅读模式', page: 'mode-log', path: 'readerSettings.logReader.on', aliases: ['窄屏阅读模式', '窄屏', '手机阅读', '对话列表', '列表模式', 'log', '回想式', '头像', '破框', '流水展开', '每次显示', '出字速度', '直接显示'] },
     { id: 'cinema-bars', label: '电影黑边', group: 'stage', open: [], path: 'readerSettings.cinemaBars', aliases: ['黑边', '宽银幕', '上下黑条'] },
     { id: 'cg-hold', label: '日常CG停留', group: 'rhythm', open: [], path: 'readerSettings.cgHoldPages', aliases: ['cg', '插图', '停留', '几页'] },
     { id: 'render-quality', label: '画质 / 省电模式', aliases: ['卡', '卡顿', '发热', '耗电', '低画质', '省电', '掉帧'], page: 'dash' },
@@ -271,16 +272,39 @@ export function mergeSearchEntries(base, auto) {
     return Object.freeze(merged);
 }
 
+const INDEXABLE_PAGES = Object.freeze(SETTINGS_PAGES.map(([page]) => page).filter((page) => page !== 'dash'));
+
+// 按页分片构建搜索索引：空闲预建每次只跑 1–2 页，用户提前输入搜索时 finish() 只补跑剩余页。
+export function createSettingsSearchIndexBuilder(renderPage, base = SETTINGS_SEARCH_INDEX) {
+    const auto = [];
+    let cursor = 0;
+    let built = null;
+    const step = (count = 1) => {
+        if (built) return true;
+        const limit = Math.min(INDEXABLE_PAGES.length, cursor + Math.max(1, count));
+        while (cursor < limit) {
+            const page = INDEXABLE_PAGES[cursor++];
+            let html = '';
+            try { html = renderPage(page); } catch { html = ''; }
+            auto.push(...extractPageEntries(page, html));
+        }
+        if (cursor >= INDEXABLE_PAGES.length) built = mergeSearchEntries(base, auto);
+        return Boolean(built);
+    };
+    return {
+        step,
+        finish() {
+            if (!built) step(INDEXABLE_PAGES.length - cursor);
+            return built;
+        },
+        get done() { return Boolean(built); },
+        get result() { return built; },
+    };
+}
+
 // 对每个页面（仪表盘除外）以索引模式渲染一次并提取条目。renderPage(pageId) 返回 HTML。
 export function buildSettingsSearchIndex(renderPage, base = SETTINGS_SEARCH_INDEX) {
-    const auto = [];
-    for (const [page] of SETTINGS_PAGES) {
-        if (page === 'dash') continue;
-        let html = '';
-        try { html = renderPage(page); } catch { html = ''; }
-        auto.push(...extractPageEntries(page, html));
-    }
-    return mergeSearchEntries(base, auto);
+    return createSettingsSearchIndexBuilder(renderPage, base).finish();
 }
 
 // 返回按匹配程度排序的结果：名称开头命中 > 名称包含 > 别名命中 > 只命中分组名。

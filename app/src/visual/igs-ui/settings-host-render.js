@@ -16,6 +16,7 @@ import { menuItem, renderMigrateEntry, renderOutfitReviewList, renderRowMenu, re
 import { normalizeItemImageSettings } from '../../generated-images/illustration/item-image-settings.js';
 import { createCgLibraryView } from './cg-library-view.js';
 import { countEnabledPerformance, performanceGroupCounts, renderPerformancePage, renderPerformancePresetBar } from './performance-settings-layout.js';
+import { PLAY_MODES, PLAY_MODE_LABELS, PLAY_MODE_PAGES, PLAY_MODE_PATH, currentPlayMode, renderReadingModePage } from './fx-settings-fields.js';
 import { renderWorldviewRow } from './worldview-fields.js';
 import { renderStickerBrowser } from '../../stickers/sticker-browser.js';
 import { renderQualityRow } from './render-quality-fields.js';
@@ -76,6 +77,8 @@ import { loadMoodReview } from '../../scene/mood-review-store.js';
 import { CLASSIC_DIALOG_THEME_DEFAULTS, DIALOG_SKIN_GRADIENT_VEIL, DIALOG_SKIN_WESTERN_CLASSIC, isIllustratedDialogSkin, supportsDialogAutoHeight } from './classic-dialog-skin.js';
 import { dialogSkinLabel, getDialogSkinChoices } from './dialog-skin-catalog.js';
 import { DIALOG_SKIN_XIANXIA_INK } from './dialog-theme-xianxia.js';
+import { DIALOG_SKIN_QINGLV, normalizeQinglvArt, normalizeQinglvLayout } from './dialog-theme-guofeng.js';
+import { BREAD_DIARY_PAPERS, DIALOG_SKIN_BREAD_DIARY, normalizeBreadDiaryPaper } from './dialog-theme-bread-diary.js';
 import { DIALOG_SKIN_MAGIC_ACADEMY, MAGIC_HOUSES, magicHouseChoices, magicHouseFor, normalizeMagicAccent } from './dialog-theme-css-skins.js';
 import { VOICE_BARK_FREQUENCIES, normalizeVoiceBarkSettings } from './voice-bark.js';
 import { TTS_API_FORMATS, TTS_BILINGUAL_MODES, TTS_CACHE_LIMIT, TTS_THOUGHT_BILINGUAL_MODES, TTS_CUSTOM_METHODS, TTS_CUSTOM_RESPONSES, TTS_PROVIDERS, TTS_RATES, TTS_RESPONSE_FORMATS, TTS_TRANSPORTS, findSystemVoice, hasNaturalSystemVoice, listSystemVoices, normalizeTtsSettings, parseVoicePool, systemVoiceOptions, ttsApiVoiceGroups, ttsApiVoiceOptions, ttsMixedContentRisk, ttsNarratorVoiceGroups } from './tts.js';
@@ -905,6 +908,20 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 },
             };
         });
+        // 阅读模式五选一：放在仪表盘「打开方式」正上方，对应虚拟路径 readerSettings.__playMode。
+        const activePlayMode = currentPlayMode(reader);
+        const activeModePage = PLAY_MODE_PAGES[activePlayMode] || '';
+        const modeBadges = activeModePage ? { [activeModePage]: '当前' } : {};
+        const playModeHtml = () => {
+            const goBtn = activeModePage
+                ? `<button type="button" class="igs-play-mode-go" data-page="${esc(activeModePage)}"><span>调整${esc(PLAY_MODE_LABELS[activePlayMode])}设置</span><i class="igs-dash-row-go" aria-hidden="true"></i></button>`
+                : '';
+            return `<div class="igs-segmented-field igs-play-mode-field igs-key-block">${field(
+                PLAY_MODE_PATH,
+                '阅读模式',
+                segmentedInput(PLAY_MODE_PATH, activePlayMode, PLAY_MODES, '阅读模式'),
+            )}</div>${goBtn}`;
+        };
         // 阅读器打开方式：「界面 › 阅读器」和仪表盘共用这一段，同一个存储路径 bridge.openMode。
         const openModeHtml = () => `<div class="igs-segmented-field igs-open-mode-field igs-key-block">${field(
             'bridge.openMode',
@@ -969,7 +986,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                     ? `<div class="igs-source-filter-note igs-card-skin-note">当前角色卡在主界面选定了「${esc(dialogSkinLabel(worldviewAssets.dialogSkin))}」，阅读这张卡时以此为准，上方选项仅对其他角色卡生效。<button type="button" class="igs-settings-action" data-action="card-dialog-skin-clear">跟随上方</button></div>`
                     : ''); },
             get gradientVeilFields() { return gradientVeilDialog ? '<div class="igs-gradient-veil-settings">' + field('readerSettings.gradientVeil.color', '黑幕颜色', colorInput('readerSettings.gradientVeil.color', reader.gradientVeil.color)) + field('readerSettings.gradientVeil.heightPercent', '渐变高度', selectInput('readerSettings.gradientVeil.heightPercent', reader.gradientVeil.heightPercent, [30, 40, 50, 60, 70].map((n) => [n, `${n}%`]))) + field('readerSettings.gradientVeil.opacity', '最大不透明度', selectInput('readerSettings.gradientVeil.opacity', reader.gradientVeil.opacity, [.4, .55, .7, .85, 1].map((n) => [n, `${Math.round(n * 100)}%`]))) + field('readerSettings.gradientVeil.speakerStyle', '姓名样式', selectInput('readerSettings.gradientVeil.speakerStyle', reader.gradientVeil.speakerStyle, [['default', '默认风格'], ['plain-text', '纯文字']])) + '</div>' : ''; },
-            get magicHouseField() { return reader.dialogSkin === DIALOG_SKIN_XIANXIA_INK ? field('readerSettings.xianxiaSpeaker', '姓名排布', selectInput('readerSettings.xianxiaSpeaker', reader.xianxiaSpeaker === 'center' ? 'center' : 'left', [['left', '左侧落款'], ['center', '居中（名字+剑气下划线）']])) : reader.dialogSkin === DIALOG_SKIN_MAGIC_ACADEMY ? field('readerSettings.magicHouse', resolveWorldview(bridge.sceneAssets) === 'magic' ? '学院配色' : '配色', selectInput('readerSettings.magicHouse', magicHouseFor(reader.magicHouse, resolveWorldview(bridge.sceneAssets)), magicHouseChoices(resolveWorldview(bridge.sceneAssets)).map((house) => [house.id, house.label]))) + (MAGIC_HOUSES.find((house) => house.id === magicHouseFor(reader.magicHouse, resolveWorldview(bridge.sceneAssets))).custom ? field('readerSettings.magicAccent', '装饰颜色', colorInput('readerSettings.magicAccent', normalizeMagicAccent(reader.magicAccent))) : '') : [DIALOG_SKIN_HORROR_GORE, DIALOG_SKIN_HORROR_MONITOR, DIALOG_SKIN_HORROR_WARD, DIALOG_SKIN_HORROR_PSYCH].includes(reader.dialogSkin) ? field('readerSettings.horrorDreadCap', '恐怖强度上限', selectInput('readerSettings.horrorDreadCap', normalizeHorrorDreadCap(reader.horrorDreadCap), HORROR_DREAD_LEVELS.map((n) => [n, HORROR_DREAD_CAP_LABELS[n]]))) : ''; },
+            get magicHouseField() { return reader.dialogSkin === DIALOG_SKIN_XIANXIA_INK ? field('readerSettings.xianxiaSpeaker', '姓名排布', selectInput('readerSettings.xianxiaSpeaker', reader.xianxiaSpeaker === 'center' ? 'center' : 'left', [['left', '左侧落款'], ['center', '居中（名字+剑气下划线）']])) : reader.dialogSkin === DIALOG_SKIN_QINGLV ? field('readerSettings.qinglvLayout', '对话框版式', selectInput('readerSettings.qinglvLayout', normalizeQinglvLayout(reader.qinglvLayout), [['flush', '贴边通栏'], ['float', '悬浮画框']])) + field('readerSettings.qinglvArt', '江山画意', selectInput('readerSettings.qinglvArt', normalizeQinglvArt(reader.qinglvArt), [['subtle', '淡雅不抢戏'], ['rich', '细笔浓彩']])) : reader.dialogSkin === DIALOG_SKIN_BREAD_DIARY ? field('readerSettings.breadDiaryPaper', '面包日记纸面', selectInput('readerSettings.breadDiaryPaper', normalizeBreadDiaryPaper(reader.breadDiaryPaper), BREAD_DIARY_PAPERS.map((p) => [p.id, p.label]))) : reader.dialogSkin === DIALOG_SKIN_MAGIC_ACADEMY ? field('readerSettings.magicHouse', resolveWorldview(bridge.sceneAssets) === 'magic' ? '学院配色' : '配色', selectInput('readerSettings.magicHouse', magicHouseFor(reader.magicHouse, resolveWorldview(bridge.sceneAssets)), magicHouseChoices(resolveWorldview(bridge.sceneAssets)).map((house) => [house.id, house.label]))) + (MAGIC_HOUSES.find((house) => house.id === magicHouseFor(reader.magicHouse, resolveWorldview(bridge.sceneAssets))).custom ? field('readerSettings.magicAccent', '装饰颜色', colorInput('readerSettings.magicAccent', normalizeMagicAccent(reader.magicAccent))) : '') : [DIALOG_SKIN_HORROR_GORE, DIALOG_SKIN_HORROR_MONITOR, DIALOG_SKIN_HORROR_WARD, DIALOG_SKIN_HORROR_PSYCH].includes(reader.dialogSkin) ? field('readerSettings.horrorDreadCap', '恐怖强度上限', selectInput('readerSettings.horrorDreadCap', normalizeHorrorDreadCap(reader.horrorDreadCap), HORROR_DREAD_LEVELS.map((n) => [n, HORROR_DREAD_CAP_LABELS[n]]))) : ''; },
             get classicDialogWidthPercentField() { return classicDialog ? field('readerSettings.classicDialogWidthPercent', '电脑端宽度', selectInput('readerSettings.classicDialogWidthPercent', reader.classicDialogWidthPercent, [60, 70, 80, 90, 100].map((n) => [n, `${n}%`]))) : ''; },
             // 「自适应」是 dialogAutoHeight 的入口（字少变矮），选它时高度比例保持不变；选具体比例即关掉自适应。
             get skinDialogScaleField() { return classicDialog || illustratedDialog ? field('readerSettings.skinDialogScale', '对话框高度', selectInput('readerSettings.skinDialogScale', reader.dialogAutoHeight === true && supportsDialogAutoHeight(reader.dialogSkin) ? 'auto' : reader.skinDialogScale, SKIN_DIALOG_SCALE_OPTIONS.map((n) => [n, n === 1 ? '原尺寸' : `${Math.round(n * 100)}%`]).concat(supportsDialogAutoHeight(reader.dialogSkin) ? [['auto', '自适应']] : []))) : ''; },
@@ -997,6 +1014,8 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 + (reader.dialogSkin === DIALOG_SKIN_FOLIO || (reader.commReader && reader.commReader.skin === 'folio')
                     ? field('readerSettings.folioTone', '浮光画笺雾纱', selectInput('readerSettings.folioTone', normalizeFolioTone(reader.folioTone), FOLIO_TONES.map((tone) => [tone.id, tone.label])))
                     + field('readerSettings.folioAccent', '浮光画笺强调色', selectInput('readerSettings.folioAccent', normalizeFolioAccent(reader.folioAccent), FOLIO_ACCENTS.map((item) => [item.id, item.label]))) : '')
+                + (reader.dialogSkin !== DIALOG_SKIN_BREAD_DIARY && reader.commReader && reader.commReader.skin === 'bread-diary'
+                    ? field('readerSettings.breadDiaryPaper', '面包日记纸面', selectInput('readerSettings.breadDiaryPaper', normalizeBreadDiaryPaper(reader.breadDiaryPaper), BREAD_DIARY_PAPERS.map((p) => [p.id, p.label]))) : '')
                ; },
             get cinemaBarsToggle() { return checkbox('readerSettings.cinemaBars', reader.cinemaBars, '电影黑边'); },
             get backdropFilterToggle() { return checkbox('readerSettings.glassBackdropFilter', reader.glassBackdropFilter, '毛玻璃模糊'); },
@@ -1145,8 +1164,13 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             return renderPerformancePresetBar(reader, { compact: true, canUndo: Boolean(asyncState.perfPresetUndo) }) + pageTabs({}, performanceGroupCounts(reader, perfExtras())) + renderTemplate(getPageTemplate(page), { performanceSections: performanceSections(PAGE_PERFORMANCE_GROUPS[page]) });
         }
         switch (page) {
+        case 'mode-log':
+        case 'mode-chat':
+        case 'mode-forum':
+        case 'mode-comm':
+            return pageTabs(modeBadges) + renderReadingModePage(page, reader, page === 'mode-forum' && forumRegistry ? forumRegistry.read() : null, isOpenKey);
         case 'stickers':
-            return pageTabs({}, performanceGroupCounts(reader, perfExtras())) + renderStickerBrowser(reader.stickers, { editing: (asyncState && asyncState.stickerEdit) || '' });
+            return pageTabs(modeBadges) + renderStickerBrowser(reader.stickers, { editing: (asyncState && asyncState.stickerEdit) || '' });
         case 'style':
         case 'text':
         case 'ui-reader':
@@ -1211,6 +1235,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             const sources = { nai: 'IGS 内置 NAI', dbgen: '数据库生图插件', extension: '智绘姬', baibai: '柏宝绘' };
             const sizeOf = (value) => Object.keys(value && typeof value === 'object' ? value : {}).length;
             const status = {
+                mode: PLAY_MODE_LABELS[activePlayMode] || 'GAL模式',
                 style: dialogSkinLabel(reader.dialogSkin),
                 text: `${reader.fontSize}px`,
                 ui: reader.toolbarDock === 'float' ? '紧贴对话框' : '顶部固定',
@@ -1226,7 +1251,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             };
             const storage = (options.global || globalThis).localStorage;
             return renderDashboard({
-                presetBar: renderPerformancePresetBar(reader, { home: true, canUndo: Boolean(asyncState.perfPresetUndo), extraRows: openModeHtml() + renderWorldviewRow(worldviewAssets) + renderQualityRow(reader) }),
+                presetBar: renderPerformancePresetBar(reader, { home: true, canUndo: Boolean(asyncState.perfPresetUndo), extraRows: playModeHtml() + openModeHtml() + renderWorldviewRow(worldviewAssets) + renderQualityRow(reader) }),
                 rows: SETTINGS_CATEGORIES.filter(([id]) => id !== 'dash').map(([id, label]) => ({ id, label, status: status[id] || '' })),
                 recent: idx ? [] : loadSettingsRecent(storage),
             });

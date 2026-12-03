@@ -73,20 +73,21 @@ export const SCIFI_CHOICE_STYLE = [
 ].join('\n');
 
 const s = (value) => `calc(${value}px * var(--igs-hud-scale,1))`;
-const panel = (alpha) => `background:${SCIFI_EMITTER(0.8)} left bottom/100% 1px no-repeat,linear-gradient(180deg,${deep(alpha)},${deep(Number((alpha * 0.6).toFixed(2)))});border:0;border-radius:${s(2)};box-shadow:0 ${s(6)} ${s(14)} ${holo('.1')};`;
+const panel = (alpha) => `background:${SCIFI_CORNERS(7, 1.5)},${SCIFI_EMITTER(0.85)} left bottom/100% 1px no-repeat,${SCAN},linear-gradient(180deg,${deep(alpha)},${deep(Number((alpha * 0.72).toFixed(2)))});border:0;border-radius:0;box-shadow:inset 0 0 0 1px ${holo('.16')},0 ${s(6)} ${s(16)} ${holo('.12')};-webkit-backdrop-filter:none;backdrop-filter:none;`;
 
-// 状态栏零件：薄玻璃小牌、底边一道基座光、细线情绪签、头像外一圈光边、右下一颗菱形指示灯。
+// 状态栏零件：全息四角折线框 + 轻扫描线 + 底边基座光、准星前缀细线情绪签、头像外光环与菱形指示灯。
 export const SCIFI_HUD_THEME = Object.freeze({
     neutral: '#7d93aa',
-    panel: panel(0.5),
-    toast: `${panel(0.7)}color:${INK};text-shadow:0 0 6px ${holo('.4')};`,
+    panel: panel(0.64),
+    toast: `${panel(0.8)}color:${INK};text-shadow:0 0 6px ${holo('.4')};`,
     ink: INK,
-    emotion: `padding:0 ${s(8)};border:0;border-bottom:1px solid ${holo('.8')};border-radius:0;background:linear-gradient(0deg,${holo('.16')},${holo(0)});color:#c9f6ff;letter-spacing:.18em;text-shadow:0 0 6px ${holo('.6')};`,
+    emotion: `position:relative;padding:${s(1)} ${s(9)} ${s(1)} ${s(20)};border:0;border-bottom:1px solid ${holo('.8')};border-radius:0;background:linear-gradient(0deg,${holo('.18')},${holo('.03')});color:#c9f6ff;letter-spacing:.16em;text-shadow:0 0 6px ${holo('.6')};`,
+    emotionBefore: `content:"";position:absolute;left:${s(6)};top:50%;width:${s(9)};height:${s(9)};margin-top:${s(-4.5)};background:${holo(1)};-webkit-mask:${SCIFI_RETICLE_MASK} center/contain no-repeat;mask:${SCIFI_RETICLE_MASK} center/contain no-repeat;`,
     avatar: `filter:drop-shadow(0 0 1.5px ${holo(1)}) drop-shadow(0 0 5px ${holo('.5')});`,
     badge: `content:"";position:absolute;right:${s(-3)};bottom:${s(-3)};width:${s(7)};height:${s(7)};background:${holo(1)};transform:rotate(45deg);box-shadow:0 0 6px ${holo('.9')};`,
     placeholder: `background:linear-gradient(180deg,${deep('.5')},${deep('.75')});color:#9eeeff;`,
     placeholderSvg: 'fill:none;stroke:#9eeeff;stroke-width:1.3;',
-    track: `height:${s(3)};border:0;border-radius:0;background:${holo('.14')};`,
+    track: `height:${s(3.5)};border:0;border-radius:0;background:repeating-linear-gradient(90deg,transparent 0 ${s(10)},rgba(4,12,24,.55) ${s(10)} ${s(11)}),${holo('.16')};`,
     fill: `background:color-mix(in srgb,var(--igs-hud-fill-color) 85%,rgb(${HOLO})) !important;border-radius:0;box-shadow:0 0 6px ${holo('.6')};`,
     value: 'font-weight:600;letter-spacing:.06em;',
 });

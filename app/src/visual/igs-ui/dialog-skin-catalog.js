@@ -27,6 +27,7 @@ import { DIALOG_SKIN_HORROR_WARD } from './dialog-theme-horror-ward.js';
 import { DIALOG_SKIN_SCIFI_HOLO } from './dialog-theme-scifi.js';
 import { DIALOG_SKIN_WASTELAND_RUST } from './dialog-theme-wasteland.js';
 import { DIALOG_SKIN_YUME_KAWAII } from './dialog-theme-yume-kawaii.js';
+import { DIALOG_SKIN_BREAD_DIARY } from './dialog-theme-bread-diary.js';
 import { getDlcSkin, isDlcSkinId, listDlcSkins } from './dlc-skin-registry.js';
 
 // 对话框皮肤的显示名，顺序即设置页「对话框风格」下拉的顺序；主界面选世界观页的皮肤名也从这里取。
@@ -45,6 +46,7 @@ export const DIALOG_SKIN_CHOICES = Object.freeze([
     [DIALOG_SKIN_WUXIA_INK, '水墨武侠'],
     [DIALOG_SKIN_ADVENTURE_JOURNEY, '冒险旅途'],
     [DIALOG_SKIN_PLANT_COFFEE, '植物咖啡'],
+    [DIALOG_SKIN_BREAD_DIARY, '面包日记'],
     [DIALOG_SKIN_WARM_PICTUREBOOK, '温暖绘本'],
     [DIALOG_SKIN_FAIRY_TALE, '童话小镇'],
     [DIALOG_SKIN_DAY_MINIMAL, '日间简约'],

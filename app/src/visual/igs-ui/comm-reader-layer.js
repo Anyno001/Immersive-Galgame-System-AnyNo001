@@ -44,7 +44,7 @@ function ensureRoot(overlay) {
         + '<div class="scene-peek"><div class="bg-img"></div></div>'
         + '<div class="scene-tint"><div class="bg-img"></div></div>'
         + '<div class="app">'
-        + '<div class="scene-strip"><div class="scene-meta"><div class="scene-loc"></div><div class="scene-time"></div><button class="scene-fold" type="button">收起场景图</button></div>'
+        + '<div class="scene-strip"><div class="scene-meta"><div class="scene-loc"></div><div class="scene-sub"><span class="scene-time"></span><button class="scene-fold" type="button" title="收起场景图" aria-label="收起场景图"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg></button></div></div>'
         + '<div class="scene-card" title="点击放大查看当前场景"><div class="sc-frame"><span class="sc-tape"></span><span class="sc-badge">CAM 01</span><div class="sc-photo"><img alt="" loading="lazy" draggable="false"></div><div class="sc-wide-cap"><span class="sc-wloc"></span><span class="sc-wtime"></span></div></div></div></div>'
         + '<div class="scroll"><div class="list"></div></div></div>';
     layer.insertBefore(root, layer.firstChild);
@@ -59,13 +59,15 @@ function bindRoot(overlay, root) {
         if (!target) return;
         const viewer = target.closest('.igs-cm-viewer');
         if (viewer) { event.stopPropagation(); viewer.remove(); return; }
-        const foldBtn = target.closest('.scene-fold');
+        const foldBtn = target.closest('.scene-fold') || (target.closest('.scene-strip.collapsed .scene-meta') ? root.querySelector('.scene-fold') : null);
         if (foldBtn) {
             event.stopPropagation();
             const strip = root.querySelector('.scene-strip');
             if (strip) {
                 const collapsed = strip.classList.toggle('collapsed');
-                foldBtn.textContent = collapsed ? '展开场景图' : '收起场景图';
+                const label = collapsed ? '展开场景图' : '收起场景图';
+                foldBtn.title = label;
+                foldBtn.setAttribute('aria-label', label);
             }
             return;
         }

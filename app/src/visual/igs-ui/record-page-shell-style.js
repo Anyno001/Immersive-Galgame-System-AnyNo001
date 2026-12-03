@@ -1,6 +1,6 @@
 import {
-    IGS_UI_BLUR, IGS_UI_FILL, IGS_UI_PANE, IGS_UI_PANE_EDGE, IGS_UI_FONT_SANS, IGS_UI_FONT_SERIF, IGS_UI_INK, IGS_UI_NIGHT_RGB,
-    IGS_UI_LIQUID_KEYFRAMES, IGS_UI_RADIUS, IGS_UI_WARM, igsUiLiquidRule,
+    IGS_UI_FILL, IGS_UI_PANE, IGS_UI_PANE_EDGE, IGS_UI_FONT_SANS, IGS_UI_FONT_SERIF, IGS_UI_INK, IGS_UI_NIGHT_RGB,
+    IGS_UI_RADIUS, IGS_UI_WARM, igsUiLiquidRule,
 } from '../../styles/ui-material.js';
 import { SETTINGS_THEME_BASE, SETTINGS_THEME_OPTIONS, getSettingsThemePalette } from './settings-theme.js';
 
@@ -44,7 +44,7 @@ export const RECORD_PAGE_SHELL_STYLE_TEXT = `
   --igs-rp-radius-s:${IGS_UI_RADIUS.small};
   --igs-rp-radius-m:${IGS_UI_RADIUS.control};
   --igs-rp-radius-l:${IGS_UI_RADIUS.card};
-  --igs-rp-blur:${IGS_UI_BLUR};
+  --igs-rp-blur:none;
   --igs-rp-font-ui:${IGS_UI_FONT_SANS};
   --igs-rp-font-body:${IGS_UI_FONT_SERIF};
   --igs-rp-title-size:16px;
@@ -67,15 +67,13 @@ ${RECORD_THEME_RULES}
 #igs-record-panel .igs-rp-page::before{
   content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
   background:var(--igs-rp-lift),var(--igs-rp-backdrop);
-  -webkit-backdrop-filter:${IGS_UI_BLUR};backdrop-filter:${IGS_UI_BLUR};
+  -webkit-backdrop-filter:none;backdrop-filter:none;
 }
 #igs-record-panel{--igs-ui-caustic-size:900px;}
 ${igsUiLiquidRule('#igs-record-panel .igs-rp-page::after', .2, { tile: true, tint: 'var(--igs-rp-ripple)' })}
-#igs-record-panel .igs-rp-page::after{opacity:calc(var(--igs-rp-ripple-opacity) / 3);}
-${IGS_UI_LIQUID_KEYFRAMES}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  #igs-record-panel .igs-rp-page::before{background:var(--igs-rp-lift),var(--igs-rp-backdrop-solid);}
-}
+#igs-record-panel .igs-rp-page::after{opacity:calc(var(--igs-rp-ripple-opacity) / 3);animation:none;will-change:auto;}
+#igs-overlay[data-igs-quality="low"] #igs-record-panel .igs-rp-page::before{background:var(--igs-rp-lift),var(--igs-rp-backdrop-solid);}
+#igs-overlay[data-igs-quality="low"] #igs-record-panel .igs-rp-page::after{display:none;}
 @media (prefers-reduced-transparency:reduce){
   #igs-record-panel .igs-rp-page::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--igs-rp-lift),var(--igs-rp-backdrop-solid);}
   #igs-record-panel{--igs-rp-pane:var(--igs-rp-solid);--igs-rp-reading:var(--igs-rp-solid);}

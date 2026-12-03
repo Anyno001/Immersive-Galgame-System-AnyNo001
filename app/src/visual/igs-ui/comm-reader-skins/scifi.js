@@ -30,10 +30,10 @@ export const css = `/* ========== 科幻：冷青蓝、细线、四角折线、�
 :root[data-skin="scifi"] .pic::after{background:#c9f6ff}
 :root[data-skin="scifi"] .menu{border-radius:6px}
 
-/* 折叠键：终端开关，等宽小字「[+] 展开 / [−] 收起」，青色浅底，不描边 */
+/* 折叠键：终端开关，纯符号「[+] / [−]」，青色浅底，不描边 */
 :root[data-skin="scifi"] .noise>button svg,:root[data-skin="scifi"] .hes button i{display:none}
-:root[data-skin="scifi"] .noise>button::after,:root[data-skin="scifi"] .hes button::after{content:"[+] 展开";margin-left:4px;padding:4px 8px;background:rgba(120,232,255,.12);color:#9fefff;font:600 10px/1 var(--font-sys);letter-spacing:.1em}
-:root[data-skin="scifi"] .noise.open>button::after,:root[data-skin="scifi"] .hes.open button::after{content:"[−] 收起"}
+:root[data-skin="scifi"] .noise>button::after,:root[data-skin="scifi"] .hes button::after{content:"[+]";margin-left:4px;padding:3px 6px;background:rgba(120,232,255,.12);color:#9fefff;font:600 10px/1 var(--font-sys);letter-spacing:.06em}
+:root[data-skin="scifi"] .noise.open>button::after,:root[data-skin="scifi"] .hes.open button::after{content:"[−]"}
 `;
 
 /* 以下素材原样取自 IGS 对话框皮肤源文件（科幻：dialog-theme-scifi.js；魔法星夜：dialog-theme-css-skins.js），只做挂载位置调整 */

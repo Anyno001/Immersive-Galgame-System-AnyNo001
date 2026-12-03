@@ -51,11 +51,11 @@ const FRAMES = {
     },
     'warm-picturebook': {
         mention: '#2c7a70',
-        ink: '#4f4a45',
-        card: 'background:#f1ede9;border:2px solid #4f4a45;border-radius:14px;box-shadow:inset 0 -6px 0 #55514b,0 2px 0 rgba(79,74,69,.18);padding-bottom:14px;',
+        ink: 'var(--wp-ink,#4f4a45)',
+        card: 'background:var(--wp-paper,#f1ede9);border:2px solid var(--wp-border,#4f4a45);border-radius:14px;box-shadow:inset 0 -6px 0 var(--wp-spine,#55514b),0 2px 0 var(--wp-shadow,rgba(79,74,69,.18));padding-bottom:14px;',
         before: 'left:14px;bottom:0;width:26px;height:6px;border-radius:3px 3px 0 0;',
-        icon: 'background:repeating-linear-gradient(135deg,#e7e1da 0 4px,#ded7cf 4px 8px);border-radius:10px;box-shadow:inset 0 0 0 1.5px #4f4a45;color:#4f4a45;',
-        desc: 'color:#6c655e;opacity:1;',
+        icon: 'background:repeating-linear-gradient(135deg,var(--wp-ph-a,#e7e1da) 0 4px,var(--wp-ph-b,#ded7cf) 4px 8px);border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--wp-border,#4f4a45);color:var(--wp-ink,#4f4a45);',
+        desc: 'color:var(--wp-desc,#6c655e);opacity:1;',
     },
     'elegant-european': {
         mention: '#c9b8ff',

@@ -94,7 +94,8 @@ import { floorKeyOf } from '../../media/illustration-store.js';
 import { cgEntryFromPhoto } from '../../media/cg-library.js';
 import { normalizeMoodGroups, resolveMoodGroup } from '../../scene/mood-groups.js';
 
-import { getOriginalReaderHtml, getOriginalReaderSource, getOriginalReaderStyleText, ORIGINAL_READER_REQUIRED_SELECTORS, ORIGINAL_READER_STYLE_CONTRACT } from './original-reader-source.js';
+import { getCoreReaderStyleText, getOriginalReaderHtml, getOriginalReaderSource, ORIGINAL_READER_REQUIRED_SELECTORS, ORIGINAL_READER_STYLE_CONTRACT } from './original-reader-source.js';
+import { ensureReaderFeatureStyle, syncReaderFeatureStyles } from './reader-lazy-styles.js';
 import { SETTINGS_CATEGORIES, categoryOfPage, currentSettingsPage, openSettingsPage } from './settings-pages.js';
 import { normalizeSettingsTheme } from './settings-theme.js';
 import { DEFAULT_IMAGE_API, DIALOG_FONT_OPTIONS, DEFAULT_PINNED_TOOLBAR_BUTTONS, DEFAULT_SCENE_PROMPT_RULE, normalizeScenePromptRule, PROMPT_RULE_OUTFIT_HINT, scenePromptRuleOutfitHint, READER_SETTINGS_SCHEMA_VERSION, SETTINGS_PANEL_REQUIRED_SELECTORS, SETTINGS_PANEL_TAB_CONTRACT, TOOLBAR_ACTIONS, VN_THEME_PRESETS } from './reader-host-constants.js';
@@ -200,6 +201,37 @@ const logWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // 盖住舞台的面板（地图、资料、战斗、卡组构筑）同一时刻只开一个。
 const anyPanelOpen = (dom) => Boolean(dom && (dom.mapController?.isOpen() || dom.recordController?.isOpen()
     || dom.combatController?.isOpen() || dom.combatDeckController?.isOpen() || dom.originPageController?.isOpen() || dom.heroManualModal?.isOpen()));
+
+const systemRoleKeyCache = new WeakMap();
+const live2dBindingsKeyCache = new WeakMap();
+
+function systemRolePrepareKey(systemRole) {
+    if (!systemRole || typeof systemRole !== 'object') return '';
+    let key = systemRoleKeyCache.get(systemRole);
+    if (key === undefined) {
+        key = JSON.stringify(systemRole);
+        systemRoleKeyCache.set(systemRole, key);
+    }
+    return key;
+}
+
+function live2dBindingsPrepareKey(bindings) {
+    if (!bindings || typeof bindings !== 'object') return '';
+    let key = live2dBindingsKeyCache.get(bindings);
+    if (key === undefined) {
+        key = Object.keys(bindings).join('\0');
+        live2dBindingsKeyCache.set(bindings, key);
+    }
+    return key;
+}
+
+function clonePageFx(fx) {
+    if (!fx || typeof fx !== 'object') return {};
+    return {
+        ...fx,
+        items: Array.isArray(fx.items) ? fx.items.map((item) => (item && typeof item === 'object' ? { ...item } : item)) : fx.items,
+    };
+}
 
 // 翻页时设置没变就复用上次整理好的阅读器设置：每次整份深拷贝再跑几十项整理，是翻页最大的一块 JS 开销。
 // 存储配置是共享只读的，改设置会换新引用，按引用判断即可。返回浅拷贝：调用方只改顶层字段，下层对象只读。
@@ -368,7 +400,11 @@ export function createIgsReaderHost(options = {}) {
             if (result && result.openPanel === 'build') {
                 const current = state.activeReader;
                 const overlay = current?.dom?.overlay;
-                if (overlay && current.dom.combatDeckController && combatBattleOn(current.snapshot?.readerSettings?.combatExpansion) && !anyPanelOpen(current.dom)) current.dom.combatDeckController.open(overlay, { build: result.name });
+                if (overlay && current.dom.combatDeckController && combatBattleOn(current.snapshot?.readerSettings?.combatExpansion) && !anyPanelOpen(current.dom)) {
+                    ensureReaderFeatureStyle(overlay.ownerDocument, 'panels');
+                    ensureReaderFeatureStyle(overlay.ownerDocument, 'combat-deck');
+                    current.dom.combatDeckController.open(overlay, { build: result.name });
+                }
             }
         },
     });
@@ -2657,13 +2693,17 @@ export function createIgsReaderHost(options = {}) {
                 arrow?.setAttribute('aria-expanded', 'false');
                 arrow?.focus?.();
             }
+            if (normalizedAction === 'combat') {
+                ensureReaderFeatureStyle(overlay.ownerDocument, 'panels');
+                ensureReaderFeatureStyle(overlay.ownerDocument, 'combat-deck');
+                return current.dom.combatDeckController.open(overlay);
+            }
+            ensureReaderFeatureStyle(overlay.ownerDocument, 'panels');
             return normalizedAction === 'map'
                 ? current.dom.mapController.open(overlay, settings, current.snapshot?.content?.sceneLocation, current.snapshot?.content?.sceneTime, current.snapshot?.content?.sceneWeather)
-                : normalizedAction === 'combat'
-                    ? current.dom.combatDeckController.open(overlay)
-                    : normalizedAction === 'origin'
-                        ? current.dom.originPageController.open(overlay)
-                        : current.dom.recordController.open(overlay, settings, normalizedAction);
+                : normalizedAction === 'origin'
+                    ? current.dom.originPageController.open(overlay)
+                    : current.dom.recordController.open(overlay, settings, normalizedAction);
         }
         if (normalizedAction === 'toggle-status-hud') {
             return state.activeReader.controller.toggleStatusHud();
@@ -2742,6 +2782,8 @@ export function createIgsReaderHost(options = {}) {
             if (anyPanelOpen(current.dom)) return { ok: false, reason: 'panel-open' };
             const overlay = current.dom?.overlay;
             if (!overlay || !current.dom?.combatDeckController) return { ok: false, reason: 'combat-entry-missing' };
+            ensureReaderFeatureStyle(overlay.ownerDocument, 'panels');
+            ensureReaderFeatureStyle(overlay.ownerDocument, 'combat-deck');
             return current.dom.combatDeckController.open(overlay);
         }
         if (normalizedAction === 'combat-resume') return resumeCombatFromReader();
@@ -3148,6 +3190,7 @@ export function createIgsReaderHost(options = {}) {
         const overlay = current && current.dom && current.dom.overlay;
         if (!overlay || !overlay.ownerDocument) return { ok: false, reason: 'reader-not-open' };
         if (turnIndexPanel && turnIndexPanel.isOpen()) return turnIndexPanel.close();
+        ensureReaderFeatureStyle(overlay.ownerDocument, 'panels');
         // 等待期间打开、点击时宿主仍在生成才按历史阅读处理；回复写完后目录还开着时，点「最新」照常读最新楼。
         const waitingNow = () => fromWait && !streamObserver.hasGenerationSettled();
         turnIndexPanel = createTurnIndexPanel(overlay.ownerDocument, {
@@ -4421,6 +4464,7 @@ ${row.key}`;
         const current = state.activeReader;
         const overlay = current && current.dom && current.dom.overlay;
         if (!overlay || !overlay.ownerDocument || !options.cgGallery) return { ok: false, reason: 'cg-gallery-unavailable' };
+        ensureReaderFeatureStyle(overlay.ownerDocument, 'panels');
         const panel = createCgGalleryPanel(overlay.ownerDocument, {
             service: options.cgGallery,
             storage: (options.global || globalThis).localStorage,
@@ -5285,11 +5329,11 @@ ${row.key}`;
             scene.text, scene.formattedText, scene.speaker, payload.formattedText, payload.textSegments, payload.raw,
             payload.inheritedSceneState, payload.inheritedOutfits, payload.inheritedDread,
             payload.liveContext, payload.stormContext, payload.battleContext, readerSettings._sceneAssets,
-            JSON.stringify(readerSettings.systemRole), readerSettings.liveFx?.enabled === true,
-            JSON.stringify([readerSettings.liveFx?.darkAll, readerSettings.liveFx?.darkSkin, readerSettings.liveFx?.terminalTone]),
+            systemRolePrepareKey(readerSettings.systemRole), readerSettings.liveFx?.enabled === true,
+            readerSettings.liveFx?.darkAll, readerSettings.liveFx?.darkSkin, readerSettings.liveFx?.terminalTone,
             readerSettings.feedFx?.enabled === true, readerSettings.feedFx?.storm?.enabled !== false,
             readerSettings.cgHoldPages, userName, chatId,
-            JSON.stringify([readerSettings._live2d?.enabled, Object.keys(readerSettings._live2d?.bindings || {})]),
+            readerSettings._live2d?.enabled === true, live2dBindingsPrepareKey(readerSettings._live2d?.bindings),
         ], () => {
             // A matched exclusion must never be undone by stale scene/payload text.
             const enforceExcludedText = extracted.hasExcludedTextBlocks === true;
@@ -5443,7 +5487,7 @@ ${row.key}`;
         const { sceneStateForBg, sceneDread } = page;
         const inheritedSceneState = prepared.inheritedSceneState;
         const nsfwSpan = normalizeRomanceFxSettings(readerSettings.romanceFx).enabled ? page.nsfwSpan || null : null;
-        const pageFx = cloneData(page.fx);
+        const pageFx = clonePageFx(page.fx);
         decorateItemFx(pageFx, payload, segments, normalizedIndex, prepared, readerSettings);
         decorateGrowthFx(pageFx, payload, normalizedIndex, prepared, readerSettings);
         decorateCheckBadges(pageFx, payload, normalizedIndex, prepared, readerSettings);
@@ -5459,7 +5503,9 @@ ${row.key}`;
                 prepared.promiseRevision = tableData.revision;
                 prepared.promiseHistory = payload.promiseHistory;
             }
-            pageFx.promiseDue = cloneData(prepared.promiseDue);
+            pageFx.promiseDue = Array.isArray(prepared.promiseDue)
+                ? prepared.promiseDue.map((item) => (item && typeof item === 'object' ? { ...item } : item))
+                : prepared.promiseDue;
         }
         // 对手立绘：素材模式下按对手名取默认立绘，供遭遇演出与打对手的出招使用；找不到就不显示。
         const battleContext = payload.battleContext || null;
@@ -5949,7 +5995,8 @@ ${row.key}`;
         const doc = messageDoc || rootDoc;
         if (!doc) return null;
         bindImageCacheDocument(doc, options.media?.cache);
-        ensureStyleTag(doc, 'igs-overlay-style', getOriginalReaderStyleText());
+        ensureStyleTag(doc, 'igs-overlay-style', getCoreReaderStyleText());
+        syncReaderFeatureStyles(doc, snapshot);
         const existing = doc.getElementById('igs-overlay');
         if (existing) existing.remove();
 
@@ -6604,7 +6651,9 @@ ${row.key}`;
             }, 0);
         }
         const renderSnapshot = current.logReaderActive ? logRenderSnapshot(logSceneSnapshot(current, snapshot)) : snapshot;
-        if (current.dom.overlay) applyReaderSnapshotToDom(current.dom.overlay, renderSnapshot, current, {
+        if (current.dom.overlay) {
+            syncReaderFeatureStyles(current.dom.overlay.ownerDocument, renderSnapshot, current);
+            applyReaderSnapshotToDom(current.dom.overlay, renderSnapshot, current, {
             hasActiveSettings: () => Boolean(state.activeSettings),
             closeSettings,
             handleReaderAction,
@@ -6627,6 +6676,7 @@ ${row.key}`;
             onCgPortraitMove: (statusHud) => saveReaderSettingsPatch({ statusHud }),
             onLivePortraitMove: (liveFx) => saveReaderSettingsPatch({ liveFx }),
         });
+        }
         syncLogLayer(current, snapshot);
         syncScrubber(current, snapshot);
         // 首次挂载时阅读器可能还没量出尺寸：量出来后判断变了就补渲染一次（每次打开只补一次）。
@@ -6704,17 +6754,20 @@ ${row.key}`;
         const persisted = Boolean(floorEntry) && !panelOpen && sessionMatchesEntry(unfinishedCombatState(combatSession), floorEntry);
         probe.returnTag = probe.returnTag || persisted;
         const showTag = persisted ? floorEntry : entry && state.combatReturnKey === entry.key ? entry : null;
+        if (showTag) ensureReaderFeatureStyle(overlay.ownerDocument, 'combat-panel');
         syncCombatEntry(overlay, showTag, { skin, onOpen: () => openCombatPanel(current, showTag), onFail: (r) => notifyCombatOpenFail(r) });
         const prepared = snapshot[preparedFloorKey];
         const pageNow = prepared && prepared.pages ? prepared.pages[Number(snapshot.content && snapshot.content.currentIndex) || 0] : null;
         const launchable = Boolean(intimate) && combatSettings.intimate.launch && intimate.newRise && !intimate.fought && !intimate.ageBlocked && !intimate.launch
             && !floorEntry && !panelOpen && pageIsIntimateRise(pageNow);
+        if (launchable) ensureReaderFeatureStyle(overlay.ownerDocument, 'combat-panel');
         syncIntimateLaunch(overlay, launchable ? { skin, onLaunch: () => launchIntimate(current, snapshot, floor, Number(messageId)) } : null);
         // 悬浮「返回战斗」：有未打完的战斗、没有面板开着、原位置没有小标签时显示（小标签与它指向同一件事，不重复）。
         // 本楼有更晚的开战标签时，旧的未发送战斗会被新战斗顶替，不再提示返回。
         const unfinishedRaw = combatSettings.enabled && !showTag && !anyPanelOpen(current.dom)
             ? unfinishedCombatState(typeof options.getCombatSession === 'function' ? options.getCombatSession() : null) : null;
         const unfinished = unfinishedRaw && floorEntry && Number(floorEntry.messageId) > Number(unfinishedRaw.anchor.messageId) ? null : unfinishedRaw;
+        if (unfinished) ensureReaderFeatureStyle(overlay.ownerDocument, 'combat-panel');
         syncCombatResume(overlay, unfinished ? { kind: unfinished.kind, skin, onResume: () => resumeCombatFromReader() } : null);
         // 开战标签翻到末页即自动打开对阵界面（战斗与日常挑战相同）；只记成功打开的，地图、资料或构筑面板开着时不记，等下一次渲染再弹。
         // 设置页「返回战斗」：同一开战楼有未结束会话时，不论是否自动打开过、在哪一页，都直接续打（2 分钟内有效）。
@@ -6766,6 +6819,9 @@ ${row.key}`;
         const dom = current && current.dom;
         if (!dom || !dom.overlay || !entry) return { ok: false, reason: 'combat-entry-missing' };
         if (dom.mapController.isOpen() || dom.recordController.isOpen() || dom.combatDeckController?.isOpen() || dom.originPageController?.isOpen()) return { ok: false, reason: 'panel-open' };
+        ensureReaderFeatureStyle(dom.overlay.ownerDocument, 'panels');
+        ensureReaderFeatureStyle(dom.overlay.ownerDocument, 'combat-fx');
+        ensureReaderFeatureStyle(dom.overlay.ownerDocument, 'combat-panel');
         const menu = dom.overlay.querySelector?.('#igs-hud-record-menu');
         if (menu && !menu.hasAttribute('hidden')) menu.setAttribute('hidden', '');
         state.combatLastEntry = entry;
