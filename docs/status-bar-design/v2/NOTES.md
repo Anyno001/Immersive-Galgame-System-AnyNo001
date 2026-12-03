@@ -12,7 +12,7 @@
 | `contrast.js` | 在页面里读 color-mix 的真实计算值，按 WCAG 2 公式核算对比度 |
 | `avatars.local.js` | 私人立绘的 file:/// 绝对路径引用，被 `.gitignore` 的 `*.local.js` 忽略；缺失时自动退回首字占位 |
 
-截图脚本放在仓库外：`G:\奶龙Code\gal\演出版面审查截图\status-bar\v2\shot.mjs`。用法是 `node shot.mjs a final 深色默认 浅色纸感`，加环境变量 `CONTRAST=1` 会顺带输出对比度表。
+截图脚本放在仓库外：`<外部截图目录>/status-bar/v2/shot.mjs`。用法是 `node shot.mjs a final 深色默认 浅色纸感`，加环境变量 `CONTRAST=1` 会顺带输出对比度表。
 
 ## 1. 三套共用的规则
 

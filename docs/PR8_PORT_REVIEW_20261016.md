@@ -196,7 +196,7 @@
 
 ## 交付现场与未验证边界
 
-- 代码交付目录：`/Users/liuzhenhua/PycharmProjects/NovelAI-PC-Clean-v0.23.7-20260918/Immersive-Galgame-System-AnyNo001`，即用户最初指定的原项目。PR 功能、当前优化适配、文档与已构建 dist 已全部放回这里；初次迁入的 180 个文件逐一核对 SHA-256；本轮迁移补全继续在同一原目录修改。原有 17 个 WebP、`app/scripts/build-loader.js` 与未跟踪的 0.36.66 loader 共 19 项本地文件哈希保持。
+- 代码交付目录：`<local-repo>/Immersive-Galgame-System-AnyNo001`，即用户最初指定的原项目。PR 功能、当前优化适配、文档与已构建 dist 已全部放回这里；初次迁入的 180 个文件逐一核对 SHA-256；本轮迁移补全继续在同一原目录修改。原有 17 个 WebP、`app/scripts/build-loader.js` 与未跟踪的 0.36.66 loader 共 19 项本地文件哈希保持。
 - 当前分支仍为原项目的 `merge/main-with-local-v03511`，HEAD 仍是 `7d86952d`；程序和本地 dist 为 0.36.88。源码、文档与产物均为该原目录中的未提交改动，不依赖额外目录。审核期间创建的额外工作目录与临时分支已删除。
 - 没有暂存、提交、推送、创建标签、合并 PR 或向 PR 发布评论。用户明确要求本轮自行本地验证，覆盖仓库中自动提交/推送的默认规则。
 - 没有生成或发布指向不存在 0.36.88 标签的 loader；已有远程 loader 不会自动加载本地工作树。
