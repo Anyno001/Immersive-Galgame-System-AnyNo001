@@ -116,6 +116,9 @@ export function commPlanOf(rows, ctx = {}) {
     const selfNames = new Set((Array.isArray(ctx.userNames) ? ctx.userNames : []).map((x) => norm(x)).filter(Boolean));
     // 说话人换了（我方 / 对方 / 另一个对方）就隔开一点，我方的话用 me 卡。
     let lastWho = '';
+    // 对方不止一个人时，每个人的第一张卡上方带名字，免得连成一块分不出谁在说。
+    const others = new Set(list.filter((r) => r.kind === 'dialogue' && !(r.user || selfNames.has(norm(r.speaker)) || selfNames.has(norm(r.key)))).map((r) => String(r.key || r.speaker || '')).filter(Boolean));
+    const multi = others.size > 1;
     list.forEach((row, i) => {
         tags.forEach((tag, k) => {
             if (used.has(k) || tag.pos >= at[i]) return;
@@ -132,6 +135,7 @@ export function commPlanOf(rows, ctx = {}) {
             const me = Boolean(row.user || selfNames.has(norm(row.speaker)) || selfNames.has(norm(row.key)));
             const who = me ? '[我方]' : String(row.key || row.speaker || '');
             if (lastWho && who !== lastWho) byRow[i].push({ t: 'mgap', row: i });
+            if (multi && !me && who !== lastWho && row.speaker) byRow[i].push({ t: 'who', text: String(row.speaker), row: i });
             lastWho = who;
             byRow[i].push({ ...item, me, row: i });
         } else byRow[i].push({ ...item, row: i });

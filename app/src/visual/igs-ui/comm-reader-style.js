@@ -42,6 +42,7 @@ ${R} .list{margin-top:auto;display:flex;flex-direction:column;gap:var(--gap);pad
 ${R} .card{position:relative;padding:var(--card-pad);border:var(--card-bd) solid transparent;border-radius:var(--radius);background:var(--card);color:var(--card-ink);font-size:var(--fs);line-height:var(--lh);letter-spacing:var(--ls);text-align:left;word-break:break-word;overflow-wrap:anywhere;cursor:default;}
 ${R} .card .hide{visibility:hidden;}
 ${R} .mgap{height:8px;flex:none;}
+${R} .who{margin:2px 4px -3px;font-size:var(--fs-xs);letter-spacing:.08em;color:var(--muted);font-family:var(--font-sys,inherit);}
 ${R} .card.me{background:var(--me-card,var(--card));color:var(--me-ink,var(--card-ink));}
 ${R} .noise.opts .raw .choices{margin:6px 0 2px;justify-content:flex-start;}
 ${R} .card.photo,${R}[data-skin] .card.photo{padding:6px;}

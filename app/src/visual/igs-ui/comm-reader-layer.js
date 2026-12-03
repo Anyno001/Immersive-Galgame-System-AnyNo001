@@ -183,6 +183,7 @@ function itemNode(doc, item, view) {
             return c;
         }
         case 'mgap': return el(doc, 'div', 'mgap');
+        case 'who': return el(doc, 'div', 'who', item.text);
         case 'mine': return el(doc, 'div', 'card me', stripTextFxMarkup(item.text));
         case 'choices': return choicesNode(doc, item, T);
         default: return el(doc, 'div', item.me ? 'card me' : 'card', stripTextFxMarkup(item.text));
@@ -246,7 +247,7 @@ function revealRow(overlay, root, list, items, view) {
             if (st.sound && item.t === 'photo' && view.onPop && !job.skip) view.onPop(item);
             scrollEnd(root);
             if (item.t === 'time' && st.wait && !calm) await sleep(item.waitMs);
-            else if (!instant) await sleep(item.t === 'choices' ? 200 : 500 * k);
+            else if (!instant && item.t !== 'who') await sleep(item.t === 'choices' ? 200 : 500 * k);
         }
     };
     return run().then(() => { if (s.reveal && s.reveal.finish === finish) s.reveal = null; scrollEnd(root); });
