@@ -121,14 +121,15 @@ const COMM_SKIN_INPUT = Object.freeze({
     adventure: ['#2a3140', '#cfc5ae', '#bfa46c', '#1b2230', '0'],
     ward: ['#0f1518', '#8597a0', '#e4e9e9', '#101416', '0'],
     monitor: ['#171c20', '#cfd5d2', '#dfe3e0', '#101315', '0'],
+    scifi: ['#14263a', '#e8fbff', '#c9f6ff', '#06222e', '3px'],
 });
 function commSkinInput(name) {
     const c = COMM_SKIN_INPUT[name];
     if (!c) return '';
     const D = `${ON} #igs-dialog-layer .igs-dialog`;
-    return `${D} .igs-input{background:${c[0]}!important;color:${c[1]}!important;border-radius:${c[4]}!important;}
+    return `${D} .igs-input{background:${c[0]}!important;color:${c[1]}!important;border-radius:${c[4]}!important;border:0!important;box-shadow:none!important;background-image:none!important;}
 ${D} .igs-input::placeholder{color:${c[1]}!important;opacity:.6;}
-${D} .igs-send-btn{background:${c[2]}!important;color:${c[3]}!important;border-radius:${c[4]}!important;}
+${D} .igs-send-btn{background:${c[2]}!important;color:${c[3]}!important;border-radius:${c[4]}!important;border:0!important;box-shadow:none!important;background-image:none!important;}
 ${D} .igs-send-btn :is(svg,path){color:${c[3]}!important;}`;
 }
 
