@@ -228,8 +228,8 @@ export function createTavernHelperAdapter(globalObject = globalThis.window || gl
                 return result.ok ? settled() : result;
             }, { global: globalObject, initialDelayMs: 500, observe: observed, passiveObservation: true,
                 waitFor: () => ({ message: dispatched
-                    ? '消息已交给酒馆，正在读取原消息的发送回执；确认后自动继续，本条消息保持单次发送。'
-                    : '酒馆发送入口暂未就绪，正在读取输入框与发送按钮状态；就绪后自动发送已输入的内容。' }),
+                    ? '消息已提交给酒馆，正在等待发送确认（不会重复发送）…'
+                    : '酒馆输入框暂未就绪，就绪后将自动发送你的消息…' }),
                 isActive: () => { const current = getSillyTavernContext(globalObject);
                     return (current?.getCurrentChatId?.() ?? current?.chatId) === chatId; } });
         },

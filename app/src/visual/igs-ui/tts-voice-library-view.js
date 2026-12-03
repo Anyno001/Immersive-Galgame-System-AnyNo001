@@ -47,7 +47,7 @@ export function renderTtsVoiceLibrary(source, api, { fetchable = false, message 
     const full = entries.length >= TTS_VOICE_MAX ? ' disabled' : '';
     const action = (name, label, attrs = '') => `<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="${name}"${attrs}>${label}</button>`;
     const actions = action(`tts-voice-add:${source}`, '添加声音', full) + action(`tts-voice-batch:${source}`, '批量识别', full)
-        + (fetchable ? action(source === 'api' ? 'tts-fetch-voices' : 'tts-fetch-voices-narrator', '获取音色列表') : '')
+        + (fetchable ? action(source === 'api' ? 'tts-fetch-voices' : 'tts-fetch-voices-narrator', '获取声音列表') : '')
         + (picked || entries.length > 1 ? action(`tts-voice-select:${source}`, picked ? '完成' : '多选') : '');
     const batchBox = batch?.open
         ? `<textarea data-tts-batch="${source}" aria-label="批量识别声音" placeholder="每行一个声音：名称 ID、名称：ID、Fish 网址，或 JSON 列表">${esc(batch.text || '')}</textarea>`

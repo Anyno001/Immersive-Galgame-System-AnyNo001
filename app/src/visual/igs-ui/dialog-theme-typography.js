@@ -141,6 +141,30 @@ const REFERENCE_DIALOG_TYPOGRAPHY = Object.freeze({
         thoughtColor: '#b8c3ff',
         narrationColor: '#c9c7dd',
     }),
+    // 浮光画笺：姓名用新致宋衬线，正文细黑清晰耐看，心里话转清冽强调色，旁白略淡一档。
+    'luminous-folio': Object.freeze({
+        nameAlign: 'left',
+        nameFont: DIALOG_FONT_NEO_ZHISONG,
+        textFont: DIALOG_FONT_NEO_XIHEI,
+        thoughtFont: DIALOG_FONT_NEO_ZHISONG,
+        narrationFont: DIALOG_FONT_NEO_ZHISONG,
+        nameColor: '#1b202a',
+        textColor: '#1b202a',
+        thoughtColor: '#3b5a94',
+        narrationColor: '#464e61',
+    }),
+    // 香槟星昼：大厂纯冷近黑纱底，姓名用新致宋衬线纯白，正文细黑清亮，心里话文楷浅香槟，旁白清灰。
+    'champagne-star': Object.freeze({
+        nameAlign: 'left',
+        nameFont: DIALOG_FONT_NEO_ZHISONG,
+        textFont: DIALOG_FONT_NEO_XIHEI,
+        thoughtFont: DIALOG_FONT_WENKAI,
+        narrationFont: DIALOG_FONT_NEO_XIHEI,
+        nameColor: '#ffffff',
+        textColor: '#f5f6f8',
+        thoughtColor: '#ece0c7',
+        narrationColor: '#c4c8d2',
+    }),
     // 深海人鱼：珠光白，内心独白取淡海蓝，旁白再淡一层；姓名同星夜用纤细的 Cormorant 衬线。
     'mermaid-deep': Object.freeze({
         nameAlign: 'left',

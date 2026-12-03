@@ -133,8 +133,8 @@ export function renderPromptEntryFields(sceneAssets, { reader = {}, report = nul
     const rows = PROMPT_ENTRY_KEYS.map((key) => entryRow(key, entries[key], { ...ctx, open: open(key) })).join('');
     const fixed = FIXED_KEYS.map((key) => fixedRow(key, { ...ctx, open: open(key) })).join('');
     // 只露两个开关；写法、复制全部与条目列表收进折叠。
-    const head = `<div class="igs-settings-row igs-switch-stack">${checkbox(`${FX}.inject`, fx.inject, '使用内置演出规则')}${checkbox(`${FX}.resident`, fx.resident, '全量常驻（更耗费用，默认关）')}</div>`;
-    const inner = field(`${FX}.style`, '写法', segmentedInput(`${FX}.style`, fx.style, [['detailed', '详细'], ['compact', '精简']], '写法'))
+    const head = `<div class="igs-settings-row igs-switch-stack">${checkbox(`${FX}.inject`, fx.inject, '使用内置演出规则')}${checkbox(`${FX}.resident`, fx.resident, '全量常驻（更耗 Token，默认关）')}</div>`;
+    const inner = field(`${FX}.style`, '规则详略', segmentedInput(`${FX}.style`, fx.style, [['detailed', '详细'], ['compact', '精简']], '规则详略'))
         + '<div class="igs-settings-row"><button type="button" class="igs-settings-action" data-action="fx-prompts-copy-all">复制全部</button></div>'
         + '<div class="igs-source-filter-note">展开后可设常驻、关键词、注入位置与正文，未修改即为默认。</div>'
         + rows

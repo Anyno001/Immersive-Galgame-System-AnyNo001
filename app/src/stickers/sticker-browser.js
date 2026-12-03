@@ -136,5 +136,5 @@ export function renderStickerBrowser(stickerSettings, { editing = '' } = {}) {
         }).join('');
         return `<div class="igs-sticker-set"><div class="igs-sticker-set-title">${esc(view.set.name)}（${view.pool.length}）</div>${groups}</div>`;
     }).join('');
-    return `<div class="igs-settings-section"><div class="igs-source-filter-note">点击图片可修改情绪与描述、停用或启用、恢复默认。已停用的图不会被选用；某个情绪的图全部停用后，AI使用该情绪时不显示图片。未分类的图不会被情绪名挑中，只能被画面描述匹配到。</div>${sets}</div>`;
+    return `<div class="igs-settings-section"><div class="igs-source-filter-note">点击图片可修改情绪与描述、停用或启用、恢复默认。已停用的图不会被选用；某个情绪的图全部停用后，AI 使用该情绪时不显示图片。未分类的图不会被情绪名挑中，只能被画面描述匹配到。</div>${sets}</div>`;
 }

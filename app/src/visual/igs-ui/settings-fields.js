@@ -204,7 +204,7 @@ export function renderChatShowSettings(settings, options = {}) {
     const contactList = `<div class="igs-settings-field"><span>联系人</span><div class="igs-chat-contacts">${contacts || '<div class="igs-scene-empty">暂无联系人</div>'}<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="chat-show-add-contact">添加</button></div></div>`;
     const promptDraft = typeof options.promptDraft === 'string' ? options.promptDraft : (s.promptRule || CHAT_SHOW_PROMPT_RULE);
     const promptStatus = options.promptStatus || (s.promptRule ? '正在使用自定义提示词。' : '正在使用默认提示词。');
-    const promptField = `<div class="igs-settings-field"><span>线上交流规则（启用后随消息发送至AI）</span><textarea class="igs-chat-prompt" data-chat-prompt-draft="1" aria-label="线上交流规则" placeholder="聊天标签规则...">${esc(promptDraft)}</textarea><div class="igs-chat-prompt-actions"><button type="button" class="igs-settings-action igs-settings-inline-action" data-action="chat-show-save-prompt">保存</button><button type="button" class="igs-settings-action igs-settings-inline-action" data-action="chat-show-reset-prompt">恢复默认</button></div><div class="igs-settings-result" data-result="chat-prompt">${esc(promptStatus)}</div></div>`;
+    const promptField = `<div class="igs-settings-field"><span>线上交流规则（启用后随消息发送至 AI）</span><textarea class="igs-chat-prompt" data-chat-prompt-draft="1" aria-label="线上交流规则" placeholder="聊天标签规则...">${esc(promptDraft)}</textarea><div class="igs-chat-prompt-actions"><button type="button" class="igs-settings-action igs-settings-inline-action" data-action="chat-show-save-prompt">保存</button><button type="button" class="igs-settings-action igs-settings-inline-action" data-action="chat-show-reset-prompt">恢复默认</button></div><div class="igs-settings-result" data-result="chat-prompt">${esc(promptStatus)}</div></div>`;
     return `<div class="igs-settings-sub igs-chat-show-settings">${grid}${toggles}${contactList}${promptField}</div>`;
 }
 
@@ -285,7 +285,7 @@ export function renderCustomFontManager(fonts, message = '') {
     return `<div class="igs-custom-fonts">
         ${rows}
         <div class="igs-settings-row"><button class="igs-settings-action igs-custom-font-upload" data-action="custom-font-upload" type="button">上传字体</button></div>
-        <div class="igs-source-filter-note">支持ttf/otf/woff/woff2，单个≤32MB</div>
+        <div class="igs-source-filter-note">支持 ttf / otf / woff / woff2，单个 ≤ 32 MB</div>
         ${message ? `<div class="igs-settings-result" data-result="custom-font">${esc(message)}</div>` : ''}
     </div>`;
 }
@@ -319,7 +319,7 @@ export function renderSceneAssetList(scenes, options = {}) {
         const timesOpen = expandedSlots.has('times\x00' + sceneName);
         const weatherCount = timeEntries.reduce((sum, [, timeVal]) => sum + Object.keys((timeVal && typeof timeVal === 'object' && timeVal.weathers) || {}).length, 0);
         const timesToggle = timeEntries.length
-            ? `<button type="button" class="igs-scene-times-toggle" data-action="scene-toggle-times:${encSeg(sceneName)}" aria-expanded="${timesOpen}">${timeEntries.length}个时间${weatherCount ? ` · ${weatherCount}个天气` : ''}</button>`
+            ? `<button type="button" class="igs-scene-times-toggle" data-action="scene-toggle-times:${encSeg(sceneName)}" aria-expanded="${timesOpen}">${timeEntries.length} 个时间${weatherCount ? ` · ${weatherCount} 个天气` : ''}</button>`
             : '';
         const timeRows = !timesOpen ? '' : timeEntries.map(([timeName, timeVal]) => {
             const timeObj = typeof timeVal === 'string' ? { url: timeVal, weathers: {} } : (timeVal || { url: '', weathers: {} });
@@ -396,7 +396,7 @@ function sceneUrlField(url, attrs, inExpansion = false) {
     const raw = String(url || '').trim();
     if (storedImageId(raw)) return '';
     const cls = inExpansion ? 'igs-scene-url-input igs-scene-url-expanded' : `igs-scene-url-input${raw ? ' is-filled' : ''}`;
-    return `<input class="${cls}" ${attrs} value="${esc(raw)}" placeholder="URL或data:image/...">`;
+    return `<input class="${cls}" ${attrs} value="${esc(raw)}" placeholder="URL 或 data:image/...">`;
 }
 
 function shownAssetUrl(url, resolveUrl) {
@@ -481,7 +481,7 @@ export function renderCharacterAssetList(characters, options = {}) {
         const avatarPreview = avatarSrc
             ? `<img loading="lazy" decoding="async" class="igs-status-avatar-thumb" src="${esc(avatarSrc)}" alt="" onerror="this.classList.add('igs-sprite-thumb-broken')">`
             : `<span class="igs-status-avatar-thumb igs-status-avatar-empty" aria-hidden="true">${STATUS_AVATAR_PLACEHOLDER_SVG}</span>`;
-        const avatarHtml = `<div class="igs-char-info-value igs-status-avatar-row"><input class="igs-scene-url-input igs-status-avatar-url" data-status-avatar-char="${esc(charName)}" value="${avatarStored ? '' : esc(avatarUrl)}" placeholder="${avatarStored ? '已上传到本机，也可改填https://...' : 'https://... 或data:image/...'}">${transferIcons(avatarUrl, `${charName}-头像.png`, [`status-avatar-pick:${encSeg(charName)}`, '上传头像'])}<button type="button" class="igs-settings-action igs-status-avatar-gen" data-action="status-avatar-generate:${encSeg(charName)}" title="按角色设定生成Q版头像">${avatarUrl ? '重画Q版' : '生成Q版'}</button>${avatarUrl ? `<button type="button" class="igs-btn-mgr-icon" data-action="status-avatar-clear:${encSeg(charName)}" title="清除头像">${trash}</button>` : ''}</div>`;
+        const avatarHtml = `<div class="igs-char-info-value igs-status-avatar-row"><input class="igs-scene-url-input igs-status-avatar-url" data-status-avatar-char="${esc(charName)}" value="${avatarStored ? '' : esc(avatarUrl)}" placeholder="${avatarStored ? '已上传到本机，也可改填 https://...' : 'https://... 或 data:image/...'}">${transferIcons(avatarUrl, `${charName}-头像.png`, [`status-avatar-pick:${encSeg(charName)}`, '上传头像'])}<button type="button" class="igs-settings-action igs-status-avatar-gen" data-action="status-avatar-generate:${encSeg(charName)}" title="按角色设定生成 Q 版头像">${avatarUrl ? '重画 Q 版' : '生成 Q 版'}</button>${avatarUrl ? `<button type="button" class="igs-btn-mgr-icon" data-action="status-avatar-clear:${encSeg(charName)}" title="清除头像">${trash}</button>` : ''}</div>`;
         const avatarCropHtml = `<button type="button" class="igs-settings-action igs-status-avatar-gen" data-action="status-avatar-crop:${encSeg(charName)}" title="头像来源选「跟随立绘」时，从立绘裁出的头像位置">调整取景</button>`;
         const outfitSlots = Object.values((outfitMap[charName] && typeof outfitMap[charName] === 'object') ? outfitMap[charName] : {})
             .flatMap((entry) => [entry && entry.base, ...Object.values((entry && entry.moods) || {})]);
@@ -563,18 +563,18 @@ export function renderCharacterAssetList(characters, options = {}) {
         const live2dOn = Boolean(resolveCharacterLive2dBinding(options.live2dConfig, options.sceneAssets || { characters, characterAliases: aliasesByCharacter }, charName));
         const meta = [aliases.join('、'), live2dOn ? 'Live2D 已启用 · 静态差分暂停' : ''].filter(Boolean).join(' · ');
         const head = `<div class="igs-char-head"><button type="button" class="igs-char-avatar" data-action="status-avatar-pick:${encSeg(charName)}" title="上传状态栏头像">${avatarPreview}</button>`
-            + `<button type="button" class="igs-char-title" data-action="${toggle}" aria-expanded="${open}"><b class="igs-char-name">${esc(charName)}</b>${isUserChar ? '<span class="igs-char-user-tag" title="旁白里的「你」和酒馆User名都用这个角色的立绘">User</span>' : ''}${renderCharacterCreatureTag(dna)}<span class="igs-char-aliases">${esc(meta)}</span></button>`
+            + `<button type="button" class="igs-char-title" data-action="${toggle}" aria-expanded="${open}"><b class="igs-char-name">${esc(charName)}</b>${isUserChar ? '<span class="igs-char-user-tag" title="旁白里的「你」和酒馆主角名都用这个角色的立绘">主角</span>' : ''}${renderCharacterCreatureTag(dna)}<span class="igs-char-aliases">${esc(meta)}</span></button>`
             + `${scopeTag(options, 'characters', charName)}`
             + renderRowMenu([
                 menuItem(`scene-toggle-dna:${encSeg(charName)}`, dnaOpen ? '收起角色设定' : `角色设定${characterDnaFilled(dna) ? '' : '（外貌未填）'}`),
-                menuItem(`scene-set-user-char:${encSeg(charName)}`, isUserChar ? '取消User立绘' : '设为User立绘'),
+                menuItem(`scene-set-user-char:${encSeg(charName)}`, isUserChar ? '取消主角立绘' : '设为主角立绘'),
                 hasSprite ? menuItem(`status-avatar-crop:${encSeg(charName)}`, '调整头像取景') : '',
                 avatarCrop ? menuItem(`status-avatar-crop-clear:${encSeg(charName)}`, '头像取景恢复默认') : '',
                 avatarUrl ? menuItem(`status-avatar-clear:${encSeg(charName)}`, '清除当前头像') : '',
                 hasSprite && options.statusAvatarSource !== 'sprite' ? menuItem('status-avatar-follow-sprite', '头像跟随当前立绘') : '',
                 renderCharacterCreatureMenuItem(charName, dna),
                 folderSelect(charName, { menu: true }),
-                String((moods || {}).默认 || '').trim() ? menuItem(`scene-migrate-outfit:${encSeg(charName)}`, '原装迁成差分服装') : '',
+                String((moods || {}).默认 || '').trim() ? menuItem(`scene-migrate-outfit:${encSeg(charName)}`, '旧版立绘转为服装') : '',
                 menuItem(`scene-rename-char:${encSeg(charName)}`, '重命名'),
                 options && typeof options.scopeMenu === 'function' ? options.scopeMenu('characters', charName) : '',
                 menuItem(`scene-remove-char:${encSeg(charName)}`, '删除角色', ' is-danger'),
@@ -603,7 +603,7 @@ function renderCharacterHouseRow(charName, { sceneAssets, fallback }) {
     const houses = sceneAssets && typeof sceneAssets.characterHouses === 'object' ? sceneAssets.characterHouses || {} : {};
     const manual = Object.prototype.hasOwnProperty.call(houses, charName) ? houses[charName] : '';
     const auto = resolveCharacterMagicHouse({ ...sceneAssets, characterHouses: {} }, charName).house;
-    const autoText = auto ? `自动（DNA识别为${houseLabel(auto)}）` : `自动（跟随全局：${houseLabel(normalizeMagicHouse(fallback))}）`;
+    const autoText = auto ? `自动（按外貌识别为${houseLabel(auto)}）` : `自动（跟随全局：${houseLabel(normalizeMagicHouse(fallback))}）`;
     const opts = [['', autoText], ...MAGIC_HOUSES.map((house) => [house.id, house.label])]
         .map(([id, label]) => `<option value="${esc(id)}"${id === manual ? ' selected' : ''}>${esc(label)}</option>`).join('');
     return `<div class="igs-char-info-row igs-char-house-row"><span class="igs-char-info-label">学院</span><select class="igs-asset-move" data-char-house="${esc(charName)}" aria-label="角色学院">${opts}</select></div>`;
@@ -716,13 +716,13 @@ function renderCharacterSpriteHeightRow(charName, { sceneAssets, reader }) {
 }
 
 const CHARACTER_DNA_FIELD_LABELS = [
-    ['identity', '固定身份', '发色、瞳色、脸型、体型、年龄感、标志特征'],
+    ['identity', '基础外貌', '发色、瞳色、脸型、体型、年龄感、标志特征'],
     ['defaultAppearance', '默认外观', '默认发型、服装、饰品'],
     ['negative', '负面词', '防止漂移的排除词'],
     ['triggerWords', '触发词', 'LoRA 触发词'],
     ['personality', '性格', '稳定的性格特点，不含外貌与表情'],
     ...[['full_body', '全身'], ['half_body', '半身'], ['portrait', '头像']].flatMap(([view, label]) => [
-        [`views.${view}.subject`, `${label}身份`, '英文 tag：年龄感、发色、瞳色、标志特征，不含服装与表情'],
+        [`views.${view}.subject`, `${label}外貌`, '英文 tag：年龄感、发色、瞳色、标志特征，不含服装与表情'],
         [`views.${view}.negative`, `${label}负面词`, '英文 tag'],
     ]),
 ];
@@ -785,7 +785,7 @@ function renderCharacterDnaFields(charName, dna, isOpen) {
         : fields.filter(([field]) => !field.startsWith('views.')).map((entry) => dnaField(charName, dna, entry)).join('')
             + renderDnaViewFields(charName, dna, fields, isOpen);
     const protocol = legacy ? `<div class="igs-dna-protocol"><span class="igs-outfit-muted">旧版外貌资料</span>`
-        + `<button type="button" class="igs-review-link" data-action="char-upgrade-dna:${encSeg(charName)}">升级为三景别</button></div>` : '';
+        + `<button type="button" class="igs-review-link" data-action="char-upgrade-dna:${encSeg(charName)}">升级为分景别外貌</button></div>` : '';
     return `${protocol}<div class="igs-dna-fields" data-dna-editor="${esc(charName)}">${rows}</div>`;
 }
 
@@ -793,8 +793,8 @@ function renderCharacterDnaFields(charName, dna, isOpen) {
 export const CHARACTER_ADD_MENU = `<details class="igs-add-menu" data-add-menu="characters"><summary class="igs-btn-mgr-icon" title="新增角色" aria-label="新增角色">+</summary>`
     + '<div class="igs-add-menu-list" role="menu"><button class="igs-add-menu-item" data-action="scene-add-char" type="button" role="menuitem">新增角色</button>'
     + '<button class="igs-add-menu-item" data-action="scene-add-dna-char" type="button" role="menuitem">新增只登记外貌的角色</button>'
-    + '<button class="igs-add-menu-item" data-action="scene-add-user-char" type="button" role="menuitem">用酒馆User设定生成主角</button>'
-    + '<button class="igs-add-menu-item" data-action="live2d-open" type="button" role="menuitem">Live2D模型（高级）</button></div></details>';
+    + '<button class="igs-add-menu-item" data-action="scene-add-user-char" type="button" role="menuitem">用酒馆人设生成主角</button>'
+    + '<button class="igs-add-menu-item" data-action="live2d-open" type="button" role="menuitem">Live2D 模型（高级）</button></div></details>';
 
 // 角色设定分「外貌 / 资料 / 声音」三页，一次只看一类；没有声音设置时不出声音页。
 function renderCharacterSetupPanel(charName, dna, { profile = '', look: lookExtra = '', voice = '' } = {}, isOpen = () => false) {
@@ -813,7 +813,7 @@ function renderCharacterSetupPanel(charName, dna, { profile = '', look: lookExtr
 }
 
 export function renderCharacterDnaEditor(charName, dna) {
-    return `<details class="igs-dna-editor"><summary class="igs-dna-summary">外貌（DNA）${characterDnaFilled(dna) ? '' : '（未填写）'}</summary>${renderCharacterDnaFields(charName, dna)}</details>`;
+    return `<details class="igs-dna-editor"><summary class="igs-dna-summary">外貌设定（DNA）${characterDnaFilled(dna) ? '' : '（未填写）'}</summary>${renderCharacterDnaFields(charName, dna)}</details>`;
 }
 
 // 历史审核候选可能混合人物、衣装和动作，只供查看，不写入人物或服装 DNA。
@@ -821,8 +821,8 @@ export function renderDnaCandidateBar(candidate) {
     const name = candidate && typeof candidate.name === 'string' ? candidate.name.trim() : '';
     if (!name) return '';
     const tags = String(candidate.tags || '').trim();
-    return `<div class="igs-dna-candidate" data-dna-candidate="${esc(name)}"><div class="igs-settings-subhead">「${esc(name)}」的外貌（DNA）候选</div>`
-        + `<div class="igs-source-filter-note">${tags ? `生成时使用的tag：${esc(tags)}` : '生成记录中没有可用的tag，可在下方手动填写。'}</div>`
+    return `<div class="igs-dna-candidate" data-dna-candidate="${esc(name)}"><div class="igs-settings-subhead">「${esc(name)}」的外貌设定（DNA）候选</div>`
+        + `<div class="igs-source-filter-note">${tags ? `生成时使用的 tag：${esc(tags)}` : '生成记录中没有可用的 tag，可在下方手动填写。'}</div>`
         + `<div class="igs-settings-row"><button type="button" class="igs-settings-action" data-action="scene-accept-dna-candidate">采用为默认外观</button>`
         + `<button type="button" class="igs-settings-action" data-action="scene-dismiss-dna-candidate">忽略</button></div></div>`;
 }
@@ -874,7 +874,7 @@ export function renderMoodGroupList(groups, options = {}) {
         return `<div class="igs-mood-group" data-mood-group="${esc(label)}">`
             + `<div class="igs-btn-mgr-row">`
             + `<span class="igs-btn-mgr-label">${esc(label)}</span>`
-            + `<span class="igs-mood-group-words">${words.length}个词</span>`
+            + `<span class="igs-mood-group-words">${words.length} 个词</span>`
             + renderRowMenu([
                 menuItem(`mood-rename-group:${encSeg(label)}`, '重命名'),
                 menuItem(`mood-remove-group:${encSeg(label)}`, '删除', ' is-danger'),
@@ -907,7 +907,7 @@ export function renderMoodReviewList(items, groups, { busy = false } = {}) {
         key: 'mood',
         title: '情绪词',
         count: list.length,
-        headerAction: `<button type="button" class="igs-review-link" data-action="mood-review-ai-classify"${!list.length || busy ? ' disabled' : ''}${busy ? ' aria-busy="true"' : ''}${!list.length ? ' title="暂无待分类情绪词"' : ''}>${busy ? '分类中…' : 'AI分类'}</button>`,
+        headerAction: `<button type="button" class="igs-review-link" data-action="mood-review-ai-classify"${!list.length || busy ? ' disabled' : ''}${busy ? ' aria-busy="true"' : ''}${!list.length ? ' title="暂无待分类情绪词"' : ''}>${busy ? '分类中…' : 'AI 分类'}</button>`,
         hint: '词库里没有的情绪词。从已有情绪组里选一个加入，相近的组排在最前。',
         clearAction: 'mood-review-clear',
         body: rows ? `<div class="igs-review-list">${rows}</div>` : '',
@@ -964,7 +964,7 @@ export function renderPinnedButtons(pinnedValue, hiddenValue, orderValue, dialog
         return `<div class="igs-btn-mgr-row${isHidden ? ' is-hidden-btn' : ''}"><span class="igs-btn-mgr-handle" data-action="toolbar-move-up:${esc(id)}" title="上移">☰</span><span class="igs-btn-mgr-label">${esc(label)}</span>${eyeBtn}<button type="button" class="igs-btn-mgr-icon${isPinned ? ' is-on' : ''}" data-action="toggle-toolbar-pin:${esc(id)}" title="常驻">${pinIcon}</button>${dialogBtn}</div>`;
     }).join('');
     const head = `<div class="igs-btn-mgr-legend">右侧图标依次为：显示、常驻${splitMode ? '、放在对话框下' : ''}</div>`;
-    return `<details class="igs-settings-advanced" data-advanced="toolbar-buttons"${open ? ' open' : ''}><summary>按钮管理（${order.length}个）</summary><div class="igs-btn-mgr-list">${head}${rows}</div></details>`;
+    return `<details class="igs-settings-advanced" data-advanced="toolbar-buttons"${open ? ' open' : ''}><summary>按钮管理（${order.length} 个）</summary><div class="igs-btn-mgr-list">${head}${rows}</div></details>`;
 }
 
 
@@ -977,7 +977,7 @@ export function renderStatusHudEntryToggles(items, hiddenValue, open = false) {
         const isHidden = hidden.includes(id);
         return `<div class="igs-btn-mgr-row${isHidden ? ' is-hidden-btn' : ''}"><span class="igs-btn-mgr-label">${esc(label)}</span><button type="button" class="igs-btn-mgr-icon${isHidden ? '' : ' is-on'}" data-action="status-hud-toggle-entry:${esc(id)}" title="显示/隐藏">${isHidden ? eyeOff : eyeOn}</button></div>`;
     }).join('');
-    return `<details class="igs-settings-advanced" data-advanced="status-hud-entries"${open ? ' open' : ''}><summary>资料入口（${items.length}个）</summary><div class="igs-btn-mgr-list">${rows}</div></details>`;
+    return `<details class="igs-settings-advanced" data-advanced="status-hud-entries"${open ? ' open' : ''}><summary>资料入口（${items.length} 个）</summary><div class="igs-btn-mgr-list">${rows}</div></details>`;
 }
 
 
@@ -995,10 +995,10 @@ export function renderShortcutSettings(value, globalObject = globalThis, asyncSt
         const active = recording === id;
         const clash = conflicts[id] || [];
         const clashNote = clash.length ? `<span class="igs-shortcut-conflict" role="alert">与「${clash.map((other) => esc(labelOf.get(other) || other)).join('」「')}」冲突</span>` : '';
-        return `<div class="igs-btn-mgr-row igs-shortcut-row${clash.length ? ' is-conflict' : ''}" data-shortcut-id="${esc(id)}"><span class="igs-btn-mgr-label">${esc(label)}</span><button type="button" class="igs-shortcut-keys" data-action="shortcut-record:${esc(id)}" title="点击修改">${active ? '请按下新按键，Esc取消' : esc(shown)}</button><details class="igs-add-menu igs-shortcut-menu" data-add-menu="shortcut"><summary class="igs-btn-mgr-icon" title="更多" aria-label="更多">⋯</summary><div class="igs-add-menu-list" role="menu"><button class="igs-add-menu-item" data-action="shortcut-clear:${esc(id)}" type="button" role="menuitem">清除</button><button class="igs-add-menu-item" data-action="shortcut-reset:${esc(id)}" type="button" role="menuitem">默认</button></div></details>${clashNote}</div>`;
+        return `<div class="igs-btn-mgr-row igs-shortcut-row${clash.length ? ' is-conflict' : ''}" data-shortcut-id="${esc(id)}"><span class="igs-btn-mgr-label">${esc(label)}</span><button type="button" class="igs-shortcut-keys" data-action="shortcut-record:${esc(id)}" title="点击修改">${active ? '请按下新按键，Esc 取消' : esc(shown)}</button><details class="igs-add-menu igs-shortcut-menu" data-add-menu="shortcut"><summary class="igs-btn-mgr-icon" title="更多" aria-label="更多">⋯</summary><div class="igs-add-menu-list" role="menu"><button class="igs-add-menu-item" data-action="shortcut-clear:${esc(id)}" type="button" role="menuitem">清除</button><button class="igs-add-menu-item" data-action="shortcut-reset:${esc(id)}" type="button" role="menuitem">默认</button></div></details>${clashNote}</div>`;
     }).join('');
     const conflictCount = Object.keys(conflicts).length;
-    const summary = conflictCount ? `<div class="igs-shortcut-conflict-summary" role="status">有${conflictCount}个动作的快捷键冲突，冲突时只会触发列表中靠前的动作。</div>` : '';
+    const summary = conflictCount ? `<div class="igs-shortcut-conflict-summary" role="status">有 ${conflictCount} 个动作的快捷键冲突，冲突时只会触发列表中靠前的动作。</div>` : '';
     return `<div class="igs-source-filter"><div class="igs-source-filter-title">快捷键<button type="button" class="igs-settings-section-reset" data-action="settings-reset-section:reader-interface-shortcuts" title="把快捷键恢复为默认值">重置本区</button></div><div class="igs-shortcuts-field"><div class="igs-source-filter-note">仅电脑端生效。</div>${summary}${rows}</div></div>`;
 }
 function heldGeneratedIds(value) {

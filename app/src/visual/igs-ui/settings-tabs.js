@@ -56,14 +56,14 @@ const BACKUP_TEMPLATE = `
       <button class="igs-settings-action" data-action="settings-import-all" type="button">导入配置</button>
       <button class="igs-settings-action" data-action="copy-page-diagnostic" type="button">本页诊断</button>
     </div>
-    <div class="igs-source-filter-note">配置不含素材图片和API Key；导入不覆盖已有素材。</div>
+    <div class="igs-source-filter-note">配置不含素材图片和 API Key；导入不覆盖已有素材。</div>
   </div>
   <div class="igs-source-filter">
     <div class="igs-source-filter-title">本地缓存</div>
     <div class="igs-source-filter-grid">{{imageCacheCountField}}</div>
     {{imageCompressionField}}
     <div class="igs-source-filter-note">开启后降低显示占用；下载与编辑仍用原图。</div>
-    <div class="igs-settings-row"><button class="igs-settings-action" data-action="purge-asset-cache" type="button" title="清空浏览器里缓存的图片和设置页缩略图，酒馆上的原图不动">清素材缓存</button></div>
+    <div class="igs-settings-row"><button class="igs-settings-action" data-action="purge-asset-cache" type="button" title="清空浏览器里缓存的图片和设置页缩略图，酒馆上的原图不动">清理素材缓存</button></div>
     <div class="igs-link-row"><button class="igs-link-btn" data-action="image-cache-status" type="button">查看占用</button><span aria-hidden="true">·</span><button class="igs-link-btn" data-action="image-records-retry-backup" type="button">重试备份</button><span aria-hidden="true">·</span><button class="igs-link-btn" data-action="image-files-retry-delete" type="button">重试删除</button><span aria-hidden="true">·</span><button class="igs-link-btn" data-action="image-orphans-collect" type="button" title="删除素材库、角色卡、预设与待确认衣装都不再使用的立绘和背景图片">清理无用图片</button></div>
     <div class="igs-source-filter-note">{{imageCacheStatus}}</div>
   </div>
@@ -180,7 +180,7 @@ const IMAGE_LOGS_TEMPLATE = `
   </div>
   <div class="igs-source-filter">
     <div class="igs-source-filter-title">备用模型日志</div>
-    <div class="igs-source-filter-note">记录每次发给备用模型的请求：用途、模型、耗时、重试和结果，不含API Key。清理规则与生图日志相同。</div>
+    <div class="igs-source-filter-note">记录每次发给备用模型的请求：用途、模型、耗时、重试和结果，不含 API Key。清理规则与生图日志相同。</div>
     <div class="igs-settings-row">
       <button class="igs-settings-action" data-action="llm-log-refresh" type="button">刷新</button>
       <button class="igs-settings-action" data-action="llm-log-copy" type="button">复制</button>
@@ -191,7 +191,7 @@ const IMAGE_LOGS_TEMPLATE = `
   </div>
   <div class="igs-source-filter">
     <div class="igs-source-filter-title">提示词捕获</div>
-    <div class="igs-source-filter-note">记录每次发给NAI的完整请求，保留最近8条；数据库生图由插件发送，不在此记录。</div>
+    <div class="igs-source-filter-note">记录每次发给 NAI 的完整请求，保留最近 8 条；数据库生图由插件发送，不在此记录。</div>
     <div class="igs-settings-row">
       <button class="igs-settings-action" data-action="image-prompt-capture-copy-last" type="button">复制最近一条</button>
       <button class="igs-settings-action" data-action="image-prompt-capture-copy-all" type="button">复制全部</button>
@@ -206,22 +206,22 @@ const IMAGE_LOGS_TEMPLATE = `
 const IMAGE_CG_TEMPLATE = `
 <div class="igs-settings-grid" data-image-pane="cg">
   <div class="igs-source-filter">
-    <div class="igs-source-filter-title">CG库</div>
-    <div class="igs-source-filter-note">已生成的CG，点击图片查看大图。</div>
+    <div class="igs-source-filter-title">CG 库</div>
+    <div class="igs-source-filter-note">已生成的 CG，点击图片查看大图。</div>
     <div class="igs-cg-actions">
       <div class="igs-cg-actions-row"><span class="igs-cg-actions-label">查看</span>
         <button class="igs-settings-action" data-action="image-cg-refresh" type="button">刷新</button>
         <button class="igs-settings-action" data-action="image-cg-order" type="button" aria-pressed="{{imageCgOldestFirst}}" title="倒序：切换最新在前 / 最早在前">{{imageCgOrderLabel}}</button>
-        <button class="igs-settings-action" data-action="open-cg-gallery" type="button">收藏隐藏</button>
-        <button class="igs-settings-action" data-action="image-cache-clear" type="button">清缓存</button>
+        <button class="igs-settings-action" data-action="open-cg-gallery" type="button">打开 CG 图鉴</button>
+        <button class="igs-settings-action" data-action="image-cache-clear" type="button">清理缓存</button>
       </div>
       <div class="igs-cg-actions-row"><span class="igs-cg-actions-label">删除</span>
         <button class="igs-settings-action" data-action="image-cg-select-all" type="button">全选</button>
-        <button class="igs-settings-action" data-action="image-cg-delete-selected" type="button">删选中</button>
-        <button class="igs-settings-action is-danger" data-action="image-cg-delete-all" type="button">删全部</button>
+        <button class="igs-settings-action" data-action="image-cg-delete-selected" type="button">删除选中</button>
+        <button class="igs-settings-action is-danger" data-action="image-cg-delete-all" type="button">全部删除</button>
       </div>
       <div class="igs-cg-actions-row"><span class="igs-cg-actions-label">下载</span>
-        <button class="igs-settings-action" data-action="image-cg-download-selected" type="button">下选中</button>
+        <button class="igs-settings-action" data-action="image-cg-download-selected" type="button">下载选中</button>
         <button class="igs-settings-action" data-action="image-cg-download-all" type="button">打包全部</button>
       </div>
     </div>
@@ -364,7 +364,7 @@ const SCENE_HEAD_TEMPLATE = `
 const RULES_TEMPLATE = `
 <div class="igs-settings-grid" data-scene-settings-pane="rules">
   <div class="igs-source-filter">
-    <div class="igs-source-filter-title">AI格式规则<span class="igs-outfit-muted">{{promptRuleTag}}</span></div>
+    <div class="igs-source-filter-title">AI 格式规则<span class="igs-outfit-muted">{{promptRuleTag}}</span></div>
     {{promptRuleToggle}}
     <details class="igs-settings-sub igs-settings-advanced" data-advanced="prompt-rule-edit"{{advancedPromptRuleOpen}}>
       <summary>规则内容与注入位置</summary>
@@ -394,7 +394,7 @@ const WARDROBE_TEMPLATE = `
   </div>
   <div class="igs-source-filter" data-mood-section>
     <div class="igs-source-filter-title">情绪组<span class="igs-outfit-muted">聊天与生图共用</span></div>
-    <div class="igs-source-filter-note">情绪词按组匹配立绘，缺图时依次回退到相近档位和默认立绘。</div>
+    <div class="igs-source-filter-note">情绪词按组匹配立绘，缺图时依次使用相近表情和默认立绘。</div>
     {{moodSection}}
   </div>
 </div>
@@ -404,8 +404,8 @@ const WARDROBE_TEMPLATE = `
 const EVENTCG_TEMPLATE = `
 <div class="igs-settings-grid" data-scene-settings-pane="eventcg">
   <div class="igs-source-filter" data-event-cg-section>
-    <div class="igs-source-filter-title">预置CG<button class="igs-btn-mgr-icon igs-title-add" data-action="event-cg-add" type="button" title="添加一张预置CG" aria-label="添加一张预置CG">+</button></div>
-    <div class="igs-source-filter-note">正文出现触发词或[igs-cg:名字]时显示对应图片，命中的楼层不再生成过场CG。</div>
+    <div class="igs-source-filter-title">预置 CG<button class="igs-btn-mgr-icon igs-title-add" data-action="event-cg-add" type="button" title="添加一张预置 CG" aria-label="添加一张预置 CG">+</button></div>
+    <div class="igs-source-filter-note">正文出现触发词或 [igs-cg:名字] 时显示对应图片，命中的楼层不再生成过场 CG。</div>
     {{eventCgSection}}
   </div>
 </div>
@@ -420,7 +420,7 @@ const COMBAT_TEMPLATE = `
     <div class="igs-source-filter-title">战斗</div>
     <div class="igs-settings-row">{{battleModeField}}</div>
     <div class="igs-source-filter-note"{{battleOffNoteHidden}}>战斗不触发演出与面板。</div>
-    <div class="igs-source-filter-note"{{battleCardHidden}}>需要已安装数据库（shujuku）并接好写词模型（副 LLM），开启后数值系统随之启用。</div>
+    <div class="igs-source-filter-note"{{battleCardHidden}}>需要已安装酒馆数据库插件并在「API配置 › 备用模型」配置好备用模型，开启后数值系统随之启用。</div>
     <div class="igs-source-filter-grid"{{battleCardHidden}}>{{combatFields}}</div>
   </div>
   <div class="igs-settings-sub igs-settings-full"{{battleStoryHidden}}>
@@ -442,7 +442,7 @@ const COMBAT_TEMPLATE = `
     <div class="igs-source-filter-title">亲密对决</div>
     {{combatIntimateSwitches}}
     <div class="igs-source-filter-grid">{{combatIntimateFields}}</div>
-    <div class="igs-source-filter-note">需同时开启NSFW。对决期间对方使用动情表情。</div>
+    <div class="igs-source-filter-note">需同时开启 NSFW。对决期间对方使用动情表情。</div>
   </div>
   <div class="igs-source-filter"{{battleCardHidden}}>
     <div class="igs-source-filter-title">台词与敌人</div>
@@ -533,7 +533,7 @@ const STATS_SET_TEMPLATE = `
     <div class="igs-source-filter">
       <div class="igs-source-filter-title">登记与补全</div>
       <div class="igs-source-filter-grid">{{registerField}}{{backfillField}}{{sheetGenField}}{{traitReviewField}}</div>
-      <div class="igs-source-filter-note">以下操作作用于本聊天全部角色，由辅助模型给出结果；需要在自动插图设置里接好写词模型。</div>
+      <div class="igs-source-filter-note">以下操作作用于本聊天全部角色，由备用模型生成；请先在「API配置 › 备用模型」配置好备用模型。</div>
       <div class="igs-stats-hero-actions">
         <button class="igs-settings-action" data-action="stats-op:relation-import" type="button">导入表格角色</button>
         <button class="igs-settings-action" data-action="stats-op:relation-fill" type="button">补全初始关系</button>
@@ -543,7 +543,7 @@ const STATS_SET_TEMPLATE = `
     </div>
     <details class="igs-settings-sub igs-settings-advanced" data-advanced="stats-more"{{statsMoreOpen}}>
       <summary>高级</summary>
-      <div class="igs-source-filter-note">骰子手感中，百分骰对应CoC第七版，二十面骰对应D&D第五版；切换后从下一次检定起生效，已有数值按新规则换算显示，存档不变。</div>
+      <div class="igs-source-filter-note">骰子手感中，百分骰对应 CoC 第七版，二十面骰对应 D&D 第五版；切换后从下一次检定起生效，已有数值按新规则换算显示，存档不变。</div>
       <div class="igs-source-filter">
         <div class="igs-source-filter-title">同步到数据库表格</div>
         <div class="igs-settings-section">{{pushField}}</div>
@@ -551,7 +551,7 @@ const STATS_SET_TEMPLATE = `
         <div class="igs-stats-template-actions">
           <button class="igs-settings-action" data-action="stats-template-apply-chat" type="button">用于本聊天</button>
           <button class="igs-settings-action" data-action="stats-template-download" type="button">下载模板到本地</button>
-          <button class="igs-settings-action" data-action="stats-table-migrate" type="button">迁移到新表结构</button>
+          <button class="igs-settings-action" data-action="stats-table-migrate" type="button">更新数据表格式</button>
         </div>
       </div>
       <div class="igs-source-filter">
@@ -600,7 +600,7 @@ const ORIGIN_TEMPLATE = `
     <div class="igs-source-filter">
       <div class="igs-source-filter-title">商城与抽奖</div>
       <div class="igs-source-filter-grid">{{originShopRefreshField}}{{originGachaRefreshField}}{{originDrawCostField}}</div>
-      <div class="igs-source-filter-note">更新间隔以回合计，0表示不自动更新。</div>
+      <div class="igs-source-filter-note">更新间隔以回合计，0 表示不自动更新。</div>
     </div>
     <div class="igs-source-filter">
       <div class="igs-source-filter-title">模块</div>
@@ -615,7 +615,7 @@ const ORIGIN_TEMPLATE = `
       <div class="igs-source-filter-grid">{{originEconStyleField}}</div>
       <div class="igs-settings-full">{{originEconTextField}}</div>
       <div class="igs-settings-section">{{originChatToStoryField}}</div>
-      <div class="igs-source-filter-note">绑定对象填「宿主」时系统为User派发任务；填角色名时系统归该角色，User旁观，对话页改为角色与系统的私聊。</div>
+      <div class="igs-source-filter-note">绑定对象填「宿主」时系统为主角派发任务；填角色名时系统归该角色，主角旁观，对话页改为角色与系统的私聊。</div>
     </div>
     <div class="igs-source-filter">
       <div class="igs-source-filter-title">模型</div>
@@ -625,7 +625,7 @@ const ORIGIN_TEMPLATE = `
     <div class="igs-source-filter">
       <div class="igs-source-filter-title">存档</div>
       <div class="igs-source-filter-grid">{{originKeepFloorsField}}</div>
-      <div class="igs-source-filter-note">逐楼存档只保留最近若干个回复楼，更早的楼合并为一份底稿；底稿之前的楼切换回复、编辑或重算都不再影响系统数值。</div>
+      <div class="igs-source-filter-note">逐楼存档只保留最近若干个回复楼，更早的楼合并为一份初始存档点；存档点之前的楼切换回复、编辑或重算都不再影响系统数值。</div>
       <div class="igs-settings-row">
         <button class="igs-settings-action" data-action="origin-op:recalc" type="button">按全部楼层重算</button>
         <button class="igs-settings-action" data-action="origin-op:retry" type="button"{{originRetryHidden}}>重试保存</button>
@@ -633,7 +633,7 @@ const ORIGIN_TEMPLATE = `
         <button class="igs-settings-action" data-action="origin-op:reset" type="button">清空本聊天存档</button>
         <button class="igs-settings-action" data-action="origin-op:import" type="button"{{originLegacyHidden}}>导入原版存档</button>
       </div>
-      <div class="igs-source-filter-note">重算按当前规则从底稿之后（未合并时从第一楼）起补账；清空后任务、积分、属性与记录都会移除。</div>
+      <div class="igs-source-filter-note">重算按当前规则从初始存档点之后（未合并时从第一楼）起重新结算；清空后任务、积分、属性与记录都会移除。</div>
     </div>
   </div>
   <div class="igs-origin-credit">{{originCredit}}</div>

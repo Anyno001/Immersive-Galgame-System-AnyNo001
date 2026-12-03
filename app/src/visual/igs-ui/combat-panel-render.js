@@ -31,7 +31,6 @@ const REASON_TEXT = Object.freeze({
     'challenge-start-missing': '这一楼没有挑战标签',
     'challenge-report-invalid': '挑战战报生成失败',
     'combat-restart-record-failed': '撤销上一局结果失败，未重新开始',
-    'combat-session-save-failed': '战斗存档保存失败',
     'combat-session-not-ready': '战斗尚未就绪',
     'combat-session-unavailable': '战斗会话不可用',
     'combat-floor-missing': '开战楼不存在',
@@ -39,10 +38,10 @@ const REASON_TEXT = Object.freeze({
     'combat-floor-changed': '开战楼已改动或切换了分支，本场战斗作废',
     'combat-user-name-missing': '未读取到主角名',
     'combat-table-missing': '数据库中没有战斗表',
-    'combat-table-host-unsupported': '未检测到数据库（shujuku）',
+    'combat-table-host-unsupported': '未检测到酒馆数据库插件',
     'combat-table-not-ready': '数据库尚未载入当前聊天，请稍后重试',
-    'combat-table-template-diverged': '当前聊天的表与数据库模板不一致，未自动建战斗表',
-    'combat-table-runtime-not-ready': '战斗表已写入，但数据库运行时未就绪',
+    'combat-table-template-diverged': '当前聊天的表格结构与数据库模板不一致，未自动创建战斗表',
+    'combat-table-runtime-not-ready': '战斗表已创建，但数据库尚未准备就绪',
     'combat-table-read-failed': '读取数据库表失败',
     'combat-table-create-failed': '战斗表创建失败',
     'combat-table-create-unverified': '战斗表创建后未能读回确认',
@@ -57,15 +56,15 @@ const REASON_TEXT = Object.freeze({
     'combat-protagonist-missing': '没有主角卡组档案',
     'combat-encounter-unavailable': '该遭遇的敌人模板尚未就绪',
     'combat-deck-needs-adjust': '主角卡组需要调整后才能出战',
-    'combat-llm-config-incomplete': '副 LLM 配置不完整',
+    'combat-llm-config-incomplete': '备用模型配置不完整',
     'combat-session-save-failed': '战斗进度保存失败，本步未生效',
     'combat-session-storage-unavailable': '无法读取本地战斗进度',
     'combat-session-corrupt': '本地战斗进度已损坏',
     'combat-ledger-scan-failed': '扫描成长记录失败',
     'combat-controlled-invalid': '所选角色不能由你操控',
-    'combat-llm-unavailable': '副 LLM 不可用',
-    'combat-llm-request-failed': '副 LLM 请求失败',
-    'combat-reply-not-json': '副 LLM 回复无法解析',
+    'combat-llm-unavailable': '备用模型不可用',
+    'combat-llm-request-failed': '备用模型请求失败',
+    'combat-reply-not-json': '备用模型返回格式异常',
     'combat-send-error': '战报发送出错',
     'combat-entry-invalid': '记录格式无效',
     'combat-outbox-save-failed': '战报暂存失败，未发送',
@@ -89,9 +88,9 @@ const REASON_TEXT = Object.freeze({
     'combat-offer-intent-write-failed': '无法保存奖励恢复记录',
     'combat-record-unsupported': '当前宿主不支持写入聊天记录',
     'combat-card-unplayable': '能量不足或当前不能出这张牌',
-    'combat-hero-skill-unusable': '人物技能本回合已用过或能量不足',
-    'hero-skill-used': '人物技能本回合已用过',
-    'hero-skill-missing': '这个角色没有人物技能',
+    'combat-hero-skill-unusable': '主动特性本回合已用过或能量不足',
+    'hero-skill-used': '主动特性本回合已用过',
+    'hero-skill-missing': '这个角色没有主动特性',
     'awaken-used': '本场已经觉醒过',
     'awaken-unavailable': '本场没有觉醒',
     'item-used': '本回合已经用过道具',
@@ -108,52 +107,52 @@ const REASON_TEXT = Object.freeze({
     'combat-action-threw': '操作出错',
     'not-player-phase': '现在不是我方回合',
     'battle-ended': '战斗已结束',
-    'combat-flip-required': '先翻开一张战利品再发送战报',
+    'combat-flip-required': '请先翻开一张战利品再发送战报',
     'combat-flip-unavailable': '现在不能翻牌',
-    'combat-flip-not-ready': '战利品还没读到',
-    'combat-flip-locked': '战利品已附进战报，不能再改',
-    'combat-flip-busy': '上一次翻牌还在保存',
+    'combat-flip-not-ready': '战利品尚未读取完成',
+    'combat-flip-locked': '战利品已写入战报，无法再修改',
+    'combat-flip-busy': '上一次翻牌仍在保存中',
     'combat-flip-save-failed': '翻牌进度未能写入聊天记录，本步未生效',
     'combat-flip-corrupt': '翻牌进度已损坏',
-    'combat-flip-done': '已经选定战利品',
+    'combat-flip-done': '已选定战利品',
     'combat-flip-already': '这张已经翻开',
-    'combat-flip-choose': '从翻开的牌里选一张',
+    'combat-flip-choose': '请从已翻开的牌中选择一张',
     'combat-flip-position-invalid': '这张牌不能选',
-    'combat-flip-card-required': '先在候选里选一张牌或跳过',
+    'combat-flip-card-required': '请先从候选牌中选择一张或跳过',
     'combat-flip-card-unavailable': '这份战利品没有候选牌',
     'combat-reroll-used': '本场已经重抽过',
     'combat-reroll-unavailable': '本场不能重抽',
     'combat-points-insufficient': '积分不足',
-    'points-intent-pending': '上一笔积分还没记完，请稍后重新发送',
-    'points-settlement-pending': '有积分操作尚未确认，请稍后重新发送',
+    'points-intent-pending': '上一笔积分尚未结算完成，请稍后重试',
+    'points-settlement-pending': '有积分操作尚未确认，请稍后重试',
     'combat-card-upgrade-none': '卡组里没有可升级的牌',
-    'combat-card-upgrade-used': '本场已升级',
+    'combat-card-upgrade-used': '本场升级机会已使用',
     'combat-card-upgrade-expired': '升级机会已过期',
-    'combat-card-upgrade-required': '先选一张牌升级或不升',
+    'combat-card-upgrade-required': '请先选择一张牌升级，或选择不升',
     'combat-card-upgrade-copy-missing': '这张牌不能升级',
     'combat-card-upgrade-purge-conflict': '同一张牌不能既删又升',
     'combat-purge-upgrade-conflict': '同一张牌不能既删又升',
-    'combat-choice-pending': '先选完牌',
+    'combat-choice-pending': '请先完成选牌',
     'combat-choice-invalid': '这张牌不能选',
-    'combat-choice-full': '已选够张数，先取消一张',
-    'combat-choice-count': '还没选够张数',
-    'choice-pending': '先选完牌',
+    'combat-choice-full': '已选满张数，请先取消一张',
+    'combat-choice-count': '尚未选够张数',
+    'choice-pending': '请先完成选牌',
     'invalid-choice': '选牌无效',
     'no-choice-pending': '现在不需要选牌',
 });
 
 export function combatReasonText(reason) {
-    return REASON_TEXT[reason] || (reason ? `操作失败（${reason}）` : '');
+    return REASON_TEXT[reason] || (reason ? '操作失败，请稍后重试' : '');
 }
 
 // 生成失败的具体原因：只按错误码给文案，不显示模型回复正文。
 const GENERATION_CAUSE_TEXT = Object.freeze({
-    'combat-reply-empty': '副 LLM 回复为空',
-    'combat-reply-truncated': '副 LLM 回复被截断',
-    'combat-reply-not-json': '副 LLM 回复不是 JSON',
-    'combat-reply-shape': '副 LLM 回复缺少 entities',
-    'entity-missing': '副 LLM 回复漏掉了该角色',
-    'combat-llm-request-failed': '副 LLM 请求失败',
+    'combat-reply-empty': '备用模型回复为空',
+    'combat-reply-truncated': '备用模型回复被截断',
+    'combat-reply-not-json': '备用模型返回格式异常',
+    'combat-reply-shape': '备用模型回复缺少角色信息',
+    'entity-missing': '备用模型回复漏掉了该角色',
+    'combat-llm-request-failed': '备用模型请求失败',
     'class-unknown': '找不到所用职业',
 });
 
@@ -594,18 +593,18 @@ function purgeButton(f, pending) {
     const p = f.purge;
     if (!p) return '';
     if (!p.available) {
-        const full = p.reason === 'combat-points-insufficient' ? `删牌 · 积分不足（需${p.cost}）` : `删牌 · ${combatReasonText(p.reason)}`;
-        return btn('purge-open', p.reason === 'combat-points-insufficient' ? '删牌·积分不足' : full, { disabled: true, full });
+        const full = p.reason === 'combat-points-insufficient' ? `删牌 · 积分不足（需 ${p.cost}）` : `删牌 · ${combatReasonText(p.reason)}`;
+        return btn('purge-open', p.reason === 'combat-points-insufficient' ? '删牌 · 积分不足' : full, { disabled: true, full });
     }
     const name = (p.cards || []).find((c) => c.copyId === p.pick)?.name;
-    const label = p.pick === 'skip' ? '删牌：不删' : name ? `删牌：${name}` : p.cost > 0 ? `删一张牌（消耗${p.cost}积分）` : '删一张牌（免费）';
-    const short = p.pick === 'skip' || name ? label : p.cost > 0 ? `删牌·${p.cost}积分` : '删牌·免费';
+    const label = p.pick === 'skip' ? '删牌：不删' : name ? `删牌：${name}` : p.cost > 0 ? `删一张牌（消耗 ${p.cost} 积分）` : '删一张牌（免费）';
+    const short = p.pick === 'skip' || name ? label : p.cost > 0 ? `删牌 · ${p.cost} 积分` : '删牌 · 免费';
     return btn('purge-open', short, { primary: f.needPurge === true, disabled: pending, full: label });
 }
 
 // 删牌浮层：盖在整个面板上（不进结算画布，各皮肤一致），卡组里的牌逐张列出（同名牌不合并）与「不删」；点遮罩或「关闭」收起。
-// 点一张牌先看详情（牌名、类型·稀有度·费用、关键字、效果、强化 / 成长 / 刻印），再点「删除这张」才记入选择；「不删」直接记入。
-const purgeMarks = (c) => [c.upgraded ? '已强化' : '', c.bonus?.damage ? `伤害 +${c.bonus.damage}` : '', c.bonus?.block ? `格挡 +${c.bonus.block}` : '',
+// 点一张牌先看详情（牌名、类型·稀有度·费用、关键字、效果、升级 / 成长 / 刻印），再点「删除这张」才记入选择；「不删」直接记入。
+const purgeMarks = (c) => [c.upgraded ? '已升级' : '', c.bonus?.damage ? `伤害 +${c.bonus.damage}` : '', c.bonus?.block ? `格挡 +${c.bonus.block}` : '',
     c.inscription ? `刻印·${INSCRIPTION_LABELS[c.inscription] || c.inscription}` : ''].filter(Boolean);
 function purgeDetailHtml(c, cost, pending, upgradePick) {
     const meta = [CARD_TYPE_LABELS[c.type], LOOT_RARITY_LABELS[c.rarity], c.cost === '' || c.cost === undefined ? '' : `${c.cost} 费`].filter(Boolean).join(' · ');
@@ -617,7 +616,7 @@ function purgeDetailHtml(c, cost, pending, upgradePick) {
         + (keywords ? `<span class="igs-combat-trait-tip-meta">${esc(keywords)}</span>` : '')
         + `<span class="igs-combat-trait-tip-text">${esc(text || '无效果')}</span>`
         + (marks ? `<span class="igs-combat-trait-tip-origin">${esc(marks)}</span>` : '')
-        + `<div class="igs-combat-actions">${btn('pick-purge', upgradePick === c.copyId ? '已选为升级' : cost > 0 ? `删除这张（消耗${cost}积分）` : '删除这张（免费）', { id: c.copyId, primary: true, disabled: pending || upgradePick === c.copyId })}</div></div>`;
+        + `<div class="igs-combat-actions">${btn('pick-purge', upgradePick === c.copyId ? '已选为升级' : cost > 0 ? `删除这张（消耗 ${cost} 积分）` : '删除这张（免费）', { id: c.copyId, primary: true, disabled: pending || upgradePick === c.copyId })}</div></div>`;
 }
 function purgeSheetHtml(v) {
     const f = v.flip;
@@ -635,7 +634,7 @@ function purgeSheetHtml(v) {
     }).join('');
     const skip = btn('pick-purge', p.pick === 'skip' ? '已选不删' : '不删', { id: 'skip', primary: p.pick === 'skip', disabled: pending });
     return `<div class="igs-combat-purge-sheet" role="dialog" aria-label="删牌"><i class="igs-combat-purge-veil" data-combat-act="purge-close"></i>`
-        + `<div class="igs-combat-purge-box"><div class="igs-combat-loot-cap">${p.cost > 0 ? `删一张牌（消耗${esc(p.cost)}积分）` : '删一张牌（免费）'}</div><div class="igs-combat-purge">${cards}</div>`
+        + `<div class="igs-combat-purge-box"><div class="igs-combat-loot-cap">${p.cost > 0 ? `删一张牌（消耗 ${esc(p.cost)} 积分）` : '删一张牌（免费）'}</div><div class="igs-combat-purge">${cards}</div>`
         + (focus ? purgeDetailHtml(focus, p.cost, pending, upgradePick) : '')
         + `<div class="igs-combat-actions">${skip}${btn('purge-close', '关闭', { disabled: pending })}</div></div></div>`;
 }
@@ -713,7 +712,7 @@ function lootHtml(v) {
     const pause = f.cards.some((c) => struck.has(c.position) && c.slot?.rarity === 'mythic');
     const r = f.reroll;
     const reroll = f.done && r && (r.available || r.reason === 'combat-points-insufficient')
-        ? btn('reroll', r.cost > 0 ? `重抽·${r.cost}积分` : '重抽·免费', { disabled: pending || !r.available, full: r.cost > 0 ? `重新抽取（消耗${r.cost}积分）` : '重新抽取（免费）' }) : '';
+        ? btn('reroll', r.cost > 0 ? `重抽 · ${r.cost} 积分` : '重抽 · 免费', { disabled: pending || !r.available, full: r.cost > 0 ? `重新抽取（消耗 ${r.cost} 积分）` : '重新抽取（免费）' }) : '';
     const count = f.done ? rewardCardChoices(f.cards.find((c) => c.chosen)?.slot).length : 0;
     const single = count === 1;
     const singlePending = single && f.card === undefined;
@@ -808,10 +807,10 @@ function historyHtml(v) {
     const h = v.history;
     if (!h) return '<p class="igs-combat-state">没有可读取的记录</p>';
     const st = h.stats;
-    const summary = `<div class="igs-combat-row"><span class="igs-combat-label">总计</span><span class="igs-combat-chip">${esc(st.total)}次</span>${OUTCOME_ORDER.map((name) => `<span class="igs-combat-chip">${name} ${esc(st.byOutcome[name])}</span>`).join('')}<span class="igs-combat-chip">最长连胜 ${esc(st.bestStreak)}</span></div>`;
+    const summary = `<div class="igs-combat-row"><span class="igs-combat-label">总计</span><span class="igs-combat-chip">${esc(st.total)} 次</span>${OUTCOME_ORDER.map((name) => `<span class="igs-combat-chip">${name} ${esc(st.byOutcome[name])}</span>`).join('')}<span class="igs-combat-chip">最长连胜 ${esc(st.bestStreak)}</span></div>`;
     const earned = new Set((h.achievements || []).map((item) => item.id));
     const feats = `<div class="igs-combat-row igs-challenge-feats"><span class="igs-combat-label">成就</span>${Object.entries(CHALLENGE_ACHIEVEMENTS).map(([id, name]) => `<span class="igs-combat-chip" data-earned="${earned.has(id) ? 'true' : 'false'}">${esc(name)}</span>`).join('')}</div>`;
-    const rows = h.entries.slice().reverse().map((e) => `<li class="igs-challenge-history-row" data-outcome="${esc(e.outcome)}"><b>${esc(e.event || '挑战')}</b><span>${esc([e.tier, e.domain].filter(Boolean).join(' · '))}</span><em>${esc(e.outcome)}</em><small>第${esc(e.floor)}楼</small></li>`).join('');
+    const rows = h.entries.slice().reverse().map((e) => `<li class="igs-challenge-history-row" data-outcome="${esc(e.outcome)}"><b>${esc(e.event || '挑战')}</b><span>${esc([e.tier, e.domain].filter(Boolean).join(' · '))}</span><em>${esc(e.outcome)}</em><small>第 ${esc(e.floor)} 楼</small></li>`).join('');
     const list = h.entries.length ? `<ol class="igs-challenge-history">${rows}</ol>` : '<p class="igs-combat-state">还没有挑战记录</p>';
     return `${summary}${feats}${list}<div class="igs-combat-actions">${v.status === 'idle' ? '' : btn('history', '返回', { primary: true })}</div>`;
 }
@@ -869,7 +868,7 @@ function pileSheetHtml(v) {
     const kind = v.pileOpen === 'draw' || v.pileOpen === 'discard' ? v.pileOpen : '';
     if (!kind || v.status !== 'battle' || !v.battle || v.battle.outcome) return '';
     const list = v.battle.pileCards?.[kind] || [];
-    const label = kind === 'draw' ? '抽牌堆（已按名称排序，不剧透抽牌顺序）' : '弃牌堆（最近弃入在前）';
+    const label = kind === 'draw' ? '抽牌堆（已按名称排序，非实际抽牌顺序）' : '弃牌堆（最近弃入在前）';
     const items = list.length
         ? list.map((c) => {
             const typeTag = CARD_TYPE_TAG[c.type] || '牌';

@@ -3,17 +3,18 @@ import { localImageCacheFor } from '../../media/tavern-image-cache.js';
 import { hashString } from './seed-random.js';
 import { classifyMapPlace, detectMapTheme, resolveMapScale } from './place-semantics.js';
 import { generateCitySteps } from './city.js';
+import { generateInteriorSteps, renderInteriorSteps } from './interior.js';
 import { renderCitySteps, renderLightSteps } from './render-canvas.js';
-import { MAP_DEFAULT_VARIANT } from './themes.js';
+import { MAP_DEFAULT_VARIANT, resolveTimePalette } from './themes.js';
 import { recoverOperation } from '../../storage/automatic-recovery.js';
 
 // 升级生成算法或画风时加一，旧缓存与旧种子序列随之失效。
-export const MAP_GEN_VERSION = 3;
+export const MAP_GEN_VERSION = 4;
 export const MAP_GEN_WORLD = Object.freeze({ width: 1600, height: 900 });
 
 const round4 = value => Math.round(Number(value) * 10000) / 10000;
 
-// 生成输入只取已排好位置的指针；缓存键覆盖种子、地点签名、世界观与尺度。
+// 生成输入取指针列表（含自动排位/手动微调标记）；缓存键覆盖种子、地点签名、世界观、配色款式与尺度。
 export function buildMapGenInput(options = {}) {
     const width = options.width || MAP_GEN_WORLD.width;
     const height = options.height || MAP_GEN_WORLD.height;
@@ -23,15 +24,20 @@ export function buildMapGenInput(options = {}) {
         description: String(point.description ?? ''),
         x: round4(point.x),
         y: round4(point.y),
+        auto: Boolean(point.auto),
+        manual: Boolean(point.manual),
         category: classifyMapPlace(point.name, point.description),
     }));
-    const palette = options.palette || MAP_DEFAULT_VARIANT;
-    const scale = resolveMapScale(options.parentName, points.map(point => point.name));
+    const palette = options.palette === 'auto'
+        ? resolveTimePalette(options.time, 'auto')
+        : (options.palette || MAP_DEFAULT_VARIANT);
+    const scale = options.scale || resolveMapScale(options.parentName, points.map(point => point.name));
     const theme = options.theme || detectMapTheme(options.themeTexts || points.flatMap(point => [point.name, point.description]));
     const seed = hashString([MAP_GEN_VERSION, options.chatId, options.tableUid, options.parentId, options.salt || 0].map(part => String(part ?? '')).join('\u0001'));
-    const signature = hashString(points.map(point => [point.id, point.name, point.category, point.x, point.y].join('|')).join(';'));
+    const signature = hashString(points.map(point => [point.id, point.name, point.category, point.x, point.y, point.auto ? 1 : 0, point.manual ? 1 : 0].join('|')).join(';'));
+    const kind = scale === 'interior' ? 'interior' : 'city';
     return {
-        kind: 'city', key: `city:${seed}:${signature}:${theme}:${palette}:${scale}:${width}x${height}`,
+        kind, key: `${kind}:${seed}:${signature}:${theme}:${palette}:${scale}:${width}x${height}`,
         seed, scale, theme, palette, width, height, points,
     };
 }
@@ -113,7 +119,19 @@ export function createMapBasemapGenerator(options = {}) {
         const lights = createCanvas(input.width, input.height);
         const lctx = lights?.getContext?.('2d');
         if (lctx) renderLightSteps(lctx, scene.lights, input.width, input.height, { createCanvas });
-        return { canvas, lights: lctx ? lights : null };
+        return { canvas, lights: lctx ? lights : null, resolvedPoints: scene.resolvedPoints || [] };
+    }
+
+    function* interiorJob(input) {
+        const scene = yield* generateInteriorSteps(input);
+        const canvas = createCanvas(Math.round(input.width * renderScale), Math.round(input.height * renderScale));
+        const ctx = canvas?.getContext?.('2d');
+        if (!ctx) throw new Error('canvas-unavailable');
+        yield* renderInteriorSteps(ctx, scene, { scale: renderScale, seed: input.seed, palette: input.palette, createCanvas });
+        const lights = createCanvas(input.width, input.height);
+        const lctx = lights?.getContext?.('2d');
+        if (lctx) renderLightSteps(lctx, scene.lights, input.width, input.height, { createCanvas });
+        return { canvas, lights: lctx ? lights : null, resolvedPoints: scene.resolvedPoints || [] };
     }
 
     function* lightsJob(input) {
@@ -122,7 +140,7 @@ export function createMapBasemapGenerator(options = {}) {
         if (!lctx) throw new Error('canvas-unavailable');
         yield 'lights';
         renderLightSteps(lctx, input.lights, input.width, input.height, { createCanvas });
-        return { canvas: null, lights };
+        return { canvas: null, lights, resolvedPoints: null };
     }
 
     function peek(key) {
@@ -148,15 +166,20 @@ export function createMapBasemapGenerator(options = {}) {
         const currentGeneration = generation;
         const imageKey = `map:${input.key}:base`, lightsKey = `map:${input.key}:lights`;
         const imageStamp = media.token(imageKey), lightsStamp = media.token(lightsKey);
-        entry.promise = recoverOperation(() => drive(input.kind === 'lights' ? lightsJob(input) : cityJob(input), () => entry.cancelled || currentGeneration !== generation)
-            .then(async ({ canvas, lights }) => {
+        const job = input.kind === 'lights' ? lightsJob(input) : input.kind === 'interior' ? interiorJob(input) : cityJob(input);
+        entry.promise = recoverOperation(() => drive(job, () => entry.cancelled || currentGeneration !== generation)
+            .then(async ({ canvas, lights, resolvedPoints }) => {
                 if (entry.cancelled || currentGeneration !== generation) throw new Error('disposed');
                 entry.resourceKeys = [canvas && imageKey, lights && lightsKey].filter(Boolean);
                 const url = canvas ? await toUrl(canvas, imageKey, imageStamp) : '';
                 if (disposed || entry.cancelled || currentGeneration !== generation) throw new Error('disposed');
                 const lightsUrl = lights ? await toUrl(lights, lightsKey, lightsStamp) : '';
                 if (disposed || entry.cancelled || currentGeneration !== generation) throw new Error('disposed');
-                entry.result = { url, lightsUrl, width: input.width, height: input.height };
+                entry.result = {
+                    url, lightsUrl, width: input.width, height: input.height,
+                    palette: input.palette, scale: input.scale,
+                    ...(resolvedPoints ? { resolvedPoints } : {}),
+                };
                 entry.status = 'ready';
                 if (cache.get(input.key) === entry) remember(input.key, entry);
                 return entry;

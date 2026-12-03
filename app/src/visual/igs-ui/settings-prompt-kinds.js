@@ -27,16 +27,16 @@ const BUILTIN_VIEW = {
         ['姿态规则 · 半人形半身', B.creatureHumanoid.halfPoseRule, true],
     ],
     expression: [
-        ['立正正面', B.expression.positive], ['立正负面', B.expression.negative], ['去掉的词', B.expression.dropPositive],
+        ['立正 · 正向', B.expression.positive], ['立正 · 负向', B.expression.negative], ['去掉的词', B.expression.dropPositive],
         ['情绪默认词表', MOOD_PRESET.map((m) => `${m.label} → ${m.tags}${m.tagsNsfw ? `（NSFW：${m.tagsNsfw}）` : ''}`).join('\n')],
     ],
-    avatar: [['正面', B.avatar.positive], ['负面', B.avatar.negative]],
-    wardrobe: [['瑟瑟加强 · 衣服', B.wardrobe.nsfwBoostClothes, true], ['瑟瑟加强 · 整套', B.wardrobe.nsfwBoostCharacter, true]],
+    avatar: [['正向', B.avatar.positive], ['负向', B.avatar.negative]],
+    wardrobe: [['NSFW 加强 · 服装', B.wardrobe.nsfwBoostClothes, true], ['NSFW 加强 · 整套', B.wardrobe.nsfwBoostCharacter, true]],
     background: [
         ['地点词典', rows(SCENE_DICTIONARY.location)], ['时间词典', rows(SCENE_DICTIONARY.time)], ['天气词典', rows(SCENE_DICTIONARY.weather)],
         ['差分 · 时段', rows(Object.entries(SCENE_DICTIONARY.variantTime))], ['差分 · 天气', rows(SCENE_DICTIONARY.variantWeather)],
     ],
-    item: [['正面', B.item.positive], ['负面', B.item.negative]],
+    item: [['正向', B.item.positive], ['负向', B.item.negative]],
 };
 const FORM_VIEW = [
     ['变身时摘掉的性别 / 年龄标签（匹配规则，进阶）', B.form.bodyTagPattern],
@@ -51,7 +51,7 @@ const SLOT_BEFORE = { nsfwCg: 'nsfw' };
 const LABEL = new Map(PROMPT_KINDS);
 
 function builtinBlock(items) {
-    return items.map(([title, value, rule]) => `<div class="igs-settings-full igs-prompt-builtin"><span class="igs-outfit-muted">${esc(title)}${rule ? ' · 给AI的写词规则' : ''}</span>`
+    return items.map(([title, value, rule]) => `<div class="igs-settings-full igs-prompt-builtin"><span class="igs-outfit-muted">${esc(title)}${rule ? ' · 给 AI 的写词规则' : ''}</span>`
         + `<textarea readonly rows="${Math.min(6, String(value).split('\n').length + 1)}">${esc(value)}</textarea></div>`).join('');
 }
 

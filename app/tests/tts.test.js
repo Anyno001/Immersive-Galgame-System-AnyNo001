@@ -362,13 +362,13 @@ test('gate: tts explains proxy 404 and blocked http endpoints', async () => {
     try {
         globalThis.fetch = async () => ({ ok: false, status: 404, text: async () => 'Not Found' });
         const proxy = await fetchTtsVoices({ provider: 'api', api: { format: 'fish', transport: 'st-proxy' } });
-        assert.equal(proxy.error, '酒馆的转发没开：请在酒馆 config.yaml 里设 enableCorsProxy: true 后重启');
+        assert.equal(proxy.error, '「酒馆 CORS 代理」未开启：请在酒馆 config.yaml 中设置 enableCorsProxy: true 后重启');
         globalThis.location = { protocol: 'https:' };
         globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
         const mixed = await fetchTtsVoices({ provider: 'api', api: { format: 'fish', endpoint: 'http://192.168.1.5:9880' } });
-        assert.equal(mixed.error, '浏览器拦截了 http 接口，请改用酒馆转发或 https');
+        assert.equal(mixed.error, '浏览器拦截了 HTTP 接口，请改用「酒馆 CORS 代理」或 HTTPS');
         const other = await fetchTtsVoices({ provider: 'api', api: { format: 'fish', endpoint: 'https://api.fish.audio' } });
-        assert.match(other.error, /连不上接口.*酒馆转发/);
+        assert.match(other.error, /连不上接口.*酒馆 CORS 代理/);
         assert.equal(ttsMixedContentRisk({ endpoint: 'http://192.168.1.5:9880' }), true);
         assert.equal(ttsMixedContentRisk({ endpoint: 'http://127.0.0.1:9880' }), false);
         assert.equal(ttsMixedContentRisk({ endpoint: 'http://localhost:9880' }), false);

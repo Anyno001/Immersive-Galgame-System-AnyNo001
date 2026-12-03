@@ -1,0 +1,89 @@
+/* 概念 A · 花枝 */
+.a-root {
+  --a-core: var(--sb-bg);                                              /* 花心：镂空成底色 */
+  --a-bud: color-mix(in srgb, var(--sb-fg) 30%, var(--sb-bg));        /* 未开的花苞，比空位深一档 */
+  --a-gut: 10px;                 /* 头像与文字之间 */
+  padding: 12px 16px 10px;
+}
+.a-root[data-wide="true"] { --a-gut: 14px; }
+
+/* 头像：花瓣形遮罩，尖角朝向花枝起点（左下） */
+.a-root .a-ava { border-radius: 50% 50% 50% 14%; }
+
+/* —— 图形配色 —— */
+.a-root .a-stem { fill: none; stroke: var(--sb-line); stroke-width: 1.1; stroke-linecap: round; }
+.a-root .a-pedicel { stroke: var(--sb-line); stroke-width: .9; stroke-linecap: round; }
+.a-root .a-leaf { fill: var(--sb-line); }
+.a-root .a-flower ellipse { fill: var(--sb-pos); }
+.a-root .a-flower.is-new ellipse { fill: var(--sb-new); }
+.a-root .a-core { fill: var(--a-core); }
+.a-root .a-bud { fill: var(--a-bud); }
+.a-root .a-fallen { fill: var(--sb-neg); }
+.a-root .a-fallen.is-new { fill: var(--sb-neg-new); }
+.a-root .a-tleaf.is-on { fill: var(--sb-ink); }
+.a-root .a-tleaf.is-new { fill: var(--sb-new); }
+.a-root .a-thorn.is-on { fill: var(--sb-neg); }
+.a-root .a-thorn.is-new { fill: var(--sb-neg-new); }
+.a-root .is-off { fill: var(--sb-empty); }
+.a-root svg { display: block; overflow: visible; }
+.a-root:not(.is-anim) .sb-bloom, .a-root:not(.is-anim) .sb-glow { animation: none; }
+
+/* —— 收起：一排花签 —— */
+.a-strip { display: flex; align-items: center; gap: 18px; min-height: 32px; }
+.a-chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.a-chip .a-ava { margin-right: 2px; }
+.a-chip-name { font-size: var(--sb-fs-2); color: var(--sb-fg-2); }
+.a-chip .a-mini { margin-right: -1px; }
+.a-strip .a-toggle { margin-left: auto; }
+@container sb (max-width: 420px) {
+  .a-chip-name { display: none; }
+  .a-strip { gap: 16px; }
+}
+
+/* —— 展开：每位角色一枝 —— */
+.a-list { display: grid; gap: 14px; }
+.a-char {
+  display: grid; column-gap: var(--a-gut); align-items: center;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "ava head" "ava branch" ". dims";
+}
+.a-char > .a-ava { grid-area: ava; align-self: start; margin-top: 2px; }
+.a-head { grid-area: head; display: flex; align-items: baseline; gap: 8px; }
+.a-branch { grid-area: branch; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.a-val { white-space: nowrap; text-align: right; min-width: 3.2em; }
+.a-dims { grid-area: dims; display: grid; gap: 2px; margin-top: 4px; }
+.a-root .sb-label, .a-root .sb-stage, .a-root .sb-name { white-space: nowrap; }
+.a-dim { display: grid; grid-template-columns: 2.6em 1fr auto; align-items: center; column-gap: 6px; }
+
+/* 宽：名字两行一栏，花枝居中一栏，数字一栏；小枝三栏与主角行同一栅格 */
+.a-root[data-wide="true"] .a-char {
+  grid-template-columns: 44px 7.5em 236px 4em;
+  grid-template-areas: "ava head branch branch" ". dims dims dims";
+  justify-content: start;
+}
+.a-root[data-wide="true"] .a-head { flex-direction: column; gap: 0; }
+.a-root[data-wide="true"] .a-branch { grid-column: 3 / 5; justify-content: flex-start; gap: 14px; }
+.a-root[data-wide="true"] .a-branch .a-val { text-align: left; }
+.a-root[data-wide="true"] .a-dims,
+.a-root[data-wide="true"] .a-hero {
+  grid-template-columns: repeat(3, 158px); grid-template-rows: auto; column-gap: 18px;
+}
+.a-root[data-wide="true"] .a-dims { grid-column: 2 / 5; }
+.a-root[data-wide="true"] .a-dim { grid-template-columns: auto auto auto; justify-content: start; }
+
+/* —— 主角行：与小枝同一栅格，左缘对齐文字列 —— */
+.a-foot { display: flex; align-items: center; margin-top: 14px; }
+.a-hero { flex: 1; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; padding-left: calc(38px + var(--a-gut)); padding-right: 14px; }
+.a-root[data-wide="true"] .a-hero { flex: none; justify-content: start; padding-left: calc(44px + var(--a-gut)); }
+.a-h { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.a-h .a-unit { margin-left: -4px; }
+.a-root .sb-num.is-warn { color: var(--sb-up); }
+.a-foot .a-toggle { margin-left: auto; }
+
+/* —— 开关：含苞 ⇄ 绽开 —— */
+.a-toggle .a-tg-stem { fill: none; stroke: var(--sb-line); stroke-width: 1.1; stroke-linecap: round; }
+.a-toggle .a-tg-leaf { fill: var(--sb-line); }
+.a-toggle .a-tg-p { fill: var(--sb-pos); transform-origin: 10px 8.8px; transform: rotate(var(--c)) scale(.86, .96); }
+.a-toggle .a-tg-core { fill: var(--a-core); transform-origin: 10px 8.8px; transform: scale(0); }
+.a-toggle[aria-expanded="true"] .a-tg-p { fill: var(--sb-pos); transform: rotate(var(--o)) scale(.82); }
+.a-toggle[aria-expanded="true"] .a-tg-core { transform: scale(1); }

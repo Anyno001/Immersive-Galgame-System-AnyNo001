@@ -6,7 +6,7 @@ import { WARD_CLICK_WAIT_STYLE } from './dialog-theme-horror-ward.js';
 export const CLICK_WAIT_MARK_GLYPHS = Object.freeze([
     'auto', 'diamond', 'fleuron', 'pendant', 'crescent', 'sparkle', 'strawberry', 'seal', 'triangle-brush',
     'compass', 'chevron', 'leaf', 'star', 'caret', 'triangle', 'heart', 'triangle-hollow', 'blood-drop', 'ribbon', 'eye',
-    'reticle', 'hazard', 'bubbles', 'sword', 'dian', 'brush-tick', 'angel-wing',
+    'reticle', 'hazard', 'bubbles', 'sword', 'dian', 'brush-tick', 'angel-wing', 'pen-nib',
 ]);
 
 export const CLICK_WAIT_MARK_LABELS = Object.freeze({
@@ -37,6 +37,7 @@ export const CLICK_WAIT_MARK_LABELS = Object.freeze({
     dian: '墨点',
     'brush-tick': '短竖笔',
     'angel-wing': '天使翅膀',
+    'pen-nib': '蘸水笔尖',
 });
 
 export const CLICK_WAIT_MARK_STYLES = Object.freeze(
@@ -110,6 +111,7 @@ const SHAPES = Object.freeze({
     heart: "<path d='M12 20.5C5.5 16 2.5 12.4 2.5 8.6C2.5 5.8 4.7 3.8 7.3 3.8C9.3 3.8 10.9 4.9 12 6.6C13.1 4.9 14.7 3.8 16.7 3.8C19.3 3.8 21.5 5.8 21.5 8.6C21.5 12.4 18.5 16 12 20.5Z'/>",
     // 可盐可甜：一只圆润的天使右翼，翅背整条外凸、下缘三瓣云朵（与皮肤徽记同一造型的缩小单色版）。
     'angel-wing': "<path transform='translate(2.8 15.2) rotate(-14) scale(.17)' d='M24 -26 C46 -42 70 -58 100 -64 C114 -69 122 -56 114 -44 C126 -30 116 -6 98 -8 C108 8 96 24 79 19 C83 36 62 46 50 37 C47 52 22 58 14 47 C-2 42 -12 24 -11 8 C-10 -6 4 -18 24 -26 Z'/>",
+    'pen-nib': "<path fill-rule='evenodd' d='M1.5 9.2L7 9.2L12.5 5.4L23 12L12.5 18.6L7 14.8L1.5 14.8ZM12.4 10.6A1.4 1.4 0 1 0 12.4 13.4A1.4 1.4 0 1 0 12.4 10.6Z'/>",
 });
 
 function shapeUrl(shape) {
@@ -129,7 +131,7 @@ const ANIMATIONS = Object.freeze({
 const GLYPH_ANIMATIONS = Object.freeze({
     pendant: 'tap-soft', seal: 'tap-soft', caret: 'tap-soft', 'triangle-hollow': 'tap-soft', eye: 'tap-soft',
     strawberry: 'tap-hop', star: 'tap-hop', heart: 'tap-hop', ribbon: 'tap-hop', reticle: 'tap-soft', bubbles: 'tap-hop', dian: 'tap-breath', 'brush-tick': 'tap-breath',
-    'angel-wing': 'tap-hop',
+    'angel-wing': 'tap-hop', 'pen-nib': 'tap-soft',
 });
 const GLYPH_MARKS = Object.freeze(Object.fromEntries(CLICK_WAIT_MARK_GLYPHS.filter((id) => id !== 'auto')
     .map((id) => [id, { shape: id, animation: GLYPH_ANIMATIONS[id] || 'tap' }])));
@@ -141,6 +143,8 @@ export const CLICK_WAIT_MARK_SKINS = Object.freeze({
     'elegant-european': mark('pendant', '#dccff7'),
     'magic-academy': mark('crescent', '#f0cf78'),
     'mermaid-deep': mark('bubbles', '#c8dcf6'),
+    'luminous-folio': mark('pen-nib', 'var(--igs-fl-accent,#3861ad)'),
+    'champagne-star': mark('star', 'var(--cs-ac,#f1e5cd)', 'tap-breath'),
     'fairy-tale': mark('strawberry', '#dc6a5c'),
     'qinglv-shanshui': mark('seal', '#b23a2a'),
     'xianxia-ink': mark('sword', '#b23a2a'),

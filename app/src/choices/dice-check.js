@@ -247,7 +247,7 @@ async function resolveNormalCheck(command, acuDice, context) {
 // d20 检定：六维读自 context.readAbilities（战斗底座），本地掷 d20。
 async function resolveD20(command, context) {
     const who = displayName(command.name, context.userName);
-    if (typeof context.readAbilities !== 'function') return { ok: false, reason: '六维属性不可用（需开启战斗扩展）' };
+    if (typeof context.readAbilities !== 'function') return { ok: false, reason: '六维属性不可用（请先开启卡牌战斗）' };
     let abilities = null;
     try {
         abilities = await context.readAbilities(command.name);

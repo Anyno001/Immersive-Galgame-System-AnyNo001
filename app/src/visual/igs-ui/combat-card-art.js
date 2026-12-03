@@ -49,9 +49,9 @@ const typed = (cardType) => (cardType ? `${CARD_TYPE_LABELS[cardType] || cardTyp
 const times = (n) => (n > 1 ? ` ${n} 次` : '一次');
 // 关键字注释：牌面上的关键字可点，由面板弹出（与牌面数字的加成详情同一套 data-scale-tip）；「不能打出」「被丢弃时」字面已自明，不带注释（助手 10-28）。
 export const KEYWORD_TIPS = Object.freeze({
-    innate: '固有：开战时一定在第一手牌里',
+    innate: '固有：开战时必定出现在初始手牌中',
     retain: '保留：回合结束时不被弃掉，留到下回合',
-    ethereal: '虚无：回合结束时还在手里就被消耗',
+    ethereal: '虚无：回合结束时若仍在手牌中则被消耗',
     temp: '临时：本场战斗中生成或复制的牌，战斗结束后消失，不进卡组',
     exhaust: '消耗：打出后移出本场战斗，本场不会再抽到',
     sly: '狡黠：被效果弃掉时免费打出；回合结束时自然弃掉不触发',
@@ -71,6 +71,8 @@ export const INSCRIPTION_TIPS = Object.freeze(Object.fromEntries(Object.entries(
 export const inscriptionLabel = (key) => (isInscription(key) ? INSCRIPTION_LABELS[key] : '');
 
 const on = (target) => (TARGET[target] ? `对${TARGET[target]}` : '');
+const make = (target) => (TARGET[target] ? `使${TARGET[target]}` : '');
+const forWho = (target) => (TARGET[target] ? `为${TARGET[target]}` : '');
 
 // 旧标记沿用 effectNumbers 顺序；新标记按效果字段路径匹配。
 const plainNum = (n) => n;
@@ -81,8 +83,8 @@ function effectText(e, fmt = plainNum, kw = plainWord, path = '') {
     const statusName = (key) => kw(`status:${key}`, statusText(key));
     switch (e?.op) {
         case 'damage': return `${on(e.target)}造成 ${num('amount')} 点伤害${e.hits > 1 ? ` ×${e.hits}` : ''}${e.strengthScale > 1 ? `，攻击力 ×${e.strengthScale} 生效` : ''}`;
-        case 'block': return `${on(e.target)}获得 ${num('amount')} 点格挡`;
-        case 'heal': return `${on(e.target)}回复 ${num('amount')} 点生命`;
+        case 'block': return `${make(e.target)}获得 ${num('amount')} 点格挡`;
+        case 'heal': return `${forWho(e.target)}回复 ${num('amount')} 点生命`;
         case 'draw': return `抽 ${e.amount} 张牌`;
         case 'energy': return `获得 ${e.amount} 点能量`;
         case 'status': return `${on(e.target)}施加 ${num('stacks')} 层${statusName(e.status)}`;
@@ -93,19 +95,19 @@ function effectText(e, fmt = plainNum, kw = plainWord, path = '') {
         case 'delayed-counter': return `失去 ${e.amount} 点生命，下回合对目标造成所失生命 ${e.mult} 倍的伤害${e.fizzle ? '；对方观望时落空' : ''}`;
         case 'mutual-damage': return `对目标造成 ${e.amount} 点伤害，自己同时失去 ${e.selfAmount ?? e.amount} 点生命`;
         case 'random-branch': return `随机其一：${sub(e.a, 'a') || '无效果'}；${sub(e.b, 'b') || '无效果'}`;
-        case 'double': return `${on(e.target)}${DOUBLE_STAT[e.stat] || e.stat}翻倍`;
+        case 'double': return `${make(e.target)}${DOUBLE_STAT[e.stat] || e.stat}翻倍`;
         case 'next-turn':
             if (e.gain === 'energy') return `下回合获得 ${e.amount} 点能量`;
             if (e.gain === 'draw') return `下回合多抽 ${e.amount} 张牌`;
             return `下回合获得 ${num('stacks', e.stacks, false)} 层${statusName(e.status)}`;
         case 'each-turn': return `${e.at === 'turn-end' ? '每回合结束时' : '每回合开始时'}：${sub(e.then)}`;
         case 'hand-cost': return `本回合手牌费用 ${e.amount}`;
-        case 'heal-pct': return `${on(e.target)}回复 ${e.pct}% 生命`;
-        case 'cleanse': return `${on(e.target)}净化减益`;
+        case 'heal-pct': return `${forWho(e.target)}回复 ${e.pct}% 生命`;
+        case 'cleanse': return `${forWho(e.target)}净化减益`;
         case 'discard': return `${e.mode === 'random' ? '随机' : ''}弃 ${e.amount} 张牌`;
         case 'discard-hand': return e.redraw ? '弃掉全部手牌，再抽同样张数' : '弃掉全部手牌';
         case 'copy': {
-            const count = e.amount > 1 ? ` ${e.amount} 张` : '';
+            const count = ` ${e.amount || 1} 张`;
             const pile = PILE[e.to] || PILE.hand;
             if (e.from === 'self') return `将本牌复制${count}加入${pile}`;
             return `${e.from === 'random' ? '随机选' : '选'} 1 张手牌，复制${count}加入${pile}`;
@@ -186,7 +188,7 @@ export function attributeScalingTip(mark) {
     const head = Number.isInteger(mark.skillValue)
         ? `${label}(${mark.skillValue}) ×${mark.multiplier}`
         : `${label} ×${mark.multiplier}${mark.tier === 'support' ? '（保守）' : ''}`;
-    if (mark.timing === 'deferred') return `${head}，最终效能合计后换算`;
+    if (mark.timing === 'deferred') return `${head}，按最终合计数值换算`;
     if (!(mark.base > 0) || !Number.isFinite(mark.value)) return '';
     const delta = mark.value - mark.base;
     return `${head}，${mark.base}→${mark.value}（${delta > 0 ? '+' : ''}${delta}）`;

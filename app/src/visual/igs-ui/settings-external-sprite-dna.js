@@ -5,7 +5,7 @@ import { getSillyTavernContext } from '../../host/tavern-helper-adapter.js';
 
 const generationAction = /^(?:char-(?:generate|redraw)-sprite|outfit-generate-nude|(?:char|outfit)-expression-(?:set|retry|resume)|status-avatar-generate):([^:]+)/;
 const failed = result => result?.ok !== true;
-const stale = () => ({ ok: false, reason: 'DNA_ADOPTION_CONFLICT', error: '角色、角色卡或 DNA 开关已变化，未继续生成' });
+const stale = () => ({ ok: false, reason: 'DNA_ADOPTION_CONFLICT', error: '角色、角色卡或外貌设定开关已变化，未继续生成' });
 
 export function needsSettingsExternalSpriteDna(action, settingsState) {
     const api = settingsState.draft.bridge?.imageApi || {};
@@ -58,22 +58,22 @@ export async function prepareSettingsExternalSpriteDna(action, { settingsState, 
     const dna = normalizeCharacterDna(library.characterDna?.[target.name]);
     const preparation = spriteDnaPreparationState(dna);
     if (!preparation.needed) return { ok: true };
-    if (target.borrowed) return { ok: false, reason: 'DNA_ADOPTION_SCOPE', error: '角色资料来自其他角色卡，请先复制到当前卡后再补 DNA' };
+    if (target.borrowed) return { ok: false, reason: 'DNA_ADOPTION_SCOPE', error: '角色资料来自其他角色卡，请先复制到当前卡后再补齐外貌设定' };
     if (preparation.cleared) return { ok: false, reason: 'dna-manually-cleared',
-        error: '角色身份已手动清空，请先在「素材 → 角色立绘 → 角色设定」填写 DNA，再生成立绘' };
+        error: '角色外貌设定已手动清空，请先在「素材 › 角色立绘 › 角色设定」填写外貌设定（DNA），再生成立绘' };
     const service = options.generatedAssets;
-    if (typeof service?.prepareExternalSpriteDna !== 'function') return { ok: false, reason: 'dna-unavailable', error: '副 API 补 DNA 当前不可用' };
+    if (typeof service?.prepareExternalSpriteDna !== 'function') return { ok: false, reason: 'dna-unavailable', error: '备用模型补齐外貌设定当前不可用' };
     const config = JSON.stringify(api);
     const contextScope = resolveAssetScope(getSillyTavernContext(options.global || globalThis)).key;
     const current = () => isOpen()
         && resolveTarget(requested).scope === target.scope
         && JSON.stringify(settingsState.draft.bridge?.imageApi) === config
         && resolveAssetScope(getSillyTavernContext(options.global || globalThis)).key === contextScope;
-    const confirmed = await dialogs.confirm(`「${target.name}」缺少可用的角色 DNA。已开启「外部生图前补齐角色 DNA」，是否先用「备用模型」（副 API）补齐并保存 DNA，再继续生成？\n取消后可在该角色的「角色设定」中手动填写。`);
+    const confirmed = await dialogs.confirm(`「${target.name}」缺少可用的外貌设定（DNA）。已开启「外部生图前补齐外貌设定」，是否先用「备用模型」补齐并保存，再继续生成？\n取消后可在该角色的「角色设定」中手动填写。`);
     if (!confirmed) return { ok: false, reason: 'dna-cancelled' };
     if (!current()) return stale();
-    // 把本次选择的来源和开关先持久化，副 API 与外部后端读取同一份生效设置。
-    if (failed(persist())) return { ok: false, reason: 'dna-save-failed', error: '配置保存失败，未开始补 DNA 或出图' };
+    // 把本次选择的来源和开关先持久化，备用模型与外部后端读取同一份生效设置。
+    if (failed(persist())) return { ok: false, reason: 'dna-save-failed', error: '配置保存失败，未开始补齐外貌设定或出图' };
     if (!current()) return stale();
     const progress = startProgress(target.name);
     try {
@@ -90,11 +90,11 @@ export async function prepareSettingsExternalSpriteDna(action, { settingsState, 
                 if (failed(persist())) {
                     if (present) library.characterDna = previous;
                     else delete library.characterDna;
-                    return { ok: false, reason: 'dna-save-failed', error: '角色 DNA 保存失败，未发起立绘生成' };
+                    return { ok: false, reason: 'dna-save-failed', error: '角色外貌设定保存失败，未发起立绘生成' };
                 }
                 return current() ? { ok: true, dna: merged } : stale();
             } });
     } catch {
-        return { ok: false, reason: 'dna-write-failed', error: '副 API 补 DNA 失败，未发起立绘生成' };
+        return { ok: false, reason: 'dna-write-failed', error: '备用模型补齐外貌设定失败，未发起立绘生成' };
     } finally { progress.end(); }
 }

@@ -1174,7 +1174,7 @@ test('回归：真实 stats-generation-log-conflict 提示条提供「放弃原�
     assert.equal(retryRes.reason, 'stats-generation-log-conflict');
     const notice = rt.notices().find((n) => n.id === 'generation-save');
     assert.ok(notice, '应显示冲突提示条');
-    assert.match(notice.text, /stats-generation-log-conflict/);
+    assert.match(notice.text, /生成结果与当前档案冲突.*保存记录与当前数据库不一致/);
     assert.deepEqual(notice.actions, [['retry', '重新核对原结果'], ['discard', '放弃原结果']]);
 
     // 4. 点「放弃原结果」后清除卡死意图与提示条，保留表里现有档案，并可继续正常生成其他角色

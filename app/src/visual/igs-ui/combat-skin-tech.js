@@ -186,7 +186,7 @@ export function battleHtml(v, orient) {
     const top = `<div class="topbar"><span class="title" title="${esc(v.encounter || '战斗')}">${esc(v.encounter || '战斗')}</span>${live ? `<span class="round">第 ${esc(b.turn)} 回合</span>` : ''}<span class="sp"></span>`
         + `<span class="tr">${speed}${retreat}<button type="button" class="ic" data-combat-act="close" title="关闭" aria-label="关闭">${ICON.close}</button></span></div>`;
     const item = pick.item ? pick.picked : null;
-    const hint = choice ? `${CHOICE_VERB[choice.kind] || '选择'} ${picks.length}/${choice.count}` : item ? (item.targets?.length ? '选择目标' : '点击承受方使用') : '';
+    const hint = choice ? `${CHOICE_VERB[choice.kind] || '选择'} ${picks.length}/${choice.count}` : item ? (item.targets?.length ? '选择目标' : '点击目标使用') : '';
     const per = Math.max(Number(b.energyPerTurn) || 0, Number(b.energy) || 0);
     const energy = `<div class="energy" role="img" aria-label="${esc(`能量 ${b.energy}/${b.energyPerTurn}`)}"><div class="v">${esc(b.energy)}<small>/${esc(b.energyPerTurn)}</small></div>`
         + `<div class="pips">${Array.from({ length: per }, (_, i) => `<i class="${i < b.energy ? '' : 'off'}"></i>`).join('')}</div></div>`;

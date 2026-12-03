@@ -211,7 +211,7 @@ function wardrobeChoices(charName, outfitName, entry, wardrobe) {
         .concat(names.map((item) => choice(item, item)));
     if (selected && !nude && !names.includes(selected)) options.push(choice(selected, selected));
     const edit = nude ? '' : `<button type="button" class="igs-outfit-tab igs-outfit-tab-add igs-outfit-wardrobe-edit" data-action="scene-outfit-dna:${encSeg(charName)}:${encSeg(outfitName)}">编辑服装描述</button>`
-        + `<button type="button" class="igs-outfit-tab igs-outfit-tab-add igs-outfit-wardrobe-edit" data-action="scene-outfit-half-dna:${encSeg(charName)}:${encSeg(outfitName)}" title="从完整服装描述删减画外部分，留空时下次生成立绘补齐">半身服装 DNA</button>`;
+        + `<button type="button" class="igs-outfit-tab igs-outfit-tab-add igs-outfit-wardrobe-edit" data-action="scene-outfit-half-dna:${encSeg(charName)}:${encSeg(outfitName)}" title="从完整服装描述删减画外部分，留空时下次生成立绘自动补齐">半身装描述</button>`;
     return `<select class="igs-asset-move igs-wardrobe-pick" aria-label="使用衣柜" data-outfit-wardrobe-char="${esc(charName)}" data-outfit-wardrobe="${esc(outfitName)}">${options.join('')}</select>${edit}`;
 }
 
@@ -264,7 +264,7 @@ function renderOutfitPanel(charName, name, entry, baseMoods, sceneAssets, icons,
         + `</div></div>`;
     if (picking) {
         const list = Object.entries(moods).map(([mood, url]) => moodPickRow(c, o, mood, url, picking.has(mood), resolveUrl)).join('');
-        return `<div class="igs-outfit-panel" data-outfit-panel="${esc(name)}">${moodSelectBar(picking, Object.keys(moods).length)}<div class="igs-btn-mgr-list igs-outfit-slots">${list || '<div class="igs-scene-empty">暂无情绪槽</div>'}</div></div>`;
+        return `<div class="igs-outfit-panel" data-outfit-panel="${esc(name)}">${moodSelectBar(picking, Object.keys(moods).length)}<div class="igs-btn-mgr-list igs-outfit-slots">${list || '<div class="igs-scene-empty">暂无表情立绘</div>'}</div></div>`;
     }
     const ownRows = Object.entries(moods).map(([mood, url]) => {
         const filled = Boolean(String(url || '').trim());
@@ -302,9 +302,9 @@ function renderOutfitPanel(charName, name, entry, baseMoods, sceneAssets, icons,
             + `<span class="igs-outfit-acts"><button type="button" class="igs-btn-mgr-icon" data-action="scene-add-outfit-mood:${c}:${o}:${encSeg(mood)}" title="给这套补上「${esc(mood)}」">+</button></span></div>`;
     }).join('');
     const fillAll = missing.length > 1
-        ? `<div class="igs-outfit-fill-all"><button type="button" class="igs-review-link" data-action="scene-outfit-copy-slots:${c}:${o}">补上缺的${missing.length}格</button></div>`
+        ? `<div class="igs-outfit-fill-all"><button type="button" class="igs-review-link" data-action="scene-outfit-copy-slots:${c}:${o}">补齐缺少的 ${missing.length} 项</button></div>`
         : '';
-    const rows = ownRows + fallbackRows || '<div class="igs-scene-empty">暂无情绪槽</div>';
+    const rows = ownRows + fallbackRows || '<div class="igs-scene-empty">暂无表情立绘</div>';
     return `<div class="igs-outfit-panel" data-outfit-panel="${esc(name)}">${meta}<div class="igs-btn-mgr-list igs-outfit-slots">${rows}</div>${fillAll}</div>`;
 }
 
@@ -348,7 +348,7 @@ export function renderCharacterSlotTabs({ charName, baseMoods, baseListHtml, bas
         : `char-generate-sprite:${c}`;
     // 已有立绘时，重画走各格的 ↻；顶栏只留首次「生成立绘」和需补齐三景别 DNA 时的入口，不和格子重复。
     const spriteButton = !hasSprite ? `<button type="button" class="igs-review-link igs-outfit-quick-btn" data-action="${spriteAction}">生成立绘</button>`
-        : needsViews ? `<button type="button" class="igs-review-link igs-outfit-quick-btn" data-action="${spriteAction}" title="补齐三景别 DNA 后重画默认立绘，成功前保留原图">补齐 DNA 重画</button>`
+        : needsViews ? `<button type="button" class="igs-review-link igs-outfit-quick-btn" data-action="${spriteAction}" title="补齐分景别外貌设定后重画默认立绘，成功前保留原图">补齐外貌重画</button>`
         : '';
     const quickButtons = `<span class="igs-outfit-quick">`
         + spriteButton
@@ -410,10 +410,10 @@ export function renderWardrobe(wardrobe, { sceneAssets = {}, resolveUrl, scopeTa
         const nsfwBoost = Boolean(entry && entry.nsfwBoost);
         const menu = renderRowMenu([
             menuItem(`wardrobe-prompt:${encoded}`, '提示词'),
-            menuItem(`wardrobe-half-prompt:${encoded}`, '半身服装 DNA'),
+            menuItem(`wardrobe-half-prompt:${encoded}`, '半身装描述'),
             menuItem(`wardrobe-generate-prompt:${encoded}`, '生成提示词'),
             menuItem(`wardrobe-reference:${encoded}`, '生图参考'),
-            `<button type="button" class="igs-add-menu-item igs-wardrobe-nsfw${nsfwBoost ? ' is-on' : ''}" data-action="wardrobe-nsfw:${encoded}" role="menuitem" aria-pressed="${nsfwBoost ? 'true' : 'false'}">${nsfwBoost ? '关闭瑟瑟加强' : '瑟瑟加强'}</button>`,
+            `<button type="button" class="igs-add-menu-item igs-wardrobe-nsfw${nsfwBoost ? ' is-on' : ''}" data-action="wardrobe-nsfw:${encoded}" role="menuitem" aria-pressed="${nsfwBoost ? 'true' : 'false'}">${nsfwBoost ? '关闭 NSFW 加强' : 'NSFW 加强'}</button>`,
             menuItem(`wardrobe-rename:${encoded}`, '重命名'),
             ownItem('wardrobe', name),
             menuItem(`wardrobe-remove:${encoded}`, '删除', ' is-danger'),
@@ -449,7 +449,7 @@ export function renderMigrationRow({ character, name, words, note, stat = '', wa
         + `<label class="igs-mig-label"><span>别名</span>${field(pick('words'), character, (Array.isArray(words) ? words : []).join('、'), '正文里怎么写，如 睡衣、家居服')}</label>`
         + `<label class="igs-mig-label"><span>说明</span>${field(pick('note'), character, note, '什么情形穿这套（可留空）')}</label>`
         + `</div>`
-        + `<div class="igs-mig-foot"><span class="igs-mig-hint">提示词会从原装默认立绘上取，取不到就留空</span>`
+        + `<div class="igs-mig-foot"><span class="igs-mig-hint">提示词会从旧版默认立绘中提取，取不到则留空</span>`
         + `<button type="button" class="igs-review-link" data-action="scene-migrate-outfit-skip:${c}">不迁移</button></div>`
         + `</div>`;
 }
@@ -461,17 +461,17 @@ export function renderMigrateOutfitPanel(rows, { skipped = [], busy = false } = 
     if (!list.length) {
         const why = drop.length
             ? `<div class="igs-mig-list">${drop.map((item) => `<div class="igs-mig-skip">${esc(item.character)}：${esc(item.reason)}</div>`).join('')}</div>`
-            : '<div class="igs-scene-empty">没有可迁移的原装立绘</div>';
-        return `<section class="igs-review-card is-empty" data-migrate-outfit-panel="1"><div class="igs-review-card-head"><span class="igs-review-card-title">原装迁移</span>`
+            : '<div class="igs-scene-empty">没有可迁移的旧版默认立绘</div>';
+        return `<section class="igs-review-card is-empty" data-migrate-outfit-panel="1"><div class="igs-review-card-head"><span class="igs-review-card-title">默认立绘迁移</span>`
             + `<button type="button" class="igs-review-link" data-action="scene-migrate-outfit-cancel">关闭</button></div>${why}</section>`;
     }
     const body = `<div class="igs-mig-list">${list.map(renderMigrationRow).join('')}</div>`
         + (drop.length ? `<div class="igs-mig-skip-head">已跳过</div><div class="igs-mig-list">${drop.map((item) => `<div class="igs-mig-skip">${esc(item.character)}：${esc(item.reason)}</div>`).join('')}</div>` : '');
     return renderReviewCard({
         key: 'migrate-outfit',
-        title: '原装迁移',
+        title: '默认立绘迁移',
         count: list.length,
-        hint: '将原装接入命名衣装：基础图与每个表情分别保留，位置和头部标定一起迁移。未指定过新默认时自动关联这套衣装，保存失败保留原数据。',
+        hint: '把旧版默认立绘转为正式服装：默认立绘与各表情图都会保留，位置和头部标定也会一起迁移。未指定过新默认时自动关联这套服装，保存失败会保留原数据。',
         clearAction: 'scene-migrate-outfit-cancel',
         headerAction: `<button type="button" class="igs-review-link is-primary" data-action="scene-migrate-outfit-apply"${busy ? ' disabled' : ''}>${busy ? '迁移中…' : `迁移 ${list.length} 个`}</button>`,
         body,
@@ -519,7 +519,7 @@ export function renderOutfitReviewList(items, characterOutfits, characters) {
         key: 'outfit',
         title: '服装词',
         count: list.length,
-        hint: 'AI写出、尚未在该角色名下登记的服装词。归入已有服装后，之后即可识别。',
+        hint: 'AI 写出、尚未在该角色名下登记的服装词。归入已有服装后，之后即可识别。',
         clearAction: 'outfit-review-clear',
         body: rows ? `<div class="igs-review-list">${rows}</div>` : '',
         empty: '没有待确认的服装词',

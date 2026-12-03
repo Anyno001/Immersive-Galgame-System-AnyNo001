@@ -82,8 +82,9 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
     function schedule() {
         if (stopped || timer) return;
         if (retryAttempts >= RECOVERY_ATTEMPTS) {
-            recoveryNotice.update({ phase: 'failed', message: `媒体备份自动同步 ${retryAttempts} 次仍未完成：${lastError || '备份服务不可用'}。待同步数据已保留在本机。`,
-                page: 'data', actionLabel: '打开备份' });
+            const syncErr = lastError && !/^[a-z0-9_.:-]+$/i.test(String(lastError).trim()) ? lastError : '备份服务暂不可用';
+            recoveryNotice.update({ phase: 'failed', message: `媒体备份已自动重试 ${retryAttempts} 次仍未完成：${syncErr}。待同步数据已保留在本机。`,
+                page: 'data', actionLabel: '打开备份与缓存' });
             return;
         }
         timer = (globalObject.setTimeout || setTimeout)(() => {

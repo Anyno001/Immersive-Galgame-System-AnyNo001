@@ -102,13 +102,29 @@ export function createOriginPageController(doc, options = {}) {
         const recovery = engine.recoveryStatus?.();
         if (engine.isBlocked?.()) {
             const reason = engine.isBlocked();
+            const reasonLabels = {
+                'origin-save-newer': '存档来自更新的版本',
+                'origin-save-corrupt': '存档格式异常',
+                'origin-save-invalid': '存档格式异常',
+                'origin-save-pending': '尚有未完成的保存记录',
+                'origin-database-write-failed': '数据库写入未确认',
+                'origin-database-read-failed': '数据库读取失败',
+                'origin-database-loading': '正在读取存档',
+                'origin-no-chat': '请先打开一个聊天对话',
+                'combat-table-not-ready': '数据库尚未就绪',
+                'combat-table-runtime-not-ready': '数据库尚未就绪',
+                'igs-layout-unconfirmed': '当前聊天数据表尚未就绪',
+                'not-ready': '数据库尚未就绪',
+                'missing-api': '未检测到酒馆数据库插件',
+            };
+            const detail = reasonLabels[reason] || (reason && !/^[a-z0-9_.:-]+$/i.test(String(reason).trim()) ? String(reason) : '');
             const text = recovery?.status === 'waiting' ? '等待本聊天数据库就绪'
                 : recovery?.busy ? (recovery.stage === 'save' ? '正在重试保存' : '正在读取本聊天存档')
                     : recovery?.stage === 'save' ? '保存未完成' : '读取失败';
             const action = recovery?.canRetrySave ? 'retry-save' : recovery?.canRetryRead ? 'retry-read' : '';
             setBox('top', boxes.top, '');
             setBox('tabs', boxes.tabs, '');
-            setBox('body', boxes.body, `<div class="igs-or-empty" role="status">${esc(text)}（${esc(reason)}）${action ? `<button class="igs-settings-action" type="button" data-oa="${action}">${action === 'retry-save' ? '重试保存' : '重试读取'}</button>` : ''}</div>`);
+            setBox('body', boxes.body, `<div class="igs-or-empty" role="status">${esc(text)}${detail && detail !== text ? `（${esc(detail)}）` : ''}${action ? `<button class="igs-settings-action" type="button" data-oa="${action}">${action === 'retry-save' ? '重试保存' : '重试读取'}</button>` : ''}</div>`);
             setBox('foot', boxes.foot, '');
             boxes.foot.hidden = true;
             return;
@@ -216,7 +232,10 @@ export function createOriginPageController(doc, options = {}) {
         if (exchanging) exchangeBusy = true;
         return runOriginAction(name, target, makeActionCtx())
             .then(() => { if (view === current) render(); })
-            .catch((error) => { notify('warn', `操作没有完成：${error && error.message ? error.message : error}`); })
+            .catch((error) => {
+                const msg = error && error.message && !/^[a-z0-9_.:-]+$/i.test(String(error.message).trim()) ? error.message : '请稍后重试';
+                notify('warn', `操作未能完成：${msg}`);
+            })
             .finally(() => { if (exchanging) exchangeBusy = false; });
     }
 

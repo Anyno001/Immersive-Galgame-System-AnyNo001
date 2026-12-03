@@ -1,9 +1,11 @@
 // 非人角色（妖魔鬼怪、怪物、使魔、坐骑、Boss、半人形种族）的写词任务：建档、立绘、差分三段，自带非人示例。
 // 与人类任务分开：不写衣装、不写人类五官与表情；人类的 sprite.js、expression.js 不引用本文件。
-import { DNA_WEIGHT_RULE, SOURCE_RULE } from './common.js';
 import { BUILTIN_PROMPTS } from '../prompt-registry.js';
 import { CREATURE_FORM_LABELS, CREATURE_SIZE_LABELS, CREATURE_ANCHOR_LABELS, CREATURE_TIERS, normalizeCreatureProfile, confirmedCreatureOf } from '../../scene/creature-profile.js';
 import { moodPresetAct, moodPresetUse } from '../../scene/mood-groups.js';
+
+// 非人角色专用权重条款（不借用人类发色/衣装权重条款）。
+export const CREATURE_WEIGHT_RULE = '【核心 TAG 权重：新资料必写】新正向非人身份中的物种类别、体表主色与材质，以及核心非人特征（如蛇尾、翼、角、兽耳、甲壳、鳞片等）必须使用 1.2::tag::；确认准确的同人角色或生物标签使用 2::Name (Series)::，不能凭中文名编造英文标签。普通细节不机械全加权，无依据或不适用的标签省略。各标签独立闭合，不嵌套、不包占位符；三景别共同标签及权重逐字相同。已有身份、触发词及闭合权重逐字复用，即使没有权重也不补写。';
 
 // 内置预设的任务模块按人类衣装与表情撰写；非人任务的规则随任务描述发送，并声明优先级。
 export const CREATURE_PRIORITY_NOTE = '【非人角色任务】本轮角色带 dna.creature 档案。以下规则优先于任务模块中关于衣装、人类外貌与面部表情的条款；任务模块的字段格式、槽号与角色键对账仍然适用。';
@@ -18,7 +20,7 @@ export const CREATURE_IDENTITY_RULE = [
     'form 为 humanoid：先写性别标签（1girl 或 1boy）与年龄感，再写非人特征；下半身或躯干的非人形态（蛇尾、鱼尾、蜘蛛下身、马身）以及翼、角、兽耳是高优先级身份标签，使用 1.2::tag:: 加权并写在身份靠前位置，全身景别完整保留。',
     '三景别从同一母版删减：full_body 写完整形体；half_body 删去画外的下半身、尾部与后肢标签，保留头部、颈部、前肢与上身；portrait 仅保留头部与颈部标签。giant 体型只使用 half_body 取景，仍按同一母版删减。共同标签及权重逐字一致。',
     '身份只含稳定外貌：不含当次姿态、情绪、战斗状态、伤口、环境与场景。衣装不适用，不写 outfit_name、outfit_description、outfit_half_body；确属身体一部分的甲壳、骨饰、固有纹章写入身份。',
-    DNA_WEIGHT_RULE,
+    CREATURE_WEIGHT_RULE,
 ].join('\n');
 
 // 非人示例：具体设计的岩甲蜥。只示范详细程度与字段，不是本轮角色。
@@ -26,11 +28,11 @@ export const CREATURE_EXAMPLE_LINES = Object.freeze([
     'slotid: 1',
     'character: 岩甲蜥',
     'personality: territorial, patient, slow to anger,',
-    'dna_full_body: no humans, 1.2::lizard::, quadruped, four legs, five claws per foot, long thick tail, flat wedge-shaped head, two small yellow eyes, 1.2::grey stone plate armor::, rough rock-textured skin, brown underbelly, jagged dorsal ridge, three stone spikes on snout,',
+    'dna_full_body: no humans, 1.2::lizard::, flat wedge-shaped head, two small yellow eyes, three stone spikes on snout, thick neck, 1.2::grey stone plate armor::, rough rock-textured skin, jagged dorsal ridge, front legs, five claws per foot, brown underbelly, quadruped, hind legs, long thick tail,',
     'dna_uc_full_body: bipedal, wings, fur, human face,',
-    'dna_half_body: no humans, 1.2::lizard::, flat wedge-shaped head, two small yellow eyes, 1.2::grey stone plate armor::, rough rock-textured skin, jagged dorsal ridge, three stone spikes on snout, thick neck, front legs, five claws per foot,',
+    'dna_half_body: no humans, 1.2::lizard::, flat wedge-shaped head, two small yellow eyes, three stone spikes on snout, thick neck, 1.2::grey stone plate armor::, rough rock-textured skin, jagged dorsal ridge, front legs, five claws per foot,',
     'dna_uc_half_body: bipedal, wings, fur, human face,',
-    'dna_portrait: no humans, 1.2::lizard::, flat wedge-shaped head, two small yellow eyes, 1.2::grey stone plate armor::, rough rock-textured skin, three stone spikes on snout, thick neck,',
+    'dna_portrait: no humans, 1.2::lizard::, flat wedge-shaped head, two small yellow eyes, three stone spikes on snout, thick neck, 1.2::grey stone plate armor::, rough rock-textured skin,',
     'dna_uc_portrait: wings, fur, human face,',
     'pose: all fours, head lowered, mouth closed, tail curled to one side,',
     'pose_uc: standing upright, running, jumping,',
@@ -42,7 +44,6 @@ const FIELD_HEAD = '【先交图头，再交资料】回复第一行必须直接
 export const CREATURE_SPRITE_DATA_RULE = [
     '仅 outputs.format 为 sprite-data 且角色带 dna.creature 时执行本段：只提取可复用资料，不生成 scene、char、构图、背景或完整绘图提示词。',
     FIELD_HEAD,
-    SOURCE_RULE,
     CREATURE_IDENTITY_RULE,
     '缺身份景别时输出 dna_full_body、dna_half_body、dna_portrait，以及可选 dna_uc_对应景别；各份身份主语非空，不超过4096字符，UC 只写对应身份的英文排除项，可省略或留空。已有景别逐字保留。personality 字段缺失时另写独立英文性格特点，只写稳定性格，无依据留空。',
     '每份另写 pose 与 pose_uc：pose 为物种待机姿态的英文 TAG（躯干、头部朝向、肢体、尾部摆放，符合物种习性），pose_uc 为排除项，可留空但字段保留。pose 只写姿态，不重复身份，不写场景、道具或其他生物。personality、dna_* 与 pose 均以英文逗号结尾，便于与相邻标签衔接。',
@@ -61,7 +62,6 @@ export const CREATURE_TIER_ACTS = Object.freeze({
 
 // outputs.format 为 expression-fragments 且角色为非人角色时替换表情片段规则。
 export const CREATURE_EXPRESSION_FRAGMENTS_RULE = [
-    SOURCE_RULE,
     '只输出 expression-fragments，每份从 slotid: 本轮编号 开始，随后 character: 本槽规范角色键、expression: 英文姿态与状态 TAG、expression_uc: 排除项。expression 非空，UC 可空但字段不能省略。',
     '非人差分是整体姿态差分：同一角色、同一整套种子，只改变躯干、头部朝向、口部、肢体、尾部与状态（发光、伤口、膨胀、碎裂），身份 DNA 原样复用，不复述身份，不写衣装、背景、道具、镜头、质量或底色。',
     '按 outputs.rows 的 slotId 和 characterKey 写图号与角色；characterContext 提供本人身份与 creature 档案，仅作参考。每份完整写完才以独立行 --- 分隔下一份，字段无索引和竖线。',
@@ -104,7 +104,7 @@ export function creatureSpriteBatchDescription(items = []) {
         ...list,
         '每份第一行必须是 slotid: 本轮实际槽号，第二行是 character: 规范角色键。已有资料逐字保留；不写衣装，不生成构图、场景或完整绘图提示词。',
         '资料不足时读取角色资料、世界书参考与本楼正文中对该角色的描写，缺失处按物种常识设计。',
-        DNA_WEIGHT_RULE,
+        CREATURE_WEIGHT_RULE,
     ]);
 }
 
@@ -115,7 +115,7 @@ export function creatureSingleSpriteDescription(name, rawProfile, { note = '' } 
         facts.line,
         '已有资料逐字保留；不写衣装，不生成构图、场景或完整绘图提示词。资料不足时按物种常识设计。',
         note ? `本次额外要求：\n${note}` : '',
-        DNA_WEIGHT_RULE,
+        CREATURE_WEIGHT_RULE,
     ]);
 }
 

@@ -89,7 +89,7 @@ export function createCgLibraryView(library, options = {}) {
         const sliced = cgPageSlice(list, state.page, pageSize);
         if (!owner.reserve(metadataBytes({ all, list, entries: sliced.items }) + pageSize * 256)) {
             resetThumbWork(); state.sync = null; state.phase = 'error';
-            state.error = 'CG 目录过大，无法完整载入；全部图片仍保留。';
+            state.error = 'CG 数量过多，暂时无法完整加载（图片均已保留）';
             emit('list'); return false;
         }
         state.all = all; state.list = list;
@@ -224,16 +224,16 @@ export function createCgLibraryView(library, options = {}) {
         }), { repeatable: 'save', isActive: () => !disposed && gen === openGen,
             signal: workController.signal,
             shouldRecover: result => !result?.entries?.length,
-            onRecover() { state.syncNote = '目录正在自动恢复'; emit('status'); } });
+            onRecover() { state.syncNote = '正在恢复 CG 列表'; emit('status'); } });
         if (gen !== openGen) return;
         state.sync = null;
         if (!synced.ok && !synced.entries.length && !fromIndex) {
             state.phase = 'error';
-            state.error = `CG 库读取失败：${cgReasonText(synced.reason)}`;
+            state.error = `CG 库加载失败：${cgReasonText(synced.reason)}`;
             emit('list');
             return;
         }
-        state.syncNote = synced.ok ? '' : `部分内容未能读取：${cgReasonText(synced.reason)}`;
+        state.syncNote = synced.ok ? '' : `部分内容加载失败：${cgReasonText(synced.reason)}`;
         const before = pageKeys();
         const total = state.list.length;
         if (!recompute(synced.entries)) return;
@@ -263,19 +263,19 @@ export function createCgLibraryView(library, options = {}) {
                 repeatable: 'read',
                 signal: workController.signal,
                 isActive: () => !disposed && refreshTokens.get(key) === token,
-                onRecover() { state.notice = '正在自动恢复图片目录'; emit('status'); },
+                onRecover() { state.notice = '正在恢复 CG 列表'; emit('status'); },
             });
             if (opening) await opening;
             if (disposed || refreshTokens.get(key) !== token) return;
             if (!result?.ok) {
-                state.notice = `CG 更新读取失败：${cgReasonText(result?.reason)}`;
+                state.notice = `CG 刷新失败：${cgReasonText(result?.reason)}`;
                 emit('status');
                 return;
             }
             const entries = state.all.filter((e) => e.key !== key);
             if (result.entry) entries.push(result.entry);
             if (!replaceEntries(entries)) return;
-            state.notice = result.warning ? `图片已替换，目录保存需重试：${cgReasonText(result.warning)}` : '';
+            state.notice = result.warning ? `图片已替换，列表同步需重试：${cgReasonText(result.warning)}` : '';
             emit('list');
             emit('entry', key);
             loadPageThumbs();
@@ -303,11 +303,11 @@ export function createCgLibraryView(library, options = {}) {
             repeatable: 'read',
             signal: workController.signal,
             isActive: () => !disposed && gen === openGen,
-            onRecover() { state.syncNote = '图库正在自动恢复'; emit('status'); },
+            onRecover() { state.syncNote = '正在恢复 CG 库'; emit('status'); },
         }).catch(error => {
             if (gen !== openGen) return;
             state.phase = 'error';
-            state.error = `CG 库未能打开：${cgReasonText(error?.message || 'read-failed')}`;
+            state.error = `无法打开 CG 库：${cgReasonText(error?.message || 'read-failed')}`;
             emit('list');
         }).finally(() => {
             if (opening === job) opening = null;
@@ -371,16 +371,16 @@ export function createCgLibraryView(library, options = {}) {
         const parts = [];
         const sync = state.sync;
         if (sync && sync.phase === 'index' && sync.total) {
-            parts.push(`${sync.first ? '首次打开，正在建立 CG 目录（之后打开将直接读取目录）' : '正在登记新图'}：${sync.done} / ${sync.total} 条`);
+            parts.push(`${sync.first ? '首次打开，正在整理 CG 列表' : '正在更新新增 CG'}：${sync.done} / ${sync.total} 张`);
         } else if (sync) {
-            parts.push(state.phase === 'ready' ? '正在检查是否有新图' : '正在读取插图库和相册的编号');
+            parts.push(state.phase === 'ready' ? '正在检查新图' : '正在加载 CG 列表');
         } else if (state.phase === 'loading') {
-            parts.push('正在读取 CG 目录');
+            parts.push('正在加载 CG 列表');
         }
         if (state.phase === 'ready' && state.entries.length) {
             const c = thumbCounts();
-            if (c.loading) parts.push(`本页缩略图：已显示 ${c.ok} / ${state.entries.length}，正在读取 ${c.loading} 张${c.failed ? `，${c.failed} 张失败` : ''}`);
-            else if (c.failed) parts.push(`正在自动恢复本页 ${c.failed} 张图片`);
+            if (c.loading) parts.push(`缩略图加载中：${c.ok} / ${state.entries.length}${c.failed ? `（${c.failed} 张加载失败）` : ''}`);
+            else if (c.failed) parts.push(`正在重新加载本页 ${c.failed} 张图片`);
         }
         if (state.syncNote) parts.push(state.syncNote);
         if (state.notice) parts.push(state.notice);

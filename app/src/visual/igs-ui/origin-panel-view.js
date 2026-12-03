@@ -51,8 +51,8 @@ export function originPageTitle(settings, page) {
 export function renderOriginHead(state, settings, ui) {
     if (ui.page && visibleOriginMenuPages(settings).some((p) => p.id === ui.page)) return '';
     const expMax = num(state.expMax, 100) || 100;
-    return `<div class="igs-or-stats" title="经验${num(state.exp)}/${expMax}"><span class="igs-or-stat-k">积分</span><b class="igs-or-stat-v">${num(state.points)}</b>`
-        + (ui.canExchange ? link('exchange', '兑换金钱') : '')
+    return `<div class="igs-or-stats" title="经验 ${num(state.exp)}/${expMax}"><span class="igs-or-stat-k">积分</span><b class="igs-or-stat-v">${num(state.points)}</b>`
+        + (ui.canExchange ? link('exchange', '兑换货币') : '')
         + `<span class="igs-or-stat-lv">Lv.${num(state.level, 1)}</span>${bar(num(state.exp) / expMax * 100)}`
         + `<span class="igs-or-hside">${ui.canOpenSettings ? hbtn('settings', '设置', ui.icons.gear) : ''}${hbtn('menu', '更多', ui.icons.more, ` aria-haspopup="menu" aria-expanded="${ui.menuOpen ? 'true' : 'false'}"`)}</span></div>`
         + (ui.menuOpen ? renderMenu(state, settings, ui) : '');
@@ -76,7 +76,7 @@ export function renderOriginTabs(settings, tab, page) {
 // 内容上方的提示：暂停、旧存档（不占页头）。
 function renderNotices(state, ui) {
     return (state.paused ? '<div class="igs-or-banner">已暂停：系统退出剧情，不派发任务，时限冻结。</div>' : '')
-        + (ui.legacy ? `<div class="igs-or-banner"><span>检测到原版Origin存档。</span>${btn('legacy-import', '导入')}${btn('legacy-dismiss', '忽略')}</div>` : '');
+        + (ui.legacy ? `<div class="igs-or-banner"><span>检测到原版 Origin 存档。</span>${btn('legacy-import', '导入')}${btn('legacy-dismiss', '忽略')}</div>` : '');
 }
 
 // ---- 组头与分类下拉（分类取舍.png 方案乙）----
@@ -130,7 +130,7 @@ export function renderTaskFilter(filter, tasks, open, icon) {
 }
 
 function remainText(remain) {
-    return remain === null ? '' : meta(`剩${Math.max(0, remain)}回合`, remain <= 1 ? 'strong' : '');
+    return remain === null ? '' : meta(`剩 ${Math.max(0, remain)} 回合`, remain <= 1 ? 'strong' : '');
 }
 
 // 任务内容分两段：概要（描述用正文字体 → 进度条）与奖惩（奖励 / 惩罚 / 条件小字）。
@@ -162,7 +162,7 @@ function renderHero(t, ui) {
 
 function taskRow(t, ui) {
     const kind = isOwned(t) ? `给${esc(t.owner)}` : esc(t.type);
-    return row(ui, `task:${t.id}`, { title: esc(t.title), sub: meta(`${kind} · 进度${num(t.progress)}%`), side: remainText(taskRemain(t, ui.turn)), detail: taskSummary(t) + taskTerms(t), ops: taskOps(t) });
+    return row(ui, `task:${t.id}`, { title: esc(t.title), sub: meta(`${kind} · 进度 ${num(t.progress)}%`), side: remainText(taskRemain(t, ui.turn)), detail: taskSummary(t) + taskTerms(t), ops: taskOps(t) });
 }
 
 // 「全部」：第一条主线（非交给角色）置顶成大卡，下面组头「其他任务 · N」；选了分类：组头「支线任务 · N」，只列这一类，不出大卡。
@@ -202,7 +202,7 @@ function renderStats(state, ui) {
     h += `<div class="igs-or-links">${link('perk-add', '添加权限')}</div>`;
     const all = state.rewardsLog || [];
     const rewards = all.slice(-15).reverse();
-    h += `<details class="igs-or-fold"><summary>奖励流水 · ${all.length}条原文</summary>`
+    h += `<details class="igs-or-fold"><summary>奖励流水 · ${all.length} 条记录</summary>`
         + (rewards.length ? rewards.map((r) => `<div class="igs-or-log"><span class="igs-or-meta">#${num(r.turn)} · ${esc(r.kind)}</span>${esc(r.text)}</div>`).join('') : empty('暂无记录。正文中的「任务奖励」「奖励已发放」原样保存在此，无法解析的也会保留。'))
         + '</details>';
     return h;
@@ -236,16 +236,16 @@ function renderGacha(state, settings, ui) {
     const options = [{ id: 'all', label: '全部' }, ...tiers.map((t) => ({ id: t, label: t }))];
     const filter = options.some((o) => o.id === ui.gachaFilter) ? ui.gachaFilter : 'all';
     const shown = pool.map((g, i) => ({ g, i })).filter(({ g }) => filter === 'all' || String(g.tier || '').trim() === filter);
-    let h = groupHead(filter === 'all' ? '奖池' : `${filter}奖品`, shown.length, tiers.length > 1 ? renderFilterDropdown('gacha', options, filter, ui.ddOpen === 'gacha', ui.icons.chevron) : '');
+    let h = groupHead(filter === 'all' ? '奖池' : `${filter} 奖品`, shown.length, tiers.length > 1 ? renderFilterDropdown('gacha', options, filter, ui.ddOpen === 'gacha', ui.icons.chevron) : '');
     if (!pool.length) h += `<div class="igs-or-center">奖池为空</div>`;
-    else if (!shown.length) h += `<div class="igs-or-center">暂无${esc(filter)}奖品</div>`;
+    else if (!shown.length) h += `<div class="igs-or-center">暂无 ${esc(filter)} 奖品</div>`;
     for (const { g, i } of shown) {
         h += row(ui, `gacha:${i}:${g.name}`, {
-            title: esc(g.name), sub: meta(`${g.tier ? `${esc(g.tier)} · ` : ''}概率${Math.round(num(g.weight) / total * 100)}%`),
+            title: esc(g.name), sub: meta(`${g.tier ? `${esc(g.tier)} · ` : ''}概率 ${Math.round(num(g.weight) / total * 100)}%`),
             desc: g.desc ? esc(g.desc) : '', detail: g.effect ? `<div class="igs-or-kv"><span class="igs-or-meta">效果</span>${esc(g.effect)}</div>` : '', ops: btn('gacha-del', '删除', ` data-i="${i}"`),
         });
     }
-    return h + tail('gacha-draw', `抽奖一次 · ${settings.drawCost}积分`, ['gacha-gen', '重出奖池'], ['gacha-add', '添加奖品']);
+    return h + tail('gacha-draw', `抽奖一次 · ${settings.drawCost} 积分`, ['gacha-gen', '刷新奖池'], ['gacha-add', '添加奖品']);
 }
 
 function renderAchievements(state, ui) {
@@ -259,7 +259,7 @@ function renderLog(state, ui) {
     const last = ui.lastFloor;
     let h = '';
     if (last) {
-        const body = last.has ? `<span class="igs-or-ok">有数据块</span> · ${num(last.lines)}行` : last.wroteNone ? '数据块为「无」' : '没有数据块 · 仅按正文兜底解析';
+        const body = last.has ? `<span class="igs-or-ok">已同步系统数据</span> · ${num(last.lines)} 条` : last.wroteNone ? '本楼无系统变动' : '未检测到系统数据，已从正文自动提取';
         h += `<div class="igs-or-note">上一楼 · ${body}</div>`;
     }
     const log = state.log || [];
@@ -277,7 +277,7 @@ function renderChat(state, settings) {
     if (!list.length) h += empty(role ? `暂无${role}与系统的私聊。${settings.rpChat === 'manual' ? '' : '私聊随正文生成。'}` : '可向系统询问提示、讨价还价或闲谈。');
     let lastTurn = null;
     for (const c of list) {
-        if (role && c.who !== 'call' && c.turn != null && c.turn !== lastTurn) { h += `<div class="igs-or-turn">第${num(c.turn)}楼</div>`; lastTurn = c.turn; }
+        if (role && c.who !== 'call' && c.turn != null && c.turn !== lastTurn) { h += `<div class="igs-or-turn">第 ${num(c.turn)} 楼</div>`; lastTurn = c.turn; }
         const cls = c.who === 'me' ? 'me' : c.who === 'sys' ? 'sys' : c.who === 'call' ? 'call' : 'char';
         const who = c.who === 'char' ? esc(c.name || role) : c.who === 'call' ? '以系统身份喊话 · 下回合生效' : '';
         h += `<div class="igs-or-bub is-${cls}">${who ? `<span class="igs-or-bub-who">${who}</span>` : ''}${esc(c.text)}${c.note ? `<span class="igs-or-bub-note">${esc(c.note)}</span>` : ''}</div>`;

@@ -341,10 +341,31 @@ export function createOriginEngine(host) {
         recovery = value;
         emit('recovery');
     }
+    const ORIGIN_BLOCK_REASONS = Object.freeze({
+        'origin-save-newer': '存档来自更新的版本',
+        'origin-save-corrupt': '存档格式异常',
+        'origin-save-invalid': '存档格式异常',
+        'origin-save-pending': '尚有未完成的保存记录',
+        'origin-database-write-failed': '数据库写入未确认',
+        'origin-database-read-failed': '数据库读取失败',
+        'origin-database-loading': '正在读取存档',
+        'origin-no-chat': '请先打开一个聊天对话',
+        'combat-table-not-ready': '数据库尚未就绪',
+        'combat-table-runtime-not-ready': '数据库尚未就绪',
+        'igs-layout-unconfirmed': '当前聊天数据表尚未就绪',
+        'not-ready': '数据库尚未就绪',
+        'missing-api': '未检测到酒馆数据库插件',
+    });
+    const describeOriginBlocked = (code) => {
+        const raw = String(code || '').trim();
+        if (!raw) return '请稍后重试';
+        if (Object.hasOwn(ORIGIN_BLOCK_REASONS, raw)) return ORIGIN_BLOCK_REASONS[raw];
+        return /^[a-z0-9_.:-]+$/i.test(raw) ? '请稍后重试' : raw;
+    };
     function databaseFailure(result, stage = 'save') {
         blocked = result?.reason || 'origin-database-write-failed';
         databaseReadBlocked = false;
-        const text = `随身系统${stage === 'read' ? '读取失败' : '保存未完成'}：${blocked}`;
+        const text = `随身系统${stage === 'read' ? '读取失败' : '保存未完成'}：${describeOriginBlocked(blocked)}`;
         setRecovery({ stage, status: 'failed', reason: blocked, busy: false });
         notify('warn', text);
         return { ok: false, stage, reason: blocked, text };
@@ -712,7 +733,7 @@ export function createOriginEngine(host) {
             else if (n.kind === 'achieve') notify('achieve', '解锁成就：' + n.name + (n.desc ? '（' + n.desc + '）' : ''));
         }
         for (const d of res.draws || []) notify('gacha', '抽中' + (d.tier ? '[' + d.tier + ']' : '') + d.name, { tier: d.tier || '', name: d.name || '', desc: d.desc || '' });
-        for (const k of res.skipped || []) notify('warn', k.text || '有一条操作在当前版本里不成立，已跳过');
+        for (const k of res.skipped || []) notify('warn', k.text || '有一条操作在当前剧情分支里不成立，已跳过');
     }
     function notifyFloor(idx) {
         const rep = current().rep;
@@ -769,7 +790,7 @@ export function createOriginEngine(host) {
             if (generating && generating.type === 'quiet') return;
             if (isBackground()) return;
             if (typeof host.legacyActive === 'function' && host.legacyActive()) {
-                if (!warnedLegacy) { warnedLegacy = true; notify('warn', '检测到原版 Origin 扩展正在运行，请先停用原版；本核心不会重复注入'); }
+                if (!warnedLegacy) { warnedLegacy = true; notify('warn', '检测到原版 Origin 插件正在运行，请先停用原版，以免与内置随身系统冲突'); }
                 return;
             }
             ensure();
@@ -1047,7 +1068,7 @@ export function createOriginEngine(host) {
             const identity = host.generationIdentity?.();
             return () => ownerAlive() && host.generationOwner?.() === owner && host.generationIdentity?.() === identity;
         },
-        onSlow: () => notify('info', '随身系统仍在等待同一次请求，请勿重复提交'),
+        onSlow: () => notify('info', '随身系统仍在等待同一次请求，请稍候，无需重复提交'),
     });
     function checkGeneration(task) {
         task.check();
@@ -1097,7 +1118,7 @@ export function createOriginEngine(host) {
             const r = await runGen('task', taskPrompt({ ...v, ...mt }), task);
             checkGeneration(task);
             const line = r.out ? pickTaskLine(r.out) : '';
-            if (!line) { notify('warn', '没生成出来，再点一次或手动添加'); return { ok: false, reason: r.err || 'no-result' }; }
+            if (!line) { notify('warn', '任务未能生成，请稍后重试或手动添加'); return { ok: false, reason: r.err || 'no-result' }; }
             const res = await commitSaved({ type: 'applyBlock', block: line }, task);
             task.check();
             if (res.ok) notify('info', '任务已派发');
@@ -1111,7 +1132,7 @@ export function createOriginEngine(host) {
             const r = await runGen('shop', shopPrompt({ ...v, cd: material(1).cd }), task);
             checkGeneration(task);
             const items = parseShopLines(r.out);
-            if (!items.length) { notify('warn', '刷新失败，重试'); return { ok: false, reason: r.err || 'no-result' }; }
+            if (!items.length) { notify('warn', '商城刷新失败，请稍后重试'); return { ok: false, reason: r.err || 'no-result' }; }
             const res = await commitSaved({ type: 'setShop', items }, task);
             task.check();
             if (res.ok) notify('info', '商城已刷新');
@@ -1121,11 +1142,11 @@ export function createOriginEngine(host) {
     function genGacha() {
         return guarded(async task => {
             const v = view();
-            notify('info', '正在重出奖池…');
+            notify('info', '正在刷新奖池…');
             const r = await runGen('gacha', gachaPrompt({ ...v, cd: material(1).cd }), task);
             checkGeneration(task);
             const items = parseGachaLines(r.out);
-            if (!items.length) { notify('warn', '重出失败，重试'); return { ok: false, reason: r.err || 'no-result' }; }
+            if (!items.length) { notify('warn', '奖池刷新失败，请稍后重试'); return { ok: false, reason: r.err || 'no-result' }; }
             const res = await commitSaved({ type: 'setGacha', items }, task);
             task.check();
             if (res.ok) notify('info', '奖池已刷新');
@@ -1177,7 +1198,7 @@ export function createOriginEngine(host) {
             const r = await runGen('rpChat', rpChatPrompt({ st: v.st, world: v.world, s: v.s, cd: mt.cd, recent: mt.recent }), task);
             checkGeneration(task);
             const lines = parseRpChatLines(r.out);
-            if (!lines.length) { notify('warn', '没生成出来，再试一次'); return { ok: false, reason: r.err || 'no-result' }; }
+            if (!lines.length) { notify('warn', '私聊未能生成，请稍后重试'); return { ok: false, reason: r.err || 'no-result' }; }
             return commitSaved({ type: 'chatRp', lines }, task);
         });
     }

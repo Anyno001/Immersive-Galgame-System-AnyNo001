@@ -135,7 +135,7 @@ export function createDbPanelController(doc, global) {
         // conflict detection
         const shujukuOpen = doc.querySelector('#shujuku_v104-main-window,[id^="shujuku"][id$="-main-window"]');
         if (shujukuOpen && shujukuOpen.offsetParent !== null) {
-            if (!await pageAsk.confirm('骰子系统数据库面板正在打开中，同时编辑可能导致数据冲突，是否继续？'))
+            if (!await pageAsk.confirm('外部数据库面板当前已打开，同时编辑可能导致数据冲突，是否继续？'))
                 return;
             if (root) return;
         }
@@ -267,9 +267,9 @@ export function createDbPanelController(doc, global) {
         const table = activeTable();
         if (!table || !client) return;
         if (!Number.isInteger(rowIndex) || rowIndex < 0 || rowIndex >= table.rows.length) return;
-        const label = rowId != null && rowId !== '' ? `row_id=${rowId}` : `第 ${rowIndex + 1} 行`;
+        const label = rowId != null && rowId !== '' ? `编号 ${rowId}` : `第 ${rowIndex + 1} 行`;
         askHost = root && root.parentNode;
-        if (!await pageAsk.confirm(`确认删除 ${label} 的行？`)) return;
+        if (!await pageAsk.confirm(`确认删除 ${label} 这条记录？`)) return;
         igsWriting = true;
         const result = await client.deleteRow(table.name, toShujukuApiRowIndex(rowIndex));
         igsWriting = false;

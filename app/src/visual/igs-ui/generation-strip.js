@@ -47,13 +47,13 @@ export function createGenerationStrip(options = {}) {
         for (const job of jobs.values()) counts[job.kind] = (counts[job.kind] || 0) + 1;
         if (floors.size && !counts.cg) counts.cg = floors.size;
         const parts = Object.entries(counts).map(([kind, n]) => `${KIND_LABEL[kind] || kind}${n > 1 ? ` ×${n}` : ''}`);
-        return parts.length ? `正在画：${parts.join(' · ')}` : '正在准备出图…';
+        return parts.length ? `正在绘制：${parts.join(' · ')}` : '正在准备出图…';
     }
 
     function tipText() {
         if (noteText) return noteText;
         if (!tipOpen) return '';
-        if (phase === 'failed' && failure) return failure.text || `${KIND_LABEL[failure.kind] || '图片'}没画成：${failure.error}`;
+        if (phase === 'failed' && failure) return failure.text || `${KIND_LABEL[failure.kind] || '图片'}生成失败：${failure.error}`;
         if (phase === 'busy') return summary();
         return '';
     }
@@ -87,7 +87,7 @@ export function createGenerationStrip(options = {}) {
         el.setAttribute('data-state', phase);
         if (phase === 'idle') el.setAttribute('hidden', '');
         else el.removeAttribute('hidden');
-        el.setAttribute('aria-label', phase === 'busy' ? summary() : phase === 'failed' ? '有图没画成，点开看原因' : '');
+        el.setAttribute('aria-label', phase === 'busy' ? summary() : phase === 'failed' ? '有图片生成失败，点击查看原因' : '');
         const tip = el.querySelector ? el.querySelector('.igs-gen-tip') : null;
         if (tip) {
             const text = tipText();
@@ -153,7 +153,7 @@ export function createGenerationStrip(options = {}) {
             if (detail.phase === 'done') jobs.delete(id);
             else {
                 const labels = { prepare: '准备', reference: '读取参考立绘', write: '写提示词',
-                    paint: '局部重绘', compose: '合成候选' };
+                    paint: '局部重绘', compose: '合成预览' };
                 if (!Object.hasOwn(labels, detail.phase)) return;
                 const count = Number.isInteger(detail.done) && Number.isInteger(detail.total)
                     && detail.total > 0 && detail.done >= 0 && detail.done <= detail.total

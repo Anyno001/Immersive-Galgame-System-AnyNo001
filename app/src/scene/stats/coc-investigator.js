@@ -75,13 +75,13 @@ export function cocAllocCheck(draft) {
     const problems = [];
     const occLeft = occMax - sum('occ');
     const hobLeft = hobMax - sum('hobby');
-    if (occLeft < 0) problems.push('职业点超出');
-    if (hobLeft < 0) problems.push('兴趣点超出');
+    if (occLeft < 0) problems.push(`职业技能点超出上限 ${-occLeft} 点`);
+    if (hobLeft < 0) problems.push(`兴趣技能点超出上限 ${-hobLeft} 点`);
     if (own) {
         const stray = Object.entries(alloc).filter(([k, a]) => (Number(a && a.occ) || 0) > 0 && !own.has(k)).map(([k]) => k);
-        if (stray.length) problems.push(`${stray.join('、')}不是本职技能，不能用职业点`);
+        if (stray.length) problems.push(`「${stray.join('、')}」不是本职技能，不能分配职业点`);
         const credit = (Number(alloc[CREDIT] && alloc[CREDIT].occ) || 0) + (Number(alloc[CREDIT] && alloc[CREDIT].hobby) || 0);
-        if (credit < occ.cr[0] || credit > occ.cr[1]) problems.push(`信用评级须在${occ.cr[0]}–${occ.cr[1]}（现为${credit}）`);
+        if (credit < occ.cr[0] || credit > occ.cr[1]) problems.push(`信用评级须在 ${occ.cr[0]}–${occ.cr[1]} 之间（当前 ${credit}）`);
     }
     return { occMax, hobMax, occLeft, hobLeft, problems, ok: problems.length === 0 };
 }

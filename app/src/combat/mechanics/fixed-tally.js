@@ -23,9 +23,9 @@ const AMOUNT_MAX = 30;
 const AMOUNT_SOURCES = new Set(['hp-lost-turn']);
 const HEAL_MAX = 60;
 const SOURCE_TEXT = Object.freeze({
-    exhausted: '消耗堆里每有 1 张牌', 'exhausted-turn': '本回合每消耗过 1 张牌', 'hp-losses': '本场每失去过一次生命',
-    'hp-losses-turn': '本回合每失去过一次生命', played: '本回合每已打出 1 张牌', attacks: '本回合每已打出 1 张攻击牌',
-    skills: '本回合每已打出 1 张技能牌', discards: '本回合每弃过 1 张牌', hand: '手牌每有 1 张', 'target-debuffs': '目标每有 1 种减益',
+    exhausted: '消耗堆里每有 1 张牌', 'exhausted-turn': '本回合每消耗 1 张牌', 'hp-losses': '本场每失去 1 次生命',
+    'hp-losses-turn': '本回合每失去 1 次生命', played: '本回合每打出 1 张牌', attacks: '本回合每打出 1 张攻击牌',
+    skills: '本回合每打出 1 张技能牌', discards: '本回合每弃 1 张牌', hand: '手牌每有 1 张', 'target-debuffs': '目标每有 1 种减益',
     strength: '每有 1 点攻击力', 'deck-attacks': '本场牌堆里每有 1 张攻击牌', 'foe-poison': '敌方每有 1 层中毒',
     orbs: '每有 1 颗法珠', 'orb-kinds': '每有 1 种法珠', 'target-doom': '目标每有 1 层灾厄',
     'hp-lost-turn': '本回合每失去 1 点生命',

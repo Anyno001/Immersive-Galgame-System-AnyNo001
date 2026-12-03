@@ -58,7 +58,7 @@ export function renderOnboardingCardHtml(stepIndex, guide = null, note = '', vie
         + (view.offPage ? button('onboarding-return', '回到这一步') : '')
         + (quizPending ? button('onboarding-quiz-apply', '应用', 'primary') + button('onboarding-next', '跳过这步') : '')
         + (last ? button('onboarding-finish', '完成', 'primary') : (quizPending ? '' : nextButton));
-    const notes = [view.offPage ? '你现在在别的页面，点「回到这一步」就能接着看～' : note, step.gate && view.gateBlocked ? (guide && guide.gateNote) || '' : ''].filter(Boolean);
+    const notes = [view.offPage ? '当前在其他页面，点「回到这一步」即可继续' : note, step.gate && view.gateBlocked ? (guide && guide.gateNote) || '' : ''].filter(Boolean);
     return `<div class="igs-onboarding-head"><h3 class="igs-onboarding-title" tabindex="-1">${esc(step.title)}</h3>`
         + `<span class="igs-onboarding-count">${index + 1} / ${ONBOARDING_STEPS.length}${step.optional ? ' · 可选' : ''}</span></div>`
         + `<p class="igs-onboarding-body" aria-live="polite">${esc(step.body)}</p>`
@@ -121,7 +121,7 @@ export function resolveStepTarget(container, step, wide) {
     }
     const selectors = step.target;
     const target = queryVisible(container, selectors);
-    return { target, note: !target && (selectors || []).length ? step.missing || '这一项当前不可见' : '', blocked: false };
+    return { target, note: !target && (selectors || []).length ? step.missing || '这一项当前未显示' : '', blocked: false };
 }
 
 // 窄屏的分类栏是抽屉：讲侧边栏的步骤先拉开，换到其他步骤时收起。

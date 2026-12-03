@@ -91,7 +91,7 @@ ${R} .card .hide{visibility:hidden;}
 ${R} .mgap{height:8px;flex:none;}
 ${R} .who{margin:2px 4px -3px;font-size:var(--fs-xs);letter-spacing:.08em;color:var(--muted);font-family:var(--font-sys,inherit);}
 ${R} .card.me{background:var(--me-card,var(--card));color:var(--me-ink,var(--card-ink));}
-${R} .noise.opts .raw .choices{margin:6px 0 2px;justify-content:flex-start;}
+${R} .noise.opts .raw .choices{margin:6px 0 2px;justify-content:center;}
 ${R} .card.photo,${R}[data-skin] .card.photo{padding:6px;}
 ${R} .pic{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;background:var(--card-dim);overflow:hidden;}
 ${R} .pic img{display:block;width:100%;height:100%;object-fit:cover;cursor:zoom-in;}
@@ -113,7 +113,7 @@ ${R} .recall{text-align:center;font-size:var(--fs-sys);color:var(--muted);margin
 ${R} .narr,${R} .noise,${R} .hes{margin:calc(var(--gap) * .4) 0;}
 ${R} .narr{padding:2px 4px;font-size:var(--fs-s);line-height:calc(var(--lh) + .2);letter-spacing:var(--ls);color:var(--narr-ink);}
 ${R} .noise{padding:0 4px;}
-${R} .noise button{display:flex;align-items:center;gap:6px;min-height:28px;font-size:var(--fs-sys);letter-spacing:.06em;color:var(--noise-ink);}
+${R} .noise>button{display:flex;align-items:center;gap:6px;min-height:28px;font-size:var(--fs-sys);letter-spacing:.06em;color:var(--noise-ink);}
 ${R} .noise svg{width:12px;height:12px;flex:none;transition:transform .2s;}
 ${R} .noise.open svg{transform:rotate(180deg);}
 ${R} .noise .raw{display:none;padding:0 0 4px;font-size:var(--fs-s);line-height:calc(var(--lh) + .2);letter-spacing:var(--ls);color:var(--narr-ink);}
@@ -134,7 +134,7 @@ ${R} .choices.live .opt:hover{background:var(--btn-hover);}
 ${R} .choices.done .opt{cursor:default;}
 ${R} .opt.on{background:var(--btn-on);color:var(--btn-on-ink);border-color:var(--btn-on);}
 ${R} .choices.done .opt:not(.on){background:var(--btn-off);color:var(--btn-off-ink);border-color:var(--btn-off-line);}
-${R} .time,${R} .recall,${R} .busy,${R} .noise button{font-family:var(--font-sys,inherit);}
+${R} .time,${R} .recall,${R} .busy,${R} .noise>button{font-family:var(--font-sys,inherit);}
 ${R} .time.mk::before,${R} .time.mk::after{display:var(--time-line,block);}
 ${R} .igs-cm-viewer{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.86);pointer-events:auto;cursor:zoom-out;}
 ${R} .igs-cm-viewer img{max-width:100%;max-height:100%;object-fit:contain;}
@@ -169,6 +169,8 @@ const COMM_SKIN_AMBIENT = Object.freeze({
     cafe: `${S('cafe')}{--amb-1:rgba(143,194,90,.12);--amb-2:rgba(196,170,142,.15);--pat-dot:rgba(236,227,216,.18)}`,
     kawaii: `${S('kawaii')}{--amb-1:rgba(212,100,142,.11);--amb-2:rgba(146,184,232,.18);--pat-dot:rgba(90,114,154,.18)}`,
     ward: `${S('ward')}{--amb-1:rgba(63,224,242,.08);--amb-2:rgba(143,165,172,.07);--pat-dot:rgba(160,185,192,.14)}`,
+    folio: `${S('folio')}{--amb-1:rgba(118,163,238,.12);--amb-2:rgba(165,149,236,.09);--pat-dot:rgba(118,163,238,.16)}`,
+    champagne: `${S('champagne')}{--amb-1:rgba(241,229,205,.09);--amb-2:rgba(207,216,236,.08);--pat-dot:rgba(241,229,205,.16)}`,
 });
 
 // 各皮肤专属「顶部挂卡」实物媒介造型。
@@ -220,6 +222,12 @@ ${S('ward')} .scene-card .sc-frame{padding:4px 4px 6px;background:#e4e9e9;box-sh
 ${S('ward')} .scene-card .sc-tape{display:block;position:absolute;top:-8px;left:14px;width:8px;height:18px;border:1.5px solid #9eb0b6;border-radius:4px;border-bottom-color:transparent}
 ${S('ward')} .scene-card .sc-photo img{filter:saturate(.44) contrast(1.05)}
 ${S('ward')} .scene-card .sc-wide-cap{color:#3e4a50}`,
+    folio: `${S('folio')} .scene-card .sc-frame{padding:5px;background:var(--igs-fl-sheet-bar,rgba(235,232,227,.95));box-shadow:0 8px 22px rgba(14,20,34,.22),inset 0 0 0 1px var(--igs-fl-orn,rgba(54,58,72,.42))}
+${S('folio')} .scene-card .sc-frame::before{content:"✦";position:absolute;top:-7px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--igs-fl-accent,#3861ad);background:var(--igs-fl-sheet-bar,rgba(235,232,227,.95));padding:0 4px}
+${S('folio')} .scene-card .sc-wide-cap{color:var(--igs-fl-ink2,#464e61)}`,
+    champagne: `${S('champagne')} .scene-card .sc-frame{padding:4px;border-radius:3px;background:rgba(24,25,33,.78);box-shadow:0 8px 22px rgba(0,0,0,.4)}
+${S('champagne')} .scene-card .sc-photo{border-radius:2px}
+${S('champagne')} .scene-card .sc-wide-cap{color:#f1e5cd}`,
 });
 
 // 内嵌输入框与发送键：取各皮肤实色（输入底、输入字、发送底、发送字、圆角）。没列到的皮肤沿用 syncInputSkin 的变量。
@@ -233,6 +241,8 @@ const COMM_SKIN_INPUT = Object.freeze({
     ward: ['#0f1518', '#8597a0', '#e4e9e9', '#101416', '0'],
     monitor: ['#171c20', '#cfd5d2', '#dfe3e0', '#101315', '0'],
     scifi: ['#14263a', '#e8fbff', '#c9f6ff', '#06222e', '3px'],
+    folio: ['var(--igs-fl-fold-bg,rgba(27,32,42,.075))', 'var(--igs-fl-ink,#1b202a)', 'var(--igs-fl-accent,#3861ad)', 'var(--igs-fl-accent-ink,#ffffff)', '0'],
+    champagne: ['rgba(28,29,36,.78)', '#f5f6f8', 'rgba(247,244,238,.94)', '#17181d', '3px'],
 });
 function commSkinInput(name) {
     const c = COMM_SKIN_INPUT[name];

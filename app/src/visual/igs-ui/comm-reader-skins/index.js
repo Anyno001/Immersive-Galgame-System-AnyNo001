@@ -9,6 +9,8 @@ import * as cafe from './cafe.js';
 import * as adventure from './adventure.js';
 import * as ward from './ward.js';
 import * as monitor from './monitor.js';
+import * as folio from './folio.js';
+import * as champagne from './champagne.js';
 
 const join = (m) => (m.jsCss ? `${m.css}\n${m.jsCss}` : m.css);
 
@@ -23,6 +25,8 @@ export const COMM_SKINS = Object.freeze({
   adventure: join(adventure),
   ward: join(ward),
   monitor: join(monitor),
+  folio: join(folio),
+  champagne: join(champagne),
 });
 
 // text 对应效果图里的 IGS_SKIN_TEXT（scene、busy(t)、time(t)、noise1、noise2）；mount(el) 只在 magic（传 .app）、mermaid / monitor（传消息列表）上有，返回卸载函数。
@@ -36,4 +40,6 @@ export const COMM_SKIN_HOOKS = Object.freeze({
   adventure: Object.freeze({ text: adventure.text }),
   ward: Object.freeze({ text: ward.text }),
   monitor: Object.freeze({ text: monitor.text, mount: monitor.mount }),
+  folio: Object.freeze({ text: folio.text }),
+  champagne: Object.freeze({ text: champagne.text }),
 });

@@ -59,7 +59,7 @@ let outfitParts = [...OUTFIT_HALF_BODY_PARTS];
 outfitParts = outfitParts.map(part => (part.startsWith('【半身服装 DNA】')
     ? swap(part, '只删除画外衣物、画外长度及细节的完整标签和分隔符', '只删除鞋、袜与脚踝饰物的完整标签和分隔符') : part));
 outfitParts = replacePart(outfitParts, '取景为完整头顶到腰胯。',
-    '取景为膝上：完整头顶到膝盖附近。保留画内的上装、裙身或裤装结构及其颜色、材质、领袖、开合、褶裥、腰带和可见口袋；裙裤类别、裙长、裤型与衣摆长度同样保留，不为保留整套衣物而延伸取景。');
+    '取景为膝上：完整头顶到膝盖附近。保留画内的上装、裙身或裤装结构及其颜色、材质、领型袖型、开合、褶裥、腰带和可见口袋；裙裤类别、裙长、裤型与衣摆长度同样保留，不为保留整套衣物而延伸取景。');
 outfitParts = replacePart(outfitParts, '即使裙身或裤腰仍入镜，',
     'outfit_half_body 用于膝上取景：从完整衣装删除鞋、袜与脚踝饰物，保留裙长、裤型、衣摆长度与腰部结构。knee-length、mini、maxi 等裙长，裙摆、开衩、下摆花边，裤腿长度、卷边，以及外套下摆长度等标签均保留。');
 outfitParts = replacePart(outfitParts, '鞋靴、袜子、丝袜、裤袜',
@@ -75,17 +75,17 @@ const LIVELY_OUTFIT_HALF_BODY_RULE = outfitParts.join('\n');
 const LIVELY_FACE_RULE = '五官按设定选择可准确表达的脸型、眉形、眼型与瞳色标签，不以漂亮、英俊或职业气质代替，也不为凑齐鼻梁、下巴等微细节而写自然语言。唇形、唇色与妆容只在角色资料明确写出时保留，否则不写。常态眼型可以来自稳定设定，喜怒、闭眼、视线方向属于当次表情，不混入身份。';
 
 const LIVELY_IDENTITY_RULE = swap(swap(swap(IDENTITY_RULE, IDENTITY_FACE_RULE, LIVELY_FACE_RULE),
-    '，不默认人人窄肩、细腰、高个、长腿。', '。未设定体格时按柔和美型：男性写 slim, bishounen，女性写 slim。'),
+    '，不默认人人窄肩、细腰、高个、长腿。', '。未设定体格时按柔和美型处理：女性写 slim，男性写 slim, bishounen。'),
     '肤色和 slim 的通用组合', '肤色的通用组合');
 
 // ---- 灵动：姿态与表情 ----
 
-const LIVELY_POSE_RULE = '按角色性格设计一个自然的手势，不遮挡或不完全遮挡面部。';
+const LIVELY_POSE_RULE = '按角色性格设计一个自然的手势，不要遮挡面部（不可挡住五官）。';
 
 const LIVELY_STANCE_RULE = '各张表情差分保持相同站位，切换时人物不位移。';
 
 const sprite = BUILTIN_PROMPTS.sprite, expression = BUILTIN_PROMPTS.expression;
-const LIVELY_EXPRESSION_DESIGN_RULE = swap(swap(expression.designRule, '嘴型和轻微动作', '嘴型和一个不遮挡或不完全遮挡面部的自然手势'),
+const LIVELY_EXPRESSION_DESIGN_RULE = swap(swap(expression.designRule, '嘴型和轻微动作', '嘴型和一个不遮挡面部五官的自然手势'),
     '取景边界和正面朝向一致', '取景边界和站位一致');
 
 const SCHEME_PROMPTS = Object.freeze({
@@ -183,7 +183,7 @@ const halfBodySwapped = (text) => swap(text, SPRITE_HALF_BODY_RULE, LIVELY_HALF_
 
 const LIVELY_EXPRESSION_FRAGMENTS = swap(swap(EXPRESSION_FRAGMENTS,
     '按本轮指定表情与用户要求，只写眼、眉、嘴、脸颊等可见变化，可结合所给性格，不复述身份、衣装，不写身体姿势、手势、道具、背景、镜头、质量或底色。',
-    '按本轮指定表情与用户要求，写眼、眉、嘴、脸颊等可见变化，可配一个自然的手势，不遮挡或不完全遮挡面部，可结合所给性格，不复述身份、衣装，不写道具、背景、镜头、质量或底色。'),
+    '按本轮指定表情与用户要求，写眼、眉、嘴、脸颊等可见变化，可配一个自然的手势，不要遮挡面部（不可挡住五官），可结合所给性格，不复述身份、衣装，不写道具、背景、镜头、质量或底色。'),
     'eyes slightly widened and lips parted in surprise', 'eyes slightly widened, lips parted in surprise, one hand raised to chest');
 
 const LIVELY_SPRITE_DATA = ['半身衣装仍有裙身类别、材质与腰部褶裥，只有画外裙长和鞋袜被删除',
@@ -192,11 +192,10 @@ const livelySpriteData = () => {
     let text = swap(outfitSwapped(SPRITE_DATA), IDENTITY_RULE, LIVELY_IDENTITY_RULE);
     text = swap(text, ...LIVELY_SPRITE_DATA);
     text = swap(text, 'high waist, pleated dress, 1.2::white cardigan::', 'high waist, pleated dress, knee-length dress, 1.2::white cardigan::');
-    text = swap(text, ', slim, narrow waist', '', 2);
-    text = swap(text, '，纤细体态，', '，');
+    text = swap(text, ', narrow waist', '', 2);
     // 默认立绘的姿态由写词给出：平和表情加一个手势，替换程序的默认平和词。
     text = swap(text, 'outfit_name、outfit_description、outfit_half_body；',
-        'outfit_name、outfit_description、outfit_half_body、pose；pose 用英文 TAG 写平和表情与一个符合性格的自然手势，不遮挡或不完全遮挡面部；');
+        'outfit_name、outfit_description、outfit_half_body、pose；pose 用英文 TAG 写平和表情与一个符合性格的自然手势，不要遮挡面部（不可挡住五官）；');
     text = swap(text, 'personality: composed, attentive, patient\n', 'personality: composed, attentive, patient\npose: light smile, closed mouth, hand on own chest\n');
     return swap(text, '半身衣装不含画外长度和腿脚细节', '半身衣装不含鞋袜与脚踝饰物');
 };
@@ -218,7 +217,7 @@ export const LIVELY_CG_COMPOSITION = [
     '## 景别（距离越近表情权重越高，越远环境权重越高）',
     '|景别|标签|用途|配重|',
     '|---|---|---|---|',
-    '|特写|close-up|面部表情、关键道具|表情与微细节拉满，背景虚化|',
+    '|特写|close-up|面部表情、人物手持关键道具|表情与微细节拉满，背景虚化|',
     '|近景|upper body|表情捕捉、突发事件、压迫感|表情与手势，弱化背景|',
     '|中景|cowboy shot|日常互动、对话推进（最常用）|动作与表情兼顾|',
     '|全景|full body|全身造型、完整动作|动作为主，表情压缩为一两个核心词，带环境定位|',
@@ -268,7 +267,7 @@ export const LIVELY_CG_COMPOSITION = [
     '## 坐标',
     '网格列 A–E 对应 x 0.1/0.3/0.5/0.7/0.9，行 1–5 对应 y 0.1/0.3/0.5/0.7/0.9，每人取一格。边缘格只用于局部出框。群像：2人 0.3,0.5 与 0.7,0.5；3人 0.1,0.5、0.5,0.5、0.9,0.5，或 0.3,0.7、0.5,0.3、0.7,0.7；4人及以上取 0.5,0.5，由 Scene 写清站位关系。人多时压缩次要细节，必须出镜的人与关键动作不省略。',
     '# 可见性（每张图必查）',
-    '按景别裁切、朝向、遮挡依次判断，不可见的标签移出正向，需要时写进本人 char_uc：',
+    '按景别裁切、朝向、遮挡依次判断，不可见的标签移出正向，需要时写进本人 char_uc（本节裁切仅作用于 Scene、Char 动态与 char_uc，不得删改或截断 meta_outfit_description 中的完整服装 DNA）：',
     '- 特写（面部）移除颈以下衣装与动作，入镜的手除外；近景移除腰以下的下装、腿部与鞋；cowboy shot 移除膝以下的鞋与脚，仍可见的袜子保留。',
     '- 背位、后侧3/4 移除面部、表情、瞳色与正面衣装细节，回头（looking back）除外。',
     '- pov 移除持镜者自身看不见的头发、瞳色与表情。闭眼移除瞳色；戴口罩移除嘴。部分可见的保留。',
@@ -280,8 +279,32 @@ export const LIVELY_CG_COMPOSITION = [
 ].join('\n');
 
 function livelyCgTemplate() {
-    let text = swap(swap(swap(CG_TEMPLATE, 'light skin, slim', 'light skin', 2), ', thick eyebrows, broad shoulders, muscular male', ''),
-        'wavy hair, thick eyebrows', 'wavy hair');
+    let text = swap(CG_TEMPLATE,
+        '配角、玩家、后景、背影及局部出镜',
+        '配角、后景、背影及局部出镜；玩家（User）出镜规则以本轮追加的【CG 主体】条款为准');
+    text = swap(text,
+        'char: 坐标 | <<dna:本人token>> <<outfit:本人token>> and 动作',
+        'char: 5×5网格坐标 | <<dna:本人token>> <<outfit:本人token>>, 动作与表情标签');
+    text = swap(text,
+        'char: 0.32,0.52 | <<dna:r0>> <<outfit:r0>> and waves.',
+        'char: 0.3,0.5 | <<dna:r0>> <<outfit:r0>>, waving');
+    text = swap(text,
+        'scene: High quality illustration. One adult crouches behind a low broken wall beside a deserted street, framed from the waist up in overcast daylight.',
+        'scene: High quality illustration., 1girl, upper body, three-quarter view, eye level, Foreground: low broken concrete wall, Middle ground: crouched behind wall, Background: deserted street, overcast daylight');
+    text = swap(text,
+        'char: 0.5,0.55 | <<dna:r7>> <<outfit:r7>> and crouches behind the wall, looking toward the street with narrowed eyes.',
+        'char: 0.5,0.5 | <<dna:r7>> <<outfit:r7>>, crouching, behind wall, looking away, looking toward street, narrowed eyes, alert');
+    text = swap(text,
+        'scene: High quality illustration. Two adults sit across a table inside a shelter, framed from the waist up. Alice offers a red book to Bob in soft window light.',
+        'scene: High quality illustration., 1girl, 1boy, upper body, from side, eye level, Foreground: wooden table, red book, Middle ground: sitting across table, Background: shelter interior, window, soft window light');
+    text = swap(text,
+        'char: 0.32,0.52 | <<dna:r0>> <<outfit:r0>> and offers a red book toward Bob with both hands.',
+        'char: 0.3,0.5 | <<dna:r0>> <<outfit:r0>>, sitting, both hands, source#holding book, red book, offering toward Bob, looking at another, gentle expression');
+    text = swap(text,
+        'char: 0.78,0.52 | <<dna:r1>> <<outfit:r1>> and reaches toward the book while looking at Alice.',
+        'char: 0.7,0.5 | <<dna:r1>> <<outfit:r1>>, sitting, one hand, target#reaching, reaching toward red book, looking at another, attentive');
+    text = swap(text, ', thick eyebrows, broad shoulders, muscular male', ', slim, bishounen');
+    text = swap(text, ', thick eyebrows', '');
     text = swap(text, '先理解主体、核心动作、对象、接触、空间及取景，再组织动态句子，不逐词翻译 tag。信息充分但不设句数或新长度配额；简单画面简写，复杂互动写清关系。',
         LIVELY_CG_PICTURE_RULE);
     return swap(text, '【交付前逐图核对】', `${LIVELY_CG_COMPOSITION}\n【交付前逐图核对】`);
@@ -292,10 +315,10 @@ function livelyCgTemplate() {
 const userLabel = (name) => (String(name || '').trim() ? `User（${String(name).trim()}）` : 'User（用户扮演的角色）');
 
 const cgSubjectLine = (subject, userName) => (subject === CG_SUBJECT_USER
-    ? `【CG 主体】${userLabel(userName)} 是画面主体：凡 User 在场的画面，User 正常出镜、面部清晰并位于视觉中心，其他人物围绕 User 安排位置与动作。正文明确是 User 的第一人称所见时仍可用 pov。`
-    : `【CG 主体】与 ${userLabel(userName)} 互动的角色是画面主体，正常出镜、面部清晰。User 默认弱化：第一人称叙述时用 pov，User 只露出参与互动的必要肢体（pov hands 等），写进 Scene 与互动对象的 Char，不建立 User 的人物组；纯旁观的「看着」不画 User。只有画面确需 User 完整出镜时，才作为本人交付人物组并简述外貌。不为把 User 画进来而造成构图矛盾。`);
+    ? `【CG 主体（优先于通用出镜交付规则）】${userLabel(userName)} 是画面主体：凡 User 在场的画面，User 正常出镜、面部清晰并位于视觉中心，其他人物围绕 User 安排位置与动作。正文明确是 User 的第一人称所见时仍可用 pov。`
+    : `【CG 主体（优先于通用出镜交付规则）】与 ${userLabel(userName)} 互动的角色是画面主体，正常出镜、面部清晰。User 默认弱化：第一人称叙述时用 pov，User 只露出参与互动的必要肢体（pov hands 等），写进 Scene 与互动对象的 Char，不建立 User 的人物组；纯旁观的「看着」不画 User。只有画面确需 User 完整出镜时，才作为本人交付人物组并简述外貌。本条优先于「玩家必须独立交付人物组」的通用条款，不为把 User 画进来而造成构图矛盾。`);
 
-const TAG_FILL_IDENTITY = '【补标签】未设定体格时女性加 bishoujo，男性加 bishounen。首次登场的原创角色补全发型结构、五官、肤色与体型标签，并可加一个不改变设定的普通标志细节（如 mole under eye、ahoge、fang），细节越具体越容易保持一致。本条只作用于首次设计，不改写已保存资料与已明确的外貌。';
+const TAG_FILL_IDENTITY = '【补标签】未设定体格时沿用柔和美型，可按需追加 bishoujo（女性）或 bishounen（男性）。首次登场的原创角色补全发型结构、五官、肤色与体型标签，并可加一个不改变设定的普通标志细节（如 mole under eye、ahoge、fang），细节越具体越容易保持一致。本条只作用于首次设计，不改写已保存资料与已明确的外貌。';
 
 const NSFW_ESCALATE = '【NSFW 楼层】本楼为 NSFW 场景：私密部位尽量不遮挡，画面里可见却没写的部位补齐标签；一张图既可画成 SFW 也可画成 NSFW 时按 NSFW 画。同一楼的图像连环画一样连续，剧情没有明显转折时，后一张不退回 SFW、不突然衣着整齐。汗水、红晕、体液、衣物移位、发型散乱等持续状态逐图渐进，只有擦干、整理、换衣、休息或第二天才清零。';
 
@@ -332,10 +355,9 @@ export const LIVELY_TASK_TEXT = Object.freeze({
 // 旧版写词系统提示的灵动变体（仅无预设的独立调用才会用到）。
 export const LIVELY_DNA_TEMPLATE_WRITER_SYSTEM = (() => {
     let text = swap(DNA_TEMPLATE_WRITER_SYSTEM, SPRITE_HALF_BODY_RULE, LIVELY_HALF_BODY_RULE);
-    text = swap(text, '，纤细、高挑、长腿。三行只示范', '。三行只示范');
-    text = swap(text, '::, slim, tall, long legs,', '::,');
-    text = swap(text, 'ornament::, slim,\nmeta_dna_portrait', 'ornament::,\nmeta_dna_portrait');
-    return swap(text, '上述 half_body 只删除 tall, long legs,；portrait 再删除 slim,，', '上述三景别无画外体型标签需删除，');
+    text = swap(text, '，纤细、高挑、长腿。三行只示范', '，纤细体态。三行只示范');
+    text = swap(text, '::, slim, tall, long legs,', '::, slim,');
+    return swap(text, '上述 half_body 只删除 tall, long legs,；portrait 再删除 slim,，', '上述 half_body 保留 slim,；portrait 删除躯干体型 slim,，');
 })();
 
 // 外部写词补身份时随任务带上的立绘固定词（标准方案即词库原对象）。

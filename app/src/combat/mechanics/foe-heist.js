@@ -178,9 +178,9 @@ registerMechanic({
     },
     report(event, kit) {
         if (event.type === 'gold-stolen') kit.note(event.unitId, `盗走了 ${event.amount} 金币`);
-        else if (event.type === 'gold-returned') kit.note(event.unitId, `倒下，${event.amount} 金币被夺回`);
+        else if (event.type === 'gold-returned') kit.note(event.unitId, `倒下，被盗的 ${event.amount} 金币已夺回`);
         else if (event.type === 'card-stolen') kit.note(event.unitId, '偷走了一张牌');
-        else if (event.type === 'card-recovered') kit.note(event.unitId, '被偷的牌被夺回');
+        else if (event.type === 'card-recovered') kit.note(event.unitId, '夺回了被偷走的牌');
         else if (event.type === 'card-implanted') kit.note(event.owner, `卡组里被植入了「${IMPLANT_CARDS[event.cardId]?.name || event.cardId}」`);
     },
 });

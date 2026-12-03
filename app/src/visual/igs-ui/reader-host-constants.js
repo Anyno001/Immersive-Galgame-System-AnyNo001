@@ -448,13 +448,13 @@ export const TOOLBAR_ACTIONS = Object.freeze([
     ['tts-reroll', '重新生成这句'],
     ['quick-save', '快速存档'],
     ['quick-load', '快速读档'],
-    ['regen', '绘制CG'],
+    ['regen', '绘制 CG'],
     ['reroll-cg', '重画这张'],
     ['consistency-cg', '角色一致性重绘'],
-    ['clear-cg', '清扫当前 CG'],
-    ['clear-floor-cg', '清扫本楼'],
+    ['clear-cg', '删除当前 CG'],
+    ['clear-floor-cg', '清空本楼 CG'],
     ['generate-assets', '补全立绘与背景'],
-    ['cg-gallery', 'CG库'],
+    ['cg-gallery', 'CG 库'],
     ['fill-item-images', '补全物品图'],
     ['save', '保存图片'],
     ['hide', '隐藏对话框'],
@@ -502,14 +502,29 @@ export const LEGACY_DEFAULT_SCENE_PROMPT_RULE_V4 = `【场景与台词】
 {{weather_groups}}
 {{scene_groups}}`.trim();
 
-export const DEFAULT_SCENE_PROMPT_RULE = `${LEGACY_DEFAULT_SCENE_PROMPT_RULE_V4}\n{{previous_outfit_dna}}`;
+export const DEFAULT_SCENE_PROMPT_RULE = `【场景与台词】
+[igs-scene:场景名|时间|天气]：本轮开头输出一次（即使与上轮相同），换场景时再输出；NSFW 场景第4栏写大写 NSFW，非 NSFW 场景留空；换场景时可在第5栏写此刻在场角色名（逗号分隔，可省），非 NSFW 场景写作 [igs-scene:场景名|时间|天气||角色A,角色B]
+[igs-char:角色名|表情|服装|对白]：角色开口时使用
+[igs-thought:角色名|表情|服装|心里话]：角色内心独白
+角色名写完整全名；不知名角色写「？？？」，路人写「男路人A」「女同学B」；场景名写地点或空间（教室、走廊），不写家具摆设。
+表情：角色外在可见的神态，不是语气；只从下列词中选，不自造：
+{{mood_groups}}
+服装：每次开口必写此刻所穿服装，不省略、不机械照抄上一句。按角色当前处境对照下方括号说明，匹配则写对应服装名；全不匹配则新起 1–12 字短名（不含空格标点）。剧情写明换衣、脱衣或披衣时，必须同步改为新服装名。
+{{outfit_groups}}
+换装示例：上一句 [igs-char:林小雨|平和|校服|走吧。]，回家换上睡衣后写 [igs-char:林小雨|平和|睡衣|我回来了。]；赴宴无匹配项时新起短名，写 [igs-char:林小雨|喜悦|晚礼服|到了。]
+时间：只用笼统时间段 早晨/上午/中午/下午/傍晚/晚上/深夜
+{{time_groups}}
+天气：只用天气类型词 晴天/多云/小雨/大雨/雷雨/小雪/大雪等
+{{weather_groups}}
+{{scene_groups}}
+{{previous_outfit_dna}}`.trim();
 
 // 关闭精简注入时使用的长版原文。已保存的提示词不在这里被替换，要换新规则用「恢复默认提示词」。
 export const LEGACY_DEFAULT_SCENE_PROMPT_RULE_V3 = `[igs标签语法]
-以下标签供前端渲染系统读取，是附加在正文上的元数据注释，不改变正文本身的写法。
+以下标签供前端渲染系统读取，是附加在正文上的元数据标记，不改变正文本身的写法。
 
 [igs-scene:场景名|时间|天气]
-[igs-scene:场景名|时间|天气|NSFW]（仅NSFW场景使用）
+[igs-scene:场景名|时间|天气|NSFW]（仅 NSFW 场景使用）
 [igs-char:角色名|表情|服装|对白]
 [igs-thought:角色名|表情|服装|心里话]
 
@@ -517,23 +532,22 @@ export const LEGACY_DEFAULT_SCENE_PROMPT_RULE_V3 = `[igs标签语法]
 1. 每条标签独立成行，头尾用方括号包裹
 2. 字段之间用 | 分隔
 3. [igs-scene] 在本轮场景首次出现、以及任何场景切换时各输出一次；即使与上一轮场景相同，新一轮开头也要重新输出一次
-4. 场景属于NSFW内容时，[igs-scene]第四栏必须填写大写NSFW；其他场景第四栏留空或不写，不得写其他词；换场景时可在第五栏写此刻在场的角色名，逗号分隔，可省略（如 [igs-scene:场景名|时间|天气||角色A,角色B]）
+4. 场景属于 NSFW 内容时，[igs-scene] 第4栏必须填写大写 NSFW；非 NSFW 场景第4栏留空或不写，不得写其他词；换场景时可在第5栏写此刻在场角色名（逗号分隔，可省略），非 NSFW 场景写作 [igs-scene:场景名|时间|天气||角色A,角色B]
 5. [igs-char] 在角色开口时使用
 6. [igs-thought] 在需要表现角色内心独白时使用
 7. 角色名必须输出完整全名
-8. 场景名必须定位到空间概念（如教室、走廊），禁止描述家具
+8. 场景名只写地点或空间（如教室、走廊），不写家具摆设
 9. 不知名角色用「？？？」；路人用「男路人A」「女同学B」等
 10. 禁止发明新标签
 
 [表情词约束]
-表情字段从固定池选取（2-3字词），禁止自造：
+表情字段从固定池选取（2–3 字词），禁止自造：
 {{mood_groups}}
 
 [服装字段约束]
-角色每次开口都写此刻穿的哪套，不能省，也不要照抄上一句。看这个角色现在在什么地方、正在做什么，去对下面括号里的说明：对上哪套就写哪套的名字；一套都对不上，就新起一个1至12字的短名，不要空格和标点。剧情里写明这个角色换了衣服、穿上另一套、脱了或披上，服装栏必须改成换上的那套，不许再写原来那套。
+每次开口必写此刻所穿服装，不省略、不机械照抄上一句。按角色当前处境对照下方括号说明，匹配则写对应服装名；全不匹配则新起 1–12 字短名（不含空格标点）。剧情写明换衣、脱衣或披衣时，必须同步改为新服装名。
 {{outfit_groups}}
-换衣服示例：上一句 [igs-char:林小雨|平和|校服|走吧。] 回到家换上睡衣，写成 [igs-char:林小雨|平和|睡衣|我回来了。]
-新衣服示例：去宴会，上面没有能对上的说明，新起短名，写成 [igs-char:林小雨|喜悦|晚礼服|到了。]
+换装示例：上一句 [igs-char:林小雨|平和|校服|走吧。]，回家换上睡衣后写 [igs-char:林小雨|平和|睡衣|我回来了。]；赴宴无匹配项时新起短名，写 [igs-char:林小雨|喜悦|晚礼服|到了。]
 
 [时间字段约束]
 仅使用笼统时间段：早晨/上午/中午/下午/傍晚/晚上/深夜
@@ -544,21 +558,26 @@ export const LEGACY_DEFAULT_SCENE_PROMPT_RULE_V3 = `[igs标签语法]
 {{weather_groups}}
 
 [场景字段约束]
-仅定位空间概念，禁止定位家具摆设。
+仅写地点或空间，不写家具摆设。
 {{scene_groups}}
 
 [核心原则]
-igs标签是透明的元数据层。正文的文风、叙事密度、修辞手法、段落节奏完全由其他文风指令决定，不受标签存在的影响。标签插在段落之间，读者略去所有标签后，剩余正文应当是一篇完整的、符合当前文风要求的文章。其中，表情字段为角色可外在观察的神态表情，禁止理解成语气或说话方式。`.trim();
+igs 标签仅用于前端渲染，不影响正文的文风、叙事密度、修辞手法与段落节奏。标签插在段落之间，读者略去所有标签后，剩余正文应当是一篇完整且符合当前文风要求的文章。其中，表情字段为角色外在可见的神态表情，不是语气或说话方式。`.trim();
 
-// 空值及逐字等于上一版默认的规则采用新默认；自定义原文保持不动。
+const LEGACY_DEFAULT_SCENE_PROMPT_RULES = Object.freeze([
+    LEGACY_DEFAULT_SCENE_PROMPT_RULE_V4,
+    `${LEGACY_DEFAULT_SCENE_PROMPT_RULE_V4}\n{{previous_outfit_dna}}`,
+]);
+
+// 空值及逐字等于旧版默认的规则采用新默认；自定义原文保持不动。
 export function normalizeScenePromptRule(value) {
     const rule = String(value || '');
-    return !rule || rule === LEGACY_DEFAULT_SCENE_PROMPT_RULE_V4 ? DEFAULT_SCENE_PROMPT_RULE : rule;
+    return !rule || LEGACY_DEFAULT_SCENE_PROMPT_RULES.includes(rule) ? DEFAULT_SCENE_PROMPT_RULE : rule;
 }
 
 // 自定义规则缺服装占位符时 AI 不会写服装栏；只提示，不改写用户规则。
-export const PROMPT_RULE_OUTFIT_HINT = '自定义规则未包含服装栏，可恢复默认或添加{{outfit_groups}}。';
-export const PROMPT_RULE_OUTFIT_DNA_HINT = '可添加{{previous_outfit_dna}}，注入上一轮衣装的服装DNA。';
+export const PROMPT_RULE_OUTFIT_HINT = '自定义规则未包含服装栏，可恢复默认或添加 {{outfit_groups}}。';
+export const PROMPT_RULE_OUTFIT_DNA_HINT = '可添加 {{previous_outfit_dna}}，注入上一轮服装 DNA。';
 
 export function scenePromptRuleOutfitHint(rule) {
     const text = String(rule || '');
@@ -569,4 +588,4 @@ export function scenePromptRuleOutfitHint(rule) {
 
 // 规则原文里的 {{mood_groups}} 等占位符酒馆不认识，所以提醒用「复制到酒馆预设」拿词表已展开的版本，而不是直接复制输入框。
 export const PROMPT_RULE_PRESET_HINT = '规则可复制到酒馆预设使用，复制后请关闭自动注入。';
-export const PROMPT_RULE_OFF_HINT = '自动注入已关闭，需将规则复制到酒馆预设，否则AI不会输出场景标签。';
+export const PROMPT_RULE_OFF_HINT = '自动注入已关闭，需将规则复制到酒馆预设，否则 AI 不会输出场景标签。';

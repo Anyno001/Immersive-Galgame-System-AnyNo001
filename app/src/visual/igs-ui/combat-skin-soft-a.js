@@ -168,8 +168,8 @@ export function softBattleHtml(v, orient, key) {
     const top = `<div class="topbar"><span class="title" title="${esc(v.encounter || '战斗')}"><b>${esc(v.encounter || '战斗')}</b></span>${live ? `<span class="round">第 ${esc(b.turn)} 回合</span>` : ''}`
         + `<span class="sp"></span>${speed}${retreat}<button type="button" class="ic" data-combat-act="close" aria-label="关闭">${ICON.close}</button></div>`;
     const sel = pick.item ? pick.picked : null;
-    const pendingText = choice ? `选择${esc(CHOICE_VERB[choice.kind] || '')} <b>${picks.length}</b>/${esc(choice.count)}`
-        : sel ? `<b>${esc(sel.name)}</b> ${sel.targets?.length ? '选择目标' : '点击承受方使用'}` : '';
+    const pendingText = choice ? `${esc(CHOICE_VERB[choice.kind] || '选择')} <b>${picks.length}</b>/${esc(choice.count)}`
+        : sel ? `<b>${esc(sel.name)}</b> ${sel.targets?.length ? '选择目标' : '点击目标使用'}` : '';
     const pending = pendingText && !ended ? `<div class="pending"><span>${pendingText}</span></div>` : '';
     const per = Math.max(Number(b.energyPerTurn) || 0, Number(b.energy) || 0);
     const energy = `<div class="energy" role="img" aria-label="${esc(`能量 ${b.energy}/${b.energyPerTurn}`)}"><div class="v">${esc(b.energy)}<small>/${esc(b.energyPerTurn)}</small></div>`

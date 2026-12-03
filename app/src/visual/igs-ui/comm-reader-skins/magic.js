@@ -62,9 +62,10 @@ export const css = `/* 西文用 Cormorant，只接管拉丁字母、数字和�
 /* —— 旁白 / 杂音（镜面起雾）/ 草稿 —— */
 :root[data-skin="magic"] .narr{padding:2px 0 2px 24px;color:var(--narr-ink);letter-spacing:.02em}
 :root[data-skin="magic"] .noise{padding:2px 8px}
-:root[data-skin="magic"] .noise button{color:var(--noise-ink);letter-spacing:.14em;gap:8px}
+:root[data-skin="magic"] .noise>button{color:var(--noise-ink);letter-spacing:.14em;gap:8px}
 :root[data-skin="magic"] .noise svg{color:var(--noise-ink)}
 :root[data-skin="magic"] .noise .raw{padding:4px 0 6px 24px;color:var(--narr-ink);letter-spacing:.02em}
+:root[data-skin="magic"] .noise.opts .raw{padding-left:0}
 :root[data-skin="magic"] .hes button{border-radius:0;letter-spacing:.12em}
 :root[data-skin="magic"] .hes button:hover{background:rgba(255,255,255,.04)}
 
@@ -166,12 +167,14 @@ export const css = `/* 西文用 Cormorant，只接管拉丁字母、数字和�
     return ()=>{if(ro)ro.disconnect();};
   }
 
-  const busyName=t=>String(t).replace(/[\[\]［］]/g,'').replace(/正忙$/,'');
   export const text = {
-    scene:'镜中映像',
-    busy:t=>`${busyName(t)}的星镜暗了下去`,
-    time:t=>{const m=String(t).match(/^(\d+)\s*(小时|分钟|天)后$/);return m?`星轨转过${m[1]}${m[2]}`:t;},
-    noise1:'镜面起雾',noise2:'雾气又漫上来',draft:'星尘的轻语散落了'
+    scene: '镜中映像',
+    busy: (t) => { const s = String(t || '').trim(); return s ? `星镜微暗 · ${s}` : '对方的星镜暗了下去'; },
+    time: (t) => { const m = String(t).match(/^(\d+)\s*(小时|分钟|天)后$/); return m ? `星轨转过${m[1]}${m[2]}` : t; },
+    noise1: '镜面起雾',
+    noise2: '雾气又漫上来',
+    draft: '星尘的轻语散落了',
+    recall: '镜中那行字悄悄隐去了'
   };
 
   const cssText=`
@@ -217,15 +220,15 @@ ${S} .time::after{background-position:right 0 top 50%,0 50%;-webkit-mask:linear-
 
 /* 杂音：不再铺雾带。记号是三道雾痕，挂在主线左侧；标题对齐正文主线 */
 ${S} .noise{position:relative}
-${S} .noise button{position:relative;padding-left:24px}
-${S} .noise button::before{content:"";position:absolute;left:1px;top:50%;margin-top:-4.5px;width:15px;height:9px;opacity:.75;background:linear-gradient(currentColor,currentColor) 0 0/15px 1px no-repeat,linear-gradient(currentColor,currentColor) 3px 4px/10px 1px no-repeat,linear-gradient(currentColor,currentColor) 1px 8px/7px 1px no-repeat}
+${S} .noise>button{position:relative;padding-left:24px}
+${S} .noise>button::before{content:"";position:absolute;left:1px;top:50%;margin-top:-4.5px;width:15px;height:9px;opacity:.75;background:linear-gradient(currentColor,currentColor) 0 0/15px 1px no-repeat,linear-gradient(currentColor,currentColor) 3px 4px/10px 1px no-repeat,linear-gradient(currentColor,currentColor) 1px 8px/7px 1px no-repeat}
 
 /* 折叠键：镜语「照见 / 隐去」。收起时一颗空心星，展开时星点亮；浅反白小底，不描边，四角同样内凹 */
-${S} .noise button svg{display:none}
-${S} .noise button::after,${S} .hes button::after{content:"照见";display:inline-flex;align-items:center;margin-left:6px;padding:4px 8px 4px 22px;
+${S} .noise>button svg{display:none}
+${S} .noise>button::after,${S} .hes button::after{content:"照见";display:inline-flex;align-items:center;margin-left:6px;padding:4px 8px 4px 22px;
   background:${HOLLOW_GOLD} 8px 50%/9px 9px no-repeat,rgba(236,228,206,.11);color:#e3d6b8;font:500 10.5px/1 var(--font-sys);letter-spacing:.18em;${maskOf(3)}}
-${S} .noise.open button::after,${S} .hes.open button::after{content:"隐去";background:${SPARK_GOLD} 8px 50%/9px 9px no-repeat,rgba(236,228,206,.16)}
-${S} .noise button:hover::after,${S} .hes button:hover::after{background-color:rgba(236,228,206,.2)}
+${S} .noise.open>button::after,${S} .hes.open button::after{content:"隐去";background:${SPARK_GOLD} 8px 50%/9px 9px no-repeat,rgba(236,228,206,.16)}
+${S} .noise>button:hover::after,${S} .hes button:hover::after{background-color:rgba(236,228,206,.2)}
 
 /* 场景播报：镜中映像，内凹小格 */
 ${S} .cast{${maskOf(9)}}

@@ -2,6 +2,7 @@ import { syncLive2dStage } from './live2d-stage.js';
 import { normalizeFrameRadius } from '../../schemas/reader-mode.js';
 import { magicHouseFor, magicHouseVars } from './dialog-theme-css-skins.js';
 import { mermaidToneVars } from './dialog-theme-mermaid.js';
+import { folioThemeVars, normalizeFolioTone } from './dialog-theme-folio.js';
 import { resolveSpeakerMagicHouse } from './magic-house.js';
 import { normalizeSkinDialogScale } from './dialog-skin-frame.js';
 import { RECORD_ICONS } from './record-icons.js';
@@ -308,7 +309,7 @@ export function buildFallbackReaderOverlay(doc) {
     pinned.id = 'igs-bar-pinned';
     ctrlBar.appendChild(pinned);
 
-    ctrlBar.appendChild(createReaderButton(doc, 'toggle-bar', '收起/展开工具栏', ORIGINAL_READER_ICONS.toggleBar));
+    ctrlBar.appendChild(createReaderButton(doc, 'toggle-bar', '展开/收起工具栏', ORIGINAL_READER_ICONS.toggleBar));
     ctrlBar.appendChild(createReaderButton(doc, 'close', '退出', ORIGINAL_READER_ICONS.close));
 
     const progress = doc.createElement('div');
@@ -531,7 +532,7 @@ export function applyToolbarState(root, current) {
             chainButton.innerHTML = on ? ORIGINAL_READER_ICONS.chainOn : ORIGINAL_READER_ICONS.chainOff;
             chainButton.setAttribute('data-igs-icon', key);
         }
-        const title = on ? '连续播放：开（点一下出一批）' : '连续播放：关（点一下只出一条）';
+        const title = on ? '连续播放：开（点击出一批）' : '连续播放：关（点击出一条）';
         setAttrIfChanged(chainButton, 'title', title);
         setAttrIfChanged(chainButton, 'aria-label', title);
         setAttrIfChanged(chainButton, 'aria-pressed', String(on));
@@ -544,7 +545,7 @@ export function applyToolbarState(root, current) {
             modeButton.innerHTML = on ? ORIGINAL_READER_ICONS.logModeOn : ORIGINAL_READER_ICONS.logModeOff;
             modeButton.setAttribute('data-igs-icon', key);
         }
-        const title = on ? '纵向阅读模式：开（点一下切回普通模式）' : '纵向阅读模式：关（点一下开启）';
+        const title = on ? '纵向阅读模式：开（点击关闭）' : '纵向阅读模式：关（点击开启）';
         setAttrIfChanged(modeButton, 'title', title);
         setAttrIfChanged(modeButton, 'aria-label', title);
         setAttrIfChanged(modeButton, 'aria-pressed', String(on));
@@ -557,7 +558,7 @@ export function applyToolbarState(root, current) {
             chatModeButton.innerHTML = on ? ORIGINAL_READER_ICONS.chatModeOn : ORIGINAL_READER_ICONS.chatModeOff;
             chatModeButton.setAttribute('data-igs-icon', key);
         }
-        const title = on ? '线上聊天模式：开（点一下切回普通对话框）' : '线上聊天模式：关（点一下开启）';
+        const title = on ? '线上聊天模式：开（点击关闭）' : '线上聊天模式：关（点击开启）';
         setAttrIfChanged(chatModeButton, 'title', title);
         setAttrIfChanged(chatModeButton, 'aria-label', title);
         setAttrIfChanged(chatModeButton, 'aria-pressed', String(on));
@@ -570,7 +571,7 @@ export function applyToolbarState(root, current) {
             forumModeButton.innerHTML = on ? ORIGINAL_READER_ICONS.forumModeOn : ORIGINAL_READER_ICONS.forumModeOff;
             forumModeButton.setAttribute('data-igs-icon', key);
         }
-        const title = on ? '论坛体模式：开（点一下切回普通对话框）' : '论坛体模式：关（点一下开启）';
+        const title = on ? '论坛体模式：开（点击关闭）' : '论坛体模式：关（点击开启）';
         setAttrIfChanged(forumModeButton, 'title', title);
         setAttrIfChanged(forumModeButton, 'aria-label', title);
         setAttrIfChanged(forumModeButton, 'aria-pressed', String(on));
@@ -583,7 +584,7 @@ export function applyToolbarState(root, current) {
             commModeButton.innerHTML = on ? ORIGINAL_READER_ICONS.commModeOn : ORIGINAL_READER_ICONS.commModeOff;
             commModeButton.setAttribute('data-igs-icon', key);
         }
-        const title = on ? '通讯模式：开（点一下切回普通对话框）' : '通讯模式：关（点一下开启）';
+        const title = on ? '通讯模式：开（点击关闭）' : '通讯模式：关（点击开启）';
         setAttrIfChanged(commModeButton, 'title', title);
         setAttrIfChanged(commModeButton, 'aria-label', title);
         setAttrIfChanged(commModeButton, 'aria-pressed', String(on));
@@ -885,6 +886,8 @@ export function applyReaderSettingsToDom(root, snapshot, current, refs = {}) {
         const house = magicHouseFor(resolveSpeakerMagicHouse(readerSettings._sceneAssets, speaker, readerSettings.magicHouse), readerSettings._worldview);
         for (const [name, value] of Object.entries(magicHouseVars(house, readerSettings.magicAccent))) root.style.setProperty(name, value);
         for (const [name, value] of Object.entries(mermaidToneVars(readerSettings.mermaidTone, readerSettings.mermaidAccent))) root.style.setProperty(name, value);
+        for (const [name, value] of Object.entries(folioThemeVars(readerSettings.folioTone, readerSettings.folioAccent))) root.style.setProperty(name, value);
+        if (typeof root.setAttribute === 'function') root.setAttribute('data-igs-folio-tone', normalizeFolioTone(readerSettings.folioTone));
     }
     applyGradientVeilToDom(root, dialog, readerSettings);
 
@@ -1239,7 +1242,7 @@ export function applyStatusHudToDom(root, snapshot) {
         chip.className = 'igs-hud-location-label';
         const context = [hud.weather, hud.time].filter(Boolean).join(' · ');
         chip.textContent = hud.showLocationDetails && context
-            ? `${context} の ${hud.location}`
+            ? `${context} · ${hud.location}`
             : hud.location;
         location.appendChild(chip);
         entryAnchor.appendChild(location);
@@ -1344,7 +1347,7 @@ export function applyStatusHudToDom(root, snapshot) {
     const toggle = doc.createElement('button');
     toggle.className = 'igs-icon-btn igs-hud-toggle';
     toggle.setAttribute('data-act', 'toggle-status-hud');
-    toggle.setAttribute('title', '折叠/展开状态栏');
+    toggle.setAttribute('title', '展开/收起状态栏');
     toggle.setAttribute('type', 'button');
     toggle.innerHTML = STATUS_HUD_TOGGLE_ICON;
     host.appendChild(toggle);

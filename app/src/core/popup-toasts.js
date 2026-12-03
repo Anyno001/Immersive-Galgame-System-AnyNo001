@@ -12,7 +12,7 @@ export function popupToastLines(event) {
     } else if (event.kind === 'check' && event.detail) {
         const d = event.detail;
         if (d.kind === 'contest') out.push({ type: 'info', text: `对抗：${d.verdict}` });
-        else out.push({ type: d.success ? 'success' : 'warning', text: `${d.actor || ''}${d.attribute || '检定'}：${d.tier || d.outcome || ''}（${d.roll}/${d.target}）` });
+        else out.push({ type: d.success ? 'success' : 'warning', text: `${d.actor ? `${d.actor} · ` : ''}${d.attribute || '检定'}：${d.tier || d.outcome || ''}（${d.roll}/${d.target}）` });
     } else if (event.kind === 'notice' && event.text) {
         out.push({ type: event.level === 'warn' ? 'warning' : 'info', text: String(event.text) });
     } else if (event.kind === 'image' && event.ok === false) {

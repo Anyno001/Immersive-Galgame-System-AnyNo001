@@ -202,7 +202,7 @@ const SKIN_TONES = Object.freeze({
     'scifi-holo': 'tech', 'wasteland-rust': 'tech',
     'plant-coffee': 'soft', 'warm-picturebook': 'soft', 'fairy-tale': 'soft', 'cute-pink': 'soft', 'yume-kawaii': 'soft', 'day-minimal': 'soft',
     'qinglv-shanshui': 'ink', 'xianxia-ink': 'ink', 'wuxia-ink': 'ink', 'retro-japanese': 'classic',
-    'western-classic': 'mystic', 'elegant-european': 'mystic', 'magic-academy': 'mystic', 'mermaid-deep': 'mystic', 'adventure-journey': 'mystic',
+    'western-classic': 'mystic', 'elegant-european': 'mystic', 'luminous-folio': 'mystic', 'champagne-star': 'modern', 'magic-academy': 'mystic', 'mermaid-deep': 'mystic', 'adventure-journey': 'mystic',
     'horror-gore': 'dark', 'horror-monitor': MONITOR_TITLE_SCREEN_TONE, 'horror-ward': WARD_TITLE_SCREEN_TONE, 'horror-psych': 'dark',
 });
 const WORLD_TONES = Object.freeze({ scifi: 'tech', apocalypse: 'tech', ancient: 'ink', taisho: 'classic', fantasy: 'mystic', magic: 'mystic', horror: 'dark' });
@@ -268,13 +268,13 @@ function syncMedia(layer, model) {
     }
 }
 
-const MENU_EN = Object.freeze({ start: 'START', replay: 'REPLAY', continue: 'CONTINUE', worldview: 'WORLD', settings: 'CONFIG', 'user-char': 'OPERATOR', 'my-stats': 'STATUS', latest: 'LATEST' });
+const MENU_EN = Object.freeze({ start: 'START', replay: 'REPLAY', continue: 'CONTINUE', worldview: 'WORLD', settings: 'CONFIG', 'user-char': 'PORTRAIT', 'my-stats': 'STATUS', latest: 'LATEST' });
 
 function menuHtml(model) {
     const replay = !model.newChat && model.hasLater;
     const items = (model.resume ? [
         ['continue', '继续', model.resume.label],
-        ['latest', '最新一层', MENU_EN.latest],
+        ['latest', '最新楼', MENU_EN.latest],
         ['settings', '设置', MENU_EN.settings],
     ] : [
         ['start', replay ? '从头重播' : '开始', replay ? MENU_EN.replay : MENU_EN.start],

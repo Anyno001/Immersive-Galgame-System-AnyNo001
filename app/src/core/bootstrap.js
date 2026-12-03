@@ -119,7 +119,7 @@ import { attachPopupToasts } from './popup-toasts.js';
 import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
 import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
 
-const IGS_VERSION = '0.41.79';
+const IGS_VERSION = '0.41.80';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -151,8 +151,8 @@ export function createImageJobReporter(globalObject, getBridge, log, getReaderNo
 }
 
 const OPEN_FAILURE_TEXT = Object.freeze({
-    'no-readable-text': '本楼未读取到可显示的正文，阅读器未打开。请检查正文标签设置。',
-    'no-message': '当前聊天没有可读取的楼层。',
+    'no-readable-text': '当前楼层未读取到可显示的正文，请检查正文标签设置',
+    'no-message': '当前聊天暂无可显示的楼层',
     'no-chat': '当前无法启用阅读器，请进入对话后再生成。',
 });
 
@@ -163,7 +163,7 @@ function noChatOpen(globalObject) {
 }
 
 function notifyOpenFailure(globalObject, reason) {
-    const text = OPEN_FAILURE_TEXT[reason] || `阅读器未打开（${reason || '未知原因'}）。`;
+    const text = OPEN_FAILURE_TEXT[reason] || '阅读器暂时未能打开，请稍后重试';
     console.warn('[IGS] 打开阅读器失败：', reason);
     const toastr = globalObject && globalObject.toastr;
     if (toastr && typeof toastr.warning === 'function') toastr.warning(text, 'IGS');
@@ -403,8 +403,8 @@ export function bootstrapIGS(options = {}) {
             saveAssets: sceneAssets => saveUnifiedSettings({ bridge: { sceneAssets } }),
             onAssetsSaved: (before, next) => app.igsUi?.syncStoryOutfitDraft?.(before, next),
             onAutoResult(_row, result) {
-                if (result?.ok) reportImageJob('success', '剧情衣装和对应立绘已入库');
-                else reportImageJob('error', '剧情衣装自动处理未完成，请查看衣装审核与生图日志');
+                if (result?.ok) reportImageJob('success', '剧情服装和对应立绘已保存');
+                else reportImageJob('error', '剧情服装自动处理未完成，请在服装审核或生图日志中查看详情');
             },
         }) : null;
     generatedAssetStore.setReferenceResolver?.(() => readImageBridge().sceneAssets);
@@ -891,7 +891,7 @@ export function bootstrapIGS(options = {}) {
         global: globalObject,
         media,
         version: app.version,
-        label: '沉浸式Galgame系统',
+        label: '沉浸式 Galgame 系统',
         open: (mode) => openLatestQuiet(mode),
         resolveMode: () => {
             const snapshot = publicApi.getUnifiedSettings({});
@@ -900,7 +900,7 @@ export function bootstrapIGS(options = {}) {
     });
     app.extensionPanel = options.extensionPanel || createExtensionPanel({
         global: globalObject,
-        label: '沉浸式Galgame系统',
+        label: '沉浸式 Galgame 系统',
         openSettings: () => publicApi.openSettings({}),
         openReader: () => publicApi.openLatestAvailable(),
         getEntryConfig: () => resolveEntryConfig(),
@@ -1310,8 +1310,8 @@ export function bootstrapIGS(options = {}) {
     };
     let lastStatusBarOn = null;
     try { globalObject.addEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ }
-    state.statusBarOff = () => { popupToastsOff(); globalObject.clearInterval(statusBarPoll);  try { globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ } };
-    const statusBarPoll = globalObject.setInterval(syncStatusBar, 2000);
+    state.statusBarOff = () => { popupToastsOff(); if (statusBarPoll != null && typeof globalObject.clearInterval === 'function') globalObject.clearInterval(statusBarPoll);  try { globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar); } catch (error) { /* */ } };
+    const statusBarPoll = typeof globalObject.setInterval === 'function' ? globalObject.setInterval(syncStatusBar, 2000) : null;
     syncStatusBar();
     // 状态栏关闭时阅读器直接丢弃；开启时把好感、成长、阶段变化接到现有飘字。
     state.statsFxOff = events.on('igs:stats-fx', (fx) => { try { popupBridge.emit('stats-fx', { fx }); } catch (error) { /* */ } try { app.igsUi && typeof app.igsUi.playStatsFeedback === 'function' && app.igsUi.playStatsFeedback(fx); } catch (error) { /* 反馈出错不影响结算 */ } });

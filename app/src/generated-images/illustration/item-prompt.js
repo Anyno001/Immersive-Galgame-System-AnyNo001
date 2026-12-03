@@ -1,6 +1,6 @@
 // 活动预设写完整静物正文；旧独立调用保留内容词与本地模板兼容。
 // 两条路径都使用 id/tags/uc；定稿路径按输入编号严格对账。
-import { FICTION_FRAME, TAG_WRITING_RULES, SOFT_MODE_NOTE, NSFW_NEGATIVE_GUARD, dropMatteTagsWhenTransparent, resolveMatteGround, matteGroundTags } from './prompt-kit.js';
+import { NEUTRAL_FRAME, TAG_WRITING_RULES, STILL_LIFE_SOFT_NOTE, NSFW_NEGATIVE_GUARD, dropMatteTagsWhenTransparent, resolveMatteGround, matteGroundTags } from './prompt-kit.js';
 import { parseAssetPlan } from './asset-prompt.js';
 import { BUILTIN_PROMPTS } from '../prompt-registry.js';
 import { secondaryLlmText } from '../../host/secondary-llm-result.js';
@@ -17,8 +17,8 @@ const ITEM_TASK = [
     `${TAG_WRITING_RULES.length + 1}. 清单里的每一项都必须输出，不要增减项目。`,
 ];
 
-export const ITEM_PLANNER_SYSTEM_PROMPT = [...FICTION_FRAME, ...ITEM_TASK].join('\n');
-export const ITEM_PLANNER_SOFT_SYSTEM_PROMPT = [...FICTION_FRAME, ...ITEM_TASK, '', ...SOFT_MODE_NOTE].join('\n');
+export const ITEM_PLANNER_SYSTEM_PROMPT = [...NEUTRAL_FRAME, ...ITEM_TASK].join('\n');
+export const ITEM_PLANNER_SOFT_SYSTEM_PROMPT = [...NEUTRAL_FRAME, ...ITEM_TASK, '', ...STILL_LIFE_SOFT_NOTE].join('\n');
 const ITEM_BASE_TAGS = BUILTIN_PROMPTS.item.positive;
 const ITEM_NEGATIVE_TAGS = BUILTIN_PROMPTS.item.negative;
 
@@ -31,7 +31,7 @@ export function buildItemPlannerUserPrompt(needs = [], readableText = '') {
 export function parseItemPlan(text, needs = [], { strict = false } = {}) {
     if (strict) return parseFinalItemPlan(text, needs);
     const plan = parseAssetPlan(text, needs);
-    return plan.ok ? plan : { ...plan, error: '副 LLM 输出中没有可用的物品字段' };
+    return plan.ok ? plan : { ...plan, error: '备用模型输出中没有可用的物品描述' };
 }
 
 function parseFinalItemPlan(text, needs) {
@@ -65,7 +65,7 @@ function parseFinalItemPlan(text, needs) {
 // 副 LLM 失败时只有纯英文物品名可直接当 tag；中文名交给 NAI 效果不可控，记为失败待重试。
 export function buildFallbackItemPlan(need) {
     const name = String((need && need.name) || '').trim();
-    return /^[ -~]+$/.test(name) ? { need, tags: name.toLowerCase(), uc: '' } : { need, error: '副 LLM 未给出物品 tag' };
+    return /^[ -~]+$/.test(name) ? { need, tags: name.toLowerCase(), uc: '' } : { need, error: '备用模型未返回物品标签' };
 }
 
 const joinTags = (...parts) => parts.map((p) => String(p || '').trim().replace(/^,+|,+$/g, '').trim()).filter(Boolean).join(', ');

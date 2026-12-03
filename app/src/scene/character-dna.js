@@ -28,12 +28,12 @@ export function characterDnaIdentityCleared(dna) {
 export function checkDnaViews(raw, { complete = false, allowEmpty = false } = {}) {
     // 只输出程序定义的字段和原因，不携带身份正文或未知键。
     const fail = (field, issue, detail) => {
-        const labels = { 'object-required': '必须是景别对象', 'unknown-view': '包含未知景别',
-            'view-required': '缺少必需景别', 'subject-required': '缺少身份主语',
-            'string-required': '必须是文本', 'empty-subject': '身份主语为空',
-            'text-too-long': '文本超过4096字符', 'recursive-placeholder': '身份资料含递归占位符' };
+        const labels = { 'object-required': '格式无效', 'unknown-view': '包含不支持的景别',
+            'view-required': '缺少必需的景别描述', 'subject-required': '缺少外貌主语描述',
+            'string-required': '内容必须是纯文本', 'empty-subject': '外貌描述不能为空',
+            'text-too-long': '描述字数超过 4096 上限', 'recursive-placeholder': '外貌描述不能嵌套占位符' };
         return { ok: false, reason: 'DNA_VIEW_INVALID',
-            error: `景别 DNA 格式无效 [字段=${field}；原因=${labels[detail]}]`,
+            error: `分景别外貌设定无效：${labels[detail] || '格式有误'}`,
             diagnostic: { code: 'DNA_VIEW_INVALID', field, issue, detail } };
     };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw))
@@ -65,18 +65,18 @@ export function checkDnaViews(raw, { complete = false, allowEmpty = false } = {}
 
 // personality: false 时身份主语不接性格（灵动方案的性格由手势表现，不进画图词）。
 export function readCharacterDnaView(raw, framing, { personality: withPersonality = true } = {}) {
-    if (!CHARACTER_DNA_VIEWS.includes(framing)) return { ok: false, reason: 'DNA_VIEW_INVALID', error: '未知人物景别' };
+    if (!CHARACTER_DNA_VIEWS.includes(framing)) return { ok: false, reason: 'DNA_VIEW_INVALID', error: '不支持的取景景别' };
     const dna = normalizeCharacterDna(raw);
     if (!dna.identity && !CHARACTER_DNA_VIEWS.some((view) => dna.views?.[view]?.subject))
         return { ok: false, reason: 'DNA_MISSING', error: dna.identityInitialized
-            ? '角色身份已手工清空，请先补齐 DNA' : '角色缺少 DNA，请先生成立绘' };
+            ? '角色外貌设定已清空，请先补充外貌设定' : '角色缺少外貌设定，请先生成立绘' };
     if (raw?.version !== undefined && raw.version !== 2)
-        return { ok: false, reason: 'DNA_VIEW_INVALID', error: '未知 DNA 版本' };
+        return { ok: false, reason: 'DNA_VIEW_INVALID', error: '外貌设定版本不受支持' };
     if (raw?.version !== 2 || raw?.views === undefined)
-        return { ok: false, reason: 'DNA_VIEW_MISSING', error: '角色缺少对应景别 DNA，请通过立绘补齐' };
+        return { ok: false, reason: 'DNA_VIEW_MISSING', error: '角色缺少该景别的外貌设定，请先生成立绘补齐' };
     const checked = checkDnaViews(raw.views, { allowEmpty: true });
     if (!checked.ok) return checked;
-    if (!checked.value[framing]?.subject) return { ok: false, reason: 'DNA_VIEW_MISSING', error: '角色缺少对应景别 DNA，请通过立绘补齐' };
+    if (!checked.value[framing]?.subject) return { ok: false, reason: 'DNA_VIEW_MISSING', error: '角色缺少该景别的外貌设定，请先生成立绘补齐' };
     const personality = checkCharacterPersonality(raw.personality);
     if (!personality.ok) return personality;
     const view = checked.value[framing];
@@ -87,7 +87,7 @@ export function readCharacterDnaView(raw, framing, { personality: withPersonalit
 export function checkCharacterPersonality(value) {
     if (value === undefined) return { ok: true, value: '' };
     if (typeof value !== 'string' || value.length > 4096 || /<<\s*(?:dna|outfit)/i.test(value))
-        return { ok: false, reason: 'DNA_VIEW_INVALID', error: '性格 DNA 必须是无占位符的独立文本',
+        return { ok: false, reason: 'DNA_VIEW_INVALID', error: '性格描述必须是纯文本且不能包含占位符',
             diagnostic: { code: 'DNA_VIEW_INVALID', field: 'dna.personality', issue: 'invalid' } };
     return { ok: true, value: cleanText(value) };
 }

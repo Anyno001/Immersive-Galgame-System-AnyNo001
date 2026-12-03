@@ -34,18 +34,20 @@ export const MAP_LIGHT_LAYER_STYLE_TEXT = `
 
 const attr = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
-// ownTimeArt：底图自带分时段美术（如 map-demo 全套）时不再调色与点灯，只保留天气。
+// ownTimeArt：底图自带分时段配色（如 map-demo 或平面制图）时不再二次压暗调色；allowLights 允许暗夜平面图保留柔和节点微光。
 export function mapLightLayersHtml(lighting, options = {}) {
     if (!lighting) return '';
     const layers = [];
     const graded = !options.ownTimeArt;
+    const allowLights = options.allowLights ?? graded;
     if (graded && lighting.tint) layers.push(`<div class="igs-map-light igs-map-light-tint" style="background:${lighting.tint}"></div>`);
     if (graded && lighting.warm) layers.push(`<div class="igs-map-light igs-map-light-warm" style="background:linear-gradient(135deg,${lighting.warm},transparent 85%)"></div>`);
     if (lighting.gray) layers.push(`<div class="igs-map-light igs-map-light-gray" style="background:${lighting.gray}"></div>`);
     if (lighting.dust) layers.push(`<div class="igs-map-light igs-map-light-dust" style="background:${lighting.dust}"></div>`);
     if (lighting.snow) layers.push(`<div class="igs-map-light igs-map-light-snow" style="opacity:${lighting.snow}"></div>`);
-    if (graded && lighting.lights > 0.02 && options.lightsUrl) {
-        layers.push(`<img class="igs-map-light igs-map-light-lamps" src="${attr(options.lightsUrl)}" alt="" draggable="false" style="opacity:${lighting.lights}">`);
+    const lightOpacity = options.lightOpacity ?? lighting.lights;
+    if (allowLights && lightOpacity > 0.02 && options.lightsUrl) {
+        layers.push(`<img class="igs-map-light igs-map-light-lamps" src="${attr(options.lightsUrl)}" alt="" draggable="false" style="opacity:${lightOpacity}">`);
     }
     if (lighting.clouds) layers.push(`<div class="igs-map-light igs-map-light-clouds" style="opacity:${lighting.clouds}"></div>`);
     if (lighting.fog) layers.push(`<div class="igs-map-light igs-map-light-fog" style="opacity:${lighting.fog}"></div>`);

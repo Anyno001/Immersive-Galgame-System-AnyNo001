@@ -8,7 +8,7 @@ const ENTRY_SELECTOR = '[data-igs-magic-entry="1"]';
 
 export function createMagicWandEntry(options = {}) {
     const globalObject = options.global || globalThis.window || globalThis;
-    const label = options.label || '沉浸式Galgame系统';
+    const label = options.label || '沉浸式 Galgame 系统';
     const version = String(options.version || '');
     const menuSelectors = options.menuSelectors || DEFAULT_MENU_SELECTORS;
     const retryIntervalMs = options.retryIntervalMs === false
@@ -143,7 +143,7 @@ export function createMagicWandEntry(options = {}) {
         }
         const mode = resolveSafeMode();
         if (!open) {
-            notify('IGS 入口尚未绑定打开函数。', 'error');
+            notify('阅读器尚未准备就绪，请稍候再试。', 'error');
             return { ok: false, reason: 'missing-open-handler' };
         }
 
@@ -343,12 +343,21 @@ function normalizePositiveNumber(value, fallback) {
 }
 
 function resolveErrorMessage(result) {
-    if (!result) return 'no-result';
-    return result.reason
+    if (!result) return '请稍后重试';
+    const raw = result.message
         || result.error
-        || result.message
         || result.diagnosis && result.diagnosis.error
-        || 'unknown';
+        || result.reason
+        || '';
+    if (!raw || /^[a-z0-9_.:-]+$/i.test(String(raw).trim())) {
+        const map = {
+            'no-readable-text': '当前楼层未读取到可显示的正文',
+            'no-message': '当前聊天暂无可显示的楼层',
+            'no-chat': '请先进入一个聊天对话再打开阅读器',
+        };
+        return map[String(raw).trim()] || '请稍后重试';
+    }
+    return String(raw);
 }
 
 function escapeHtml(value) {

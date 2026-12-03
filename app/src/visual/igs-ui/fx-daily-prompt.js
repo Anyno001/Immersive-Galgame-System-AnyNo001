@@ -57,12 +57,12 @@ const DAILY_PROMPT_LINES = Object.freeze({
     steam: '[igs-fx:steam]：水汽涌来遮住视线的瞬间',
     shower: '[igs-fx:shower]：水从花洒哗地落下的瞬间',
     splash: '[igs-fx:splash]：水花溅起的嬉闹瞬间',
-    hairdry: '[igs-fx:hairdry|角色名]：用吹风机吹头发',
-    sleep: '[igs-fx:sleep|旁白]：夜里躺下就寝、一夜睡去，画面渐暗成夜色；旁白写一句入睡的感受，不超过16字，可省略；晕倒、打盹用 eye|close，同一处只写一个',
-    wake: '[igs-fx:wake|旁白]：睡了一夜、早上醒来起床，晨光自上而下铺开；旁白可省略；午睡醒、昏迷后苏醒用 eye|open，同一处只写一个',
-    dressup: '[igs-fx:dressup|服装名|角色名]：角色换上新装、焕然一新登场的那一刻（含魔法变身），柔光与光点聚拢登场；服装名、角色名可省',
+    hairdry: '[igs-fx:hairdry|角色名]：用吹风机吹头发，角色名可省略',
+    sleep: '[igs-fx:sleep|旁白]：夜里躺下就寝、一夜睡去；旁白写一句入睡感受，不超过16字，可省略；晕倒、打盹用 eye|close，同一处只写一个',
+    wake: '[igs-fx:wake|旁白]：睡了一夜、早上醒来起床；旁白可省略；午睡醒、昏迷后苏醒用 eye|open，同一处只写一个',
+    dressup: '[igs-fx:dressup|服装名|角色名]：角色换上新装或变身登场的那一刻；服装名、角色名可省',
     drape: '[igs-fx:drape|动作|角色名]：替对方整理着装的温柔举动，动作写三四个字（如「披上外套」）；角色名可省',
-    fitting: '[igs-fx:fitting|新装名]：对着试衣镜换上新装、照镜打量的那一刻，镜中映出新装；新装名可省',
+    fitting: '[igs-fx:fitting|新装名]：对着试衣镜换上新装、照镜打量的那一刻；新装名可省',
     dive: '[igs-fx:dive]：跳进水里、潜入水下的那一刻',
     bubble: '[igs-fx:bubble]：在水下说话或叹气，吐出一串气泡',
     vacuum: '[igs-fx:vacuum]：舱门打开、空气泄光，四周陷入真空的寂静',
@@ -75,31 +75,31 @@ const DAILY_PROMPT_LINES = Object.freeze({
     clean: '[igs-fx:clean]：打扫收拾、窗明几净的那一刻',
     shopping: '[igs-fx:shopping|买到的东西]：逛街购物、满载而归，买到的东西可省略',
     stroll: '[igs-fx:stroll]：两人并肩散步、信步而行的闲适时刻',
-    yujian: '[igs-fx:yujian]：修士御剑飞行、飞剑掠空的那一刻，一道剑光斜掠而过',
-    liandan: '[igs-fx:liandan|成]：开炉炼丹，炉烟盘升；结果只写 成 或 败，可省略',
-    biguan: '[igs-fx:biguan|境界]：闭关、吐纳、打坐入定，气旋随息涨落；境界（如「筑基」）可省略',
-    dianxue: '[igs-fx:dianxue]：以指力制住或解开对方穴道，指尖一点涟漪把人定住',
-    qinggong: '[igs-fx:qinggong]：施展轻功、纵身飞檐走壁，身后拖出残影与落叶',
-    yungong: '[igs-fx:yungong|成]：运功疗伤、调息，掌心泛起青光；结果只写 成 或 败，可省略',
+    yujian: '[igs-fx:yujian]：修士御剑飞行、飞剑掠空的那一刻',
+    liandan: '[igs-fx:liandan|成]：开炉炼丹；结果只写 成 或 败，可省略',
+    biguan: '[igs-fx:biguan|境界]：闭关、吐纳、打坐入定；境界（如「筑基」）可省略',
+    dianxue: '[igs-fx:dianxue]：以指力制住或解开对方穴道',
+    qinggong: '[igs-fx:qinggong]：施展轻功、纵身飞檐走壁',
+    yungong: '[igs-fx:yungong|成]：运功疗伤、调息；结果只写 成 或 败，可省略',
     opendoor: '[igs-fx:opendoor|动作|角色名]：为对方让路、替对方做小事的体贴动作那一刻，动作写四五个字（如「替你开门」），角色名可省略',
     shield: '[igs-fx:shield|动作|角色名]：把对方护在身侧、替对方挡下危险的那一刻，动作写四五个字（如「护在身前」），角色名可省略',
     tend: '[igs-fx:tend|动作|角色名]：低头照料对方细处的举动，动作写四五个字（如「系好鞋带」），角色名可省略',
     carry: '[igs-fx:carry|动作|角色名]：把对方整个抱起或背起的那一刻，动作写三四个字（如「公主抱」），角色名可省略',
-    candle: '[igs-fx:candle|烛/灯/香|角色名]：点燃蜡烛、掌起宫灯或焚香上香的那一刻，火光亮起；种类只写 烛、灯、香，可省略（默认烛）',
+    candle: '[igs-fx:candle|烛/灯/香|角色名]：点燃蜡烛、掌起宫灯或焚香上香的那一刻；种类只写 烛、灯、香，可省略（默认烛）',
     pass: '[igs-fx:pass|物品|接物角色]：递出一样东西、对方接过的那一刻，物品写两三个字，接物角色可省略',
     stance: '[igs-fx:stance|姿态|角色名]：尊卑或亲近的身段变化，姿态只写 跪拜、侍立、上座、并肩、依偎、俯身；角色名省略时是当前说话人',
-    console: '[igs-fx:console|游戏名|平台]：在家开机、开始玩游戏机的那一刻，屏幕光映在脸上、房间偏暗；游戏名与平台可省略；一局的结果用 game 标签',
-    versus: '[igs-fx:versus|1P名|2P名|1P血量|2P血量]：两人对战、分出高下的时刻，屏幕上方出现双方血条；名字可省略，血量写 0–100 的数字、可省略，写 0 即被击倒',
-    combo: '[igs-fx:combo|连击数|招式名]：手速爆发、连续命中的那一刻，连击数写数字（2–999），招式名，都可省略',
-    snatch: '[igs-fx:snatch|动作|角色名]：游戏里争抢或耍赖的那一刻，动作写两三个字（如「抢手柄」），可省略；角色名可省略',
+    console: '[igs-fx:console|游戏名|平台]：在家开机、开始玩游戏机的那一刻；游戏名与平台可省略；一局的结果用 game 标签',
+    versus: '[igs-fx:versus|1P名|2P名|1P血量|2P血量]：两人对战、分出高下的时刻；名字可省略，血量写 0–100 的数字、可省略，写 0 即被击倒',
+    combo: '[igs-fx:combo|连击数|招式名]：手速爆发、连续命中的那一刻，连击数写数字（2–999），连击数与招式名均可省略',
+    snatch: '[igs-fx:snatch|动作|角色名]：游戏里争抢或耍赖的那一刻，动作写两三个字（如「抢手柄」），动作与角色名均可省略',
     say: '[igs-fx:say|角色|小字]：角色头顶冒出一句小字（嘀咕、吐槽、心声），不超过12字；角色省略时是当前说话人',
-    chalk: '[igs-fx:chalk|板书内容]：有人在黑板上写字、板书的那一刻，粉笔一路划过、字迹逐字浮现；内容不超过20字，可省略',
+    chalk: '[igs-fx:chalk|板书内容]：有人在黑板上写字、板书的那一刻；内容不超过20字，可省略',
     passnote: '[igs-fx:passnote|纸条内容]：课堂上悄悄传递纸条、对方展开来读的那一刻；内容必填，不超过30字；留给自己的便签留言用 note',
-    drawer: '[igs-fx:drawer|物品]：翻开抽屉、鞋柜，意外发现别人留下的信或礼物的那一刻；物品写两三个字，含 信／书／卡／纸／条／笺／贺 之一画成信封，其余画成礼物盒，可省略',
-    rollcall: '[igs-fx:rollcall|名字|应答]：被老师点到名字、当众被叫起来的那一刻，聚光压在这个人身上；名字、应答（一两个字）都可省略',
+    drawer: '[igs-fx:drawer|物品]：翻开抽屉、鞋柜，意外发现别人留下的信或礼物的那一刻；物品写两三个字，含 信／书／卡／纸／条／笺／贺 之一显示为信封，其余为礼物盒，可省略',
+    rollcall: '[igs-fx:rollcall|名字|应答]：被老师点到名字、当众被叫起来的那一刻；名字、应答（一两个字）均可省略',
     exam: '[igs-fx:exam|科目|时长]：考试开考、试卷发到手上的紧张时刻；科目、时长（分钟数）可省略；成绩公布用 score',
     festival: '[igs-fx:festival|名称|副标题]：文化祭、社团活动或校园庆典开场的热闹时刻；名称默认「文化祭」，副标题如「开幕！」，均可省略',
-    graduate: '[igs-fx:graduate|典礼字样]：毕业或入学典礼的仪式感时刻，樱花飘落；字样含 入学／开学／新生／迎新 之一是入学典礼（不抛学士帽），否则按毕业；可省略',
+    graduate: '[igs-fx:graduate|典礼字样]：毕业或入学典礼的仪式感时刻；字样含 入学／开学／新生／迎新 之一为入学典礼，否则为毕业典礼；可省略',
     button: '[igs-fx:button|角色名]：毕业时把制服的第二颗纽扣交给心上人的那一刻；角色名可省略',
 });
 
@@ -111,7 +111,7 @@ export function resolveDailyFxPromptRule(settings) {
 
 ${lines.join('\n')}
 
-语法要求：只在剧情里确实发生对应事件时使用，每层回复最多2个，不要每层都用。`;
+语法要求：只在剧情里确实发生对应事件时使用，每轮回复最多 2 个，不要每轮都用。`;
 }
 
 // 详细约束版（演出提示词选「详细」时用，每轮都发）。
@@ -130,7 +130,7 @@ export function dailyDetailedBlock(settings) {
     return `【日常演出】以下日常演出标签用于点缀日常场景，完整写法照抄方括号格式：
 ${kinds.map((kind, index) => `${index + 1}. ${DAILY_PROMPT_LINES[kind]}`).join('\n')}
 使用约束：
-1. 剧情里确实发生对应事件时就主动用，不必等用户要求；每层回复最多2个，不要每层都用
+1. 剧情里确实发生对应事件时就主动用，不必等用户要求；每轮回复最多 2 个，不要每轮都用
 2. 标签之外，正文仍要把事情完整写出来${examples.length ? `\n示例：\n${examples.join('\n\n')}` : ''}`;
 }
 
@@ -140,7 +140,7 @@ export function wardrobeDetailedBlock(settings) {
     if (!kinds.length) return '';
     return `【换装登场】角色换上新装、焕然一新登场时使用，完整写法照抄方括号格式：
 ${kinds.map((kind, index) => `${index + 1}. ${DAILY_PROMPT_LINES[kind]}`).join('\n')}
-使用约束：剧情里角色确实换装、变身登场时才用，每层最多1个；标签之外正文仍要把换装写出来。`;
+使用约束：剧情里角色确实换装、变身登场时才用，每轮最多 1 个；标签之外正文仍要把换装写出来。`;
 }
 
 export const DAILY_GRAMMAR_LINES = Object.freeze({
@@ -163,7 +163,7 @@ export const DAILY_GRAMMAR_LINES = Object.freeze({
     pat: 'pat|角色名：主角摸了摸角色的头',
     poke: 'poke|角色名：主角捏或戳了一下角色的脸',
     fever: 'fever|38.2：测体温，读数写数字',
-    cheers: 'cheers|材质：举杯相碰，材质写玻璃/陶瓷/塑料/罐/木/金属',
+    cheers: 'cheers|材质：举杯相碰，材质写 玻璃/陶瓷/塑料/易拉罐/木/金属',
     cook: 'cook|料理名：做好一道菜或便当',
     eat: 'eat|食物名|反应：说话的角色吃下或喝下东西的那一刻，反应只写 好吃/甜/辣/烫/酸/苦/噎住/饱 之一，可省；喂对方写「喂」，被喂写「被喂」',
     cat: 'cat：与小动物亲昵',
@@ -188,9 +188,9 @@ export const DAILY_GRAMMAR_LINES = Object.freeze({
     steam: 'steam：水汽涌来遮视线',
     shower: 'shower：淋浴水落下',
     splash: 'splash：水花四溅',
-    hairdry: 'hairdry：吹头发',
-    sleep: 'sleep|旁白：夜里就寝，画面渐暗，旁白不超过16字可省；晕倒打盹用 eye|close',
-    wake: 'wake|旁白：一夜后早上起床，晨光铺开，旁白可省；午睡昏迷醒来用 eye|open',
+    hairdry: 'hairdry|角色名：用吹风机吹头发，角色名可省',
+    sleep: 'sleep|旁白：夜里就寝，旁白不超过16字可省；晕倒打盹用 eye|close',
+    wake: 'wake|旁白：一夜后早上起床，旁白可省；午睡昏迷醒来用 eye|open',
     dressup: 'dressup|服装名|角色名：换新装登场（含变身），均可省',
     drape: 'drape|动作|角色名：替对方整理着装，动作三四字，角色名可省',
     fitting: 'fitting|新装名：对着试衣镜换上新装照镜，新装名可省',
@@ -254,7 +254,7 @@ export function playDetailedBlock(settings) {
     if (!kinds.length) return '';
     return `【玩乐演出】一起玩乐、消遣时使用，完整写法照抄方括号格式：
 ${kinds.map((kind, index) => `${index + 1}. ${DAILY_PROMPT_LINES[kind]}`).join('\n')}
-使用约束：剧情里确实发生对应活动时才用，每层最多1个；标签之外正文仍要把活动写出来。`;
+使用约束：剧情里确实发生对应活动时才用，每轮最多 1 个；标签之外正文仍要把活动写出来。`;
 }
 
 // 体贴礼仪类的精简语法行：开门礼让、护身、照料、公主抱，及点灯烛火 / 递接 / 站位身段积木，单独走 courtesy 触发块。
@@ -267,7 +267,7 @@ export function courtesyDetailedBlock(settings) {
     if (!kinds.length) return '';
     return `【体贴礼仪】约会的体贴动作与宫廷、尊卑场合的烛火、递接、站位身段，完整写法照抄方括号格式：
 ${kinds.map((kind, index) => `${index + 1}. ${DAILY_PROMPT_LINES[kind]}`).join('\n')}
-使用约束：剧情里确实发生对应动作时才用，每层最多1个；标签之外正文仍要把动作写出来。`;
+使用约束：剧情里确实发生对应动作时才用，每轮最多 1 个；标签之外正文仍要把动作写出来。`;
 }
 
 // 校园类的精简语法行（黑板、传纸条、抽屉、点名、考试、文化祭、毕业、纽扣），单独走 campus 触发块，不占日常预算。
@@ -281,7 +281,7 @@ export function campusDetailedBlock(settings) {
     if (!kinds.length) return '';
     return `【校园演出】学校与校园生活里的小场面，完整写法照抄方括号格式：
 ${kinds.map((kind, index) => `${index + 1}. ${DAILY_PROMPT_LINES[kind]}`).join('\n')}
-使用约束：剧情里确实发生对应场面时才用，每层最多1个；上下课铃用 bell、广播用 broadcast、成绩用 score；标签之外正文仍要把场面写出来。`;
+使用约束：剧情里确实发生对应场面时才用，每轮最多 1 个；上下课铃用 bell、广播用 broadcast、成绩用 score；标签之外正文仍要把场面写出来。`;
 }
 
 // 题材包 id 对应的已启用 kind。
@@ -303,5 +303,5 @@ export function packDetailedBlock(settings, id) {
     if (!kinds.length) return '';
     return `【${pack.label}演出】${pack.when}，完整写法照抄方括号格式：
 ${kinds.map((kind, index) => `${index + 1}. ${FX_PACK_PROMPT_LINES[kind]}`).join('\n')}
-使用约束：剧情里确实发生对应场面时才用，每层最多1个；标签之外正文仍要把场面写出来。`;
+使用约束：剧情里确实发生对应场面时才用，每轮最多 1 个；标签之外正文仍要把场面写出来。`;
 }

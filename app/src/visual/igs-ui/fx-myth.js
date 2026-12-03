@@ -274,7 +274,7 @@ const BUILDERS = {
             if (creature.profile.temp) {
                 const note = env.doc.createElement('div');
                 note.className = 'igs-creature-tame-note';
-                note.textContent = `「${String(item.who).trim()}」为临时档案，可在角色设置中转为正式角色。`;
+                note.textContent = `已收服「${String(item.who).trim()}」（可在角色设置中设为正式角色）`;
                 node.appendChild(note);
             }
             return result(env, 'subdue', 'stage', node, sounds);

@@ -19,7 +19,7 @@ import { spriteSchemeOf, livelyCgLines } from '../prompt-scheme.js';
 import { imageTaskState } from '../image-task-runtime.js';
 import { CHARACTER_DNA_VIEWS, readCharacterDnaView } from '../../scene/character-dna.js';
 
-export const LLM_SETUP_HINT = '请到「API配置 › 备用模型」页接好备用模型';
+export const LLM_SETUP_HINT = '请到「API 配置 › 备用模型」配置好备用模型';
 
 const CAPTION_WRITER_RULES = [
     '用户给出一段中文画面要求，你按要求写 NovelAI 生图标签。要求里写了几份（slotid），就按顺序写几份，不要多也不要少。',
@@ -40,7 +40,7 @@ const CAPTION_WRITER_SOFT_SYSTEM = [...FICTION_FRAME, ...CAPTION_WRITER_RULES, .
 export function describeLlmReady(llmSettings = {}) {
     if (llmSettings.source !== 'openai') return { ok: true, error: '' };
     if (!String(llmSettings.endpoint || '').trim() || !String(llmSettings.model || '').trim()) {
-        return { ok: false, error: `还没接副 LLM：${LLM_SETUP_HINT}，填好地址和模型，或改成沿用酒馆 API` };
+        return { ok: false, error: `尚未配置备用模型：${LLM_SETUP_HINT}，填好地址和模型，或改为沿用酒馆 API` };
     }
     return { ok: true, error: '' };
 }
@@ -78,8 +78,7 @@ function parseRequiredCaptionSlots(text, { slotIds, noCharacters = false }) {
             'duplicate-field': '字段重复', 'missing-field': '缺少必需图号或字段',
             'unexpected-character': '无人任务的 char 必须为空', 'code-fence': '回复含代码围栏包装' };
         return { ok: false, reason: 'caption-slot-fields-invalid',
-            error: `写词图号或字段无效，未继续绘图 [字段=${field}；原因=${labels[issue]}；issue=${issue}${
-                Object.entries(where).map(([key, value]) => `；${key}=${value}`).join('')}]`,
+            error: `写词结果格式异常，未继续绘图（${labels[issue] || '输出不完整'}）`,
             diagnostic: { stage: 'prompt-parse', field, issue, ...where } };
     };
     if (!Array.isArray(slotIds) || !slotIds.length || new Set(slotIds).size !== slotIds.length
@@ -135,9 +134,9 @@ export async function writeCaptionsWithLlm(llm, llmSettings, description, meta =
 }
 
 async function writeCaptions(llm, llmSettings, description, meta) {
-    if (!llm || typeof llm.request !== 'function') return { ok: false, error: `副 LLM 不可用：${LLM_SETUP_HINT}` };
+    if (!llm || typeof llm.request !== 'function') return { ok: false, error: `备用模型不可用：${LLM_SETUP_HINT}` };
     const user = String(description || '').trim();
-    if (!user) return { ok: false, error: '没有可交给副 LLM 的画面描述' };
+    if (!user) return { ok: false, error: '没有可交给备用模型的画面描述' };
     const task = meta.imagePromptTask || 'sprite';
     // 预设里该任务没有完整画面词格式（表情、换装、CG 等）时走通用写词，资料已写进 description。
     const preset = typeof llm.prepareImagePrompt === 'function'
@@ -166,7 +165,7 @@ async function writeCaptions(llm, llmSettings, description, meta) {
                 noCharacters: meta.imagePromptTask === 'background' || meta.imagePromptTask === 'wardrobe' }
             : {}),
     }, llmSettings);
-    if (!result.ok) return { ...result, error: `副 LLM 写提示词失败：${result.error}` };
+    if (!result.ok) return { ...result, error: `备用模型写提示词失败：${result.error}` };
     return { ok: true, caption: result.captions[0].caption, captions: result.captions };
 }
 
@@ -185,9 +184,9 @@ async function writeTemplateCaptions(llm, llmSettings, meta, taskState = null) {
     if (!task.ok) return task;
     const dataOnly = ['sprite-data', 'expression-fragments'].includes(meta.outputs?.format);
     if (!task.value) return { ok: false, reason: 'PROMPT_MODE_CONFLICT', error: '动态写词缺少显式任务' };
-    if (!llm || typeof llm.request !== 'function') return { ok: false, error: `副 LLM 不可用：${LLM_SETUP_HINT}` };
+    if (!llm || typeof llm.request !== 'function') return { ok: false, error: `备用模型不可用：${LLM_SETUP_HINT}` };
     let description = String(meta.description || '').trim();
-    if (!description) return { ok: false, error: '没有可交给副 LLM 的画面描述' };
+    if (!description) return { ok: false, error: '没有可交给备用模型的画面描述' };
     if (['sprite', 'expression', 'outfit', 'avatar'].includes(meta.imagePromptTask || task.value.purpose)
         && typeof meta.writingRequirements?.transparent === 'boolean') {
         const ground = meta.writingRequirements.transparent

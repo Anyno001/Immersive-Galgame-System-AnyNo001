@@ -4,6 +4,8 @@ import { DIALOG_SKIN_QINGLV, QINGLV_CHOICE_STYLE } from './dialog-theme-guofeng.
 import { DIALOG_SKIN_XIANXIA_INK, XIANXIA_CHOICE_STYLE } from './dialog-theme-xianxia.js';
 import { DIALOG_SKIN_WUXIA_INK, WUXIA_CHOICE_STYLE } from './dialog-theme-wuxia.js';
 import { DIALOG_SKIN_MERMAID, MERMAID_CHOICE_STYLE } from './dialog-theme-mermaid.js';
+import { DIALOG_SKIN_FOLIO, FOLIO_CHOICE_STYLE } from './dialog-theme-folio.js';
+import { DIALOG_SKIN_CHAMPAGNE, CHAMPAGNE_CHOICE_STYLE } from './dialog-theme-champagne.js';
 import { DIALOG_SKIN_FAIRY_TALE, FAIRY_CHOICE_STYLE } from './dialog-theme-fairytale.js';
 import { DIALOG_SKIN_HORROR_GORE, GORE_CHOICE_STYLE } from './dialog-theme-horror-blood.js';
 import { DIALOG_SKIN_HORROR_MONITOR, MONITOR_CHOICE_STYLE } from './dialog-theme-horror-monitor.js';
@@ -119,6 +121,8 @@ export const DIALOG_THEME_CHOICE_STYLE_BY_SKIN = Object.freeze({
     [DIALOG_SKIN_XIANXIA_INK]: XIANXIA_CHOICE_STYLE,
     [DIALOG_SKIN_WUXIA_INK]: WUXIA_CHOICE_STYLE,
     [DIALOG_SKIN_MERMAID]: MERMAID_CHOICE_STYLE,
+    [DIALOG_SKIN_FOLIO]: FOLIO_CHOICE_STYLE,
+    [DIALOG_SKIN_CHAMPAGNE]: CHAMPAGNE_CHOICE_STYLE,
     [DIALOG_SKIN_FAIRY_TALE]: FAIRY_CHOICE_STYLE,
     [DIALOG_SKIN_HORROR_GORE]: GORE_CHOICE_STYLE,
     [DIALOG_SKIN_HORROR_MONITOR]: MONITOR_CHOICE_STYLE,

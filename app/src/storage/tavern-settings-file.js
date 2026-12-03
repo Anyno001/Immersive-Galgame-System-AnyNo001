@@ -170,8 +170,9 @@ export function createTavernSettingsSync(globalObject, { storage, onRestored, on
         clearTimeout(timer);
         timer = null;
         if (uploadAttempts >= RECOVERY_ATTEMPTS) {
-            recoveryNotice.update({ phase: 'failed', message: `全局配置同步 ${uploadAttempts} 次仍未完成：${lastError}。本机配置已保留。`,
-                page: 'data', actionLabel: '打开备份' });
+            const errText = lastError && !/^[a-z0-9_.:-]+$/i.test(String(lastError).trim()) ? lastError : '同步服务暂不可用';
+            recoveryNotice.update({ phase: 'failed', message: `全局配置已重试同步 ${uploadAttempts} 次仍未完成：${errText}。本机配置已保留。`,
+                page: 'data', actionLabel: '打开备份与缓存' });
             return;
         }
         timer = setTimeout(() => { void upload(); }, debounceMs);

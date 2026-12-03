@@ -1,0 +1,162 @@
+/* IGS 数值状态栏 · 组件样式（依赖 tokens.css） */
+
+.igs-sb {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+  padding: var(--sb-pad-y) var(--sb-pad-x) calc(var(--sb-pad-y) + 4px);
+  background: var(--sb-bg);
+  color: var(--sb-fg);
+  font-size: var(--sb-fs-num);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.igs-sb *, .igs-sb *::before, .igs-sb *::after { box-sizing: border-box; }
+
+/* —— 角色行：收起态即主视觉——海报 | 名字与阶段 | 一排小图标 | 花苞 —— */
+.igs-sb-list { display: grid; gap: var(--sb-gap-row); }
+.igs-sb-row {
+  display: grid;
+  grid-template-columns: var(--sb-poster-w) minmax(0, 1fr) auto auto;
+  align-items: center; column-gap: 14px;
+  padding-right: 10px; border-radius: 12px;
+  cursor: pointer; outline: none;
+  transition: background-color var(--sb-dur) var(--sb-ease);
+}
+/* 分组靠细微的实色底色层级，不用框线 */
+.igs-sb-row:hover, .igs-sb-row:focus-visible { background: var(--sb-layer); }
+.igs-sb-row[aria-expanded="true"] { background: var(--sb-layer); padding-bottom: 12px; }
+
+/* 海报式头像：无边框，竖向矩形，向文字一侧（右）和底部渐隐进底色 */
+.igs-sb-ava {
+  width: var(--sb-poster-w); height: var(--sb-poster-h);
+  display: block; border-radius: 12px 0 0 12px;
+  background: var(--sb-ph-bg) no-repeat center / cover;
+  background-image: var(--img, none);
+  background-size: var(--img-size, cover);
+  background-position: var(--img-pos, center);
+  /* 向右（文字侧）与底部渐隐；右侧 16% 完全透明，文字只压在这段 */
+  -webkit-mask-image:
+    linear-gradient(to right, #000 var(--sb-poster-fade), transparent 84%),
+    linear-gradient(to bottom, #000 70%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, #000 var(--sb-poster-fade), transparent 84%),
+    linear-gradient(to bottom, #000 70%, transparent);
+  mask-composite: intersect;
+}
+.igs-sb-ava.has-img { background-color: transparent; }
+.igs-sb-ava.is-ph {          /* 无头像：同样形状，柔和实色底 + 大号淡色首字 */
+  color: var(--sb-ph-glyph);
+  font-size: 40px; font-weight: 300; line-height: var(--sb-poster-h);
+  text-indent: 1px; overflow: hidden; user-select: none;
+}
+
+.igs-sb-main {
+  position: relative; min-width: 0;
+  margin-left: calc(-1 * var(--sb-poster-overlap) - 14px);   /* 抵消列间距并压进透明段 */
+  padding: 10px 0;
+}
+.igs-sb-line1 {
+  display: flex; align-items: baseline; flex-wrap: wrap;
+  gap: 2px var(--sb-gap-in); min-width: 0;
+}
+.igs-sb-name { font-size: var(--sb-fs-name); font-weight: 500; white-space: nowrap; }
+.igs-sb-stage { font-size: var(--sb-fs-micro); color: var(--sb-fg-2); white-space: nowrap; }
+.igs-sb-line2 { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 3px; }
+.igs-sb-line2:empty { display: none; }
+
+/* —— 本楼变化：淡色小词，紧跟维度名，不闪烁 —— */
+.igs-chip { font-size: var(--sb-fs-micro); white-space: nowrap; color: var(--sb-fg-3); }
+.igs-chip[data-v="up"] { color: var(--sb-up); }
+.igs-chip[data-v="down"] { color: var(--sb-down); }
+/* 芥蒂是反向维度：上升是坏事，颜色对调 */
+.igs-chip[data-k="芥蒂"][data-v="up"] { color: var(--sb-down); }
+.igs-chip[data-k="芥蒂"][data-v="down"] { color: var(--sb-up); }
+.igs-chip-k { color: var(--sb-fg-3); margin-right: 2px; }
+/* 角色行展开后，其它维度的小词挪到各自维度名后面 */
+.igs-sb-row[aria-expanded="true"] .igs-sb-line2 .igs-chip:not([data-k="好感"]) { display: none; }
+
+/* —— 好感：一排 5 个小图标，正负共用一排，颜色不同；全部是填充形，无描边 —— */
+.igs-sb-favor { display: grid; justify-items: end; gap: 3px; }
+.igs-sb-icons { display: inline-flex; gap: var(--sb-icon-gap); color: var(--sb-pos); }
+.igs-sb-icons.is-neg { color: var(--sb-neg); }
+.igs-ico { position: relative; width: var(--sb-icon); height: var(--sb-icon); flex: none; }
+.igs-ico svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.igs-ico .e path { fill: var(--sb-icon-empty); }
+.igs-ico .f path { fill: currentColor; }
+.igs-ico .f { clip-path: inset(0 calc(100% - var(--f) * 100%) 0 0); }   /* --f: 0 / .5 / 1 */
+.igs-sb-fv { font-size: var(--sb-fs-micro); color: var(--sb-fg-3); line-height: 1; }
+.igs-sb-fv.is-neg { color: var(--sb-down); }
+
+/* —— 花苞：行的展开/收起提示。收起时花瓣聚拢成苞，展开时绽开 —— */
+.igs-bud { width: 16px; height: 16px; display: block; color: var(--sb-thin); overflow: visible; }
+.igs-bud .pt {
+  fill: currentColor; transform-box: view-box;
+  /* 收起：以花托为轴收成郁金香状的苞 */
+  transform-origin: 7px 10.5px;
+  transform: rotate(calc(var(--i) * 12deg - 24deg)) scale(.8, .9);
+  transition: transform var(--sb-dur) var(--sb-ease), transform-origin var(--sb-dur) var(--sb-ease);
+}
+/* 相邻花瓣深浅交替，叠在一起时仍看得出层次（实色混合，不用透明） */
+.igs-bud .pt:nth-of-type(even) { fill: color-mix(in srgb, currentColor 72%, var(--sb-bg)); }
+.igs-bud .core { fill: var(--sb-fg-2); opacity: 0; transition: opacity var(--sb-dur) var(--sb-ease); }
+.igs-sb-row[aria-expanded="true"] .igs-bud { color: var(--sb-pos); }
+.igs-sb-row[aria-expanded="true"] .igs-bud .pt {
+  transform-origin: 7px 7px; transform: rotate(calc(var(--i) * 72deg)) scale(1);
+}
+.igs-sb-row[aria-expanded="true"] .igs-bud .core { opacity: 1; }
+
+/* 次级维度：更小的同款图标，低一个层级 */
+.igs-sb-dims .igs-sb-icons { gap: var(--sb-icon-gap-2); color: var(--sb-thin); }
+.igs-sb-dims .igs-ico { width: var(--sb-icon-2); height: var(--sb-icon-2); }
+.igs-sb-dim[data-k="芥蒂"] .igs-sb-icons { color: var(--sb-neg); }
+.igs-sb-dim[data-k="欲望"] .igs-sb-icons { color: var(--sb-pos); }
+
+/* 进入时填充一次（只改裁切，不缩放） */
+.igs-sb.is-enter .igs-ico .f,
+.igs-sb.is-enter .igs-sb-mfill { animation: igs-sb-in var(--sb-dur) var(--sb-ease) both; }
+.igs-sb.is-enter .igs-ico:nth-child(2) .f { animation-delay: calc(var(--sb-dur) * .08); }
+.igs-sb.is-enter .igs-ico:nth-child(3) .f { animation-delay: calc(var(--sb-dur) * .16); }
+.igs-sb.is-enter .igs-ico:nth-child(4) .f { animation-delay: calc(var(--sb-dur) * .24); }
+.igs-sb.is-enter .igs-ico:nth-child(5) .f { animation-delay: calc(var(--sb-dur) * .32); }
+@keyframes igs-sb-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* —— 展开的次级维度 —— */
+.igs-sb-dims {
+  grid-column: 2 / -1; display: none;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px 28px; margin: 2px 0 0 calc(-1 * var(--sb-poster-overlap) - 14px);
+}
+.igs-sb-row[aria-expanded="true"] .igs-sb-dims { display: grid; }
+.igs-sb-dim { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.igs-sb-dim-k { font-size: var(--sb-fs-micro); color: var(--sb-fg-2); white-space: nowrap; }
+.igs-sb-dim .igs-sb-icons { margin-left: auto; }
+
+/* —— 主角：一行文字，数值下压一条极细线 —— */
+.igs-sb-hero {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px; margin-top: 16px; padding: 0 10px 0 2px;
+}
+.igs-sb-hero .igs-sb-dim { flex-wrap: wrap; gap: 3px 6px; }
+.igs-sb-hero .igs-sb-dim-v { font-size: var(--sb-fs-micro); color: var(--sb-fg); margin-left: auto; }
+.igs-sb-hero .is-warn .igs-sb-dim-v { color: var(--sb-down); }
+.igs-sb-mbar {
+  position: relative; flex-basis: 100%; height: var(--sb-bar-h-2);
+  background: var(--sb-thin-groove); border-radius: 2px; overflow: hidden;
+}
+.igs-sb-mfill {
+  position: absolute; inset: 0 auto 0 0; width: calc(var(--v) * 1%);
+  background: var(--c, var(--sb-thin)); border-radius: 2px;
+}
+
+/* 宽容器：海报略大 */
+@container sb (min-width: 560px) {
+  .igs-sb { --sb-poster-w: 60px; --sb-poster-h: 78px; --sb-icon: 12px; --sb-icon-gap: 6px; }
+  .igs-sb-list, .igs-sb-hero { max-width: 560px; }
+  /* 宽时三项并排，图标紧跟维度名，不再推到列尾 */
+  .igs-sb-dims { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 36px; }
+  .igs-sb-dim .igs-sb-icons { margin-left: 4px; }
+}

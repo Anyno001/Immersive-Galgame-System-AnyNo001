@@ -4,6 +4,8 @@ import { DIALOG_SKIN_QINGLV, qinglvSilk } from './dialog-theme-guofeng.js';
 import { DIALOG_SKIN_XIANXIA_INK, xianxiaInk } from './dialog-theme-xianxia.js';
 import { DIALOG_SKIN_WUXIA_INK, wuxiaInk } from './dialog-theme-wuxia.js';
 import { DIALOG_SKIN_MERMAID, MERMAID_PEARL_DOT, MERMAID_PEARL_HI, mermaidAbyss, mermaidPearl } from './dialog-theme-mermaid.js';
+import { DIALOG_SKIN_FOLIO, FOLIO_ACCENT, FOLIO_INK, FOLIO_ORN, FOLIO_STAR_MASK } from './dialog-theme-folio.js';
+import { DIALOG_SKIN_CHAMPAGNE, CS_ACCENT, CS_INK, CS_SPARK_MASK } from './dialog-theme-champagne.js';
 import { DIALOG_SKIN_FAIRY_TALE, FAIRY_SPARKLE_MASK, fairyPaper } from './dialog-theme-fairytale.js';
 import { DIALOG_SKIN_HORROR_GORE, GORE_REGISTRY_VALUES, HORROR_DROP_MASK } from './dialog-theme-horror-blood.js';
 import { DIALOG_SKIN_HORROR_MONITOR, MONITOR_BATTLE_THEME } from './dialog-theme-horror-monitor.js';
@@ -107,6 +109,22 @@ const BATTLE_THEMES = Object.freeze({
         vars: { veil: mermaidAbyss(0.8), rule: mermaidPearl(0.62), ink: '#eef4fb', halo: `0 0 10px ${mermaidPearl(0.5)},0 1px 3px rgba(0,0,0,.9)`, 'title-halo': `0 0 20px ${mermaidPearl(0.6)},0 2px 4px rgba(0,0,0,.7)`, wipe: mermaidAbyss(0.92) },
         mark: `width:10px;height:10px;align-self:center;font-size:0;border-radius:50%;background:${MERMAID_PEARL_DOT};box-shadow:0 0 5px ${mermaidPearl(0.8)};`,
         title: 'font-style:normal;font-weight:600;',
+    },
+    // 浮光画笺：通透雾纱、双轨银线，名牌标记为四芒星花结。
+    [DIALOG_SKIN_FOLIO]: {
+        accent: FOLIO_ACCENT,
+        font: DIALOG_FONT_NEO_ZHISONG,
+        vars: { veil: 'var(--igs-fl-sheet,rgba(240,237,233,.92))', rule: FOLIO_ORN, ink: FOLIO_INK, halo: 'none', 'title-halo': 'none', wipe: 'var(--igs-fl-sheet-bar,rgba(235,232,227,.95))' },
+        mark: `width:12px;height:12px;align-self:center;font-size:0;background:${FOLIO_ACCENT};-webkit-mask:${FOLIO_STAR_MASK} center/contain no-repeat;mask:${FOLIO_STAR_MASK} center/contain no-repeat;`,
+        title: 'font-style:normal;font-weight:400;letter-spacing:.22em;',
+    },
+    // 香槟星昼：清澈半透冷近黑薄片（零毛玻璃），浅香槟细线与四芒星标记，随场景时段同步。
+    [DIALOG_SKIN_CHAMPAGNE]: {
+        accent: CS_ACCENT,
+        font: DIALOG_FONT_NEO_ZHISONG,
+        vars: { veil: 'var(--cs-panel-bg,rgba(15,16,22,.76))', rule: 'rgba(var(--cs-ac-rgb,241,229,205),.42)', ink: CS_INK, halo: '0 1px 4px rgba(0,0,0,.65)', 'title-halo': '0 1px 10px rgba(0,0,0,.6)', wipe: 'rgba(13,14,19,.92)' },
+        mark: `width:11px;height:11px;align-self:center;font-size:0;background:${CS_ACCENT};-webkit-mask:${CS_SPARK_MASK} center/contain no-repeat;mask:${CS_SPARK_MASK} center/contain no-repeat;`,
+        title: 'font-style:normal;font-weight:400;letter-spacing:.26em;',
     },
     // 西欧古典：橄榄墨底、金线。
     'western-classic': {

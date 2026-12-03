@@ -464,7 +464,7 @@ export function startLudo(ctx, rounds) {
         if (saved && [2, 3, 4].includes(Number(saved.count))) count = Number(saved.count);
         picks = normalizeLudoPicks(candidates, saved && saved.picks);
         let active = 0;
-        setStatus('选择棋子形象与对手数量。');
+        setStatus('选择棋子形象与对局人数。');
         const wrap = el(doc, 'div', 'igs-ld-setup');
         root.appendChild(wrap);
 
@@ -781,9 +781,9 @@ export function startLudo(ctx, rounds) {
         const bits = [];
         if (ev.takeoff) bits.push('起飞');
         if (ev.jumped && !ev.flew) bits.push('跳了四格');
-        if (ev.flew) bits.push(ev.jumped ? '跳格后沿捷径飞出' : '沿捷径飞出');
+        if (ev.flew) bits.push(ev.jumped ? '跳格后沿捷径飞跃' : '沿捷径飞跃');
         if (ev.bounced) bits.push('多出的步数退回');
-        for (const hit of ev.captured) bits.push(`打回了${seatName(hit.seat)}的棋子`);
+        for (const hit of ev.captured) bits.push(`撞回了${seatName(hit.seat)}的棋子`);
         if (ev.finished) bits.push('一枚抵达终点');
         if (ev.extra) bits.push('再掷一次');
         setStatus(`${name}掷出 ${value}${bits.length ? `，${bits.join('，')}` : ''}。`);

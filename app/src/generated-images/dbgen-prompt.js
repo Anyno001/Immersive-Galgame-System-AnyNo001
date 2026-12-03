@@ -11,7 +11,7 @@ export const EXPRESSION_DIFF_BATCH_MAX = 9;
 // 正负模板在出图前合并进插件返回的 NaiCaption，不交给写词模型照抄。
 const OUTFIT_TEMPLATE_RULE = '任务 outfitMode 为 template 时，每份写 outfit_mode: template；named Char 在身份占位后恰写本人的 <<outfit:token>> 一次，再写动作与表情，不重复衣装说明。'
     + 'meta_outfit_name 与 meta_outfit_description 是独立服装 DNA：本次 outfit.name 或对应正文服装栏已有名称时逐字沿用原名，尚未入柜或缺说明也不改名、不翻译、不另造英文名；只有正文和本次资料均未命名时才命名。已保存说明按原值复用，不改写或重新设计；缺说明的新装在同次回复提供逗号分隔的纯英文 TAG，细节同样用标签，不写自然语言穿着谓语，不增加写词请求。固定外貌、动作、表情和背景不进入服装 DNA。'
-    + '新衣装逐件保留来源明确的主辅色、材质、剪裁、领袖与长度、内外层和纹样；首次建档未指定的视觉细节协调补全，不覆盖已知设定或已保存说明。配饰保留已知颜色、形状、数量与佩戴位置，左右按穿着者自身。不用泛称服装或配饰替代明确细节；同套差分复用同一说明，不随表情换色换饰。'
+    + '新衣装逐件保留来源明确的主辅色、材质、剪裁、领型袖型与长度、内外层和纹样；首次建档未指定的视觉细节协调补全，不覆盖已知设定或已保存说明。配饰保留已知颜色、形状、数量与佩戴位置，左右按穿着者自身。不用泛称服装或配饰替代明确细节；同套差分复用同一说明，不随表情换色换饰。'
     + 'reference 的两项 meta_outfit_* 在自己的索引各写一次空值，reference、scene 与 UC 不使用衣装占位。';
 
 const WEIGHT_RE = /^-?\d*\.?\d+::|::$/g;
@@ -289,7 +289,9 @@ export function buildCharacterSpriteDescription(name, dna, options) {
         note ? `这次额外的要求：\n${note}` : '',
         spriteGroundLine(options && options.transparent),
         ...(options?.includeDna !== false ? characterDnaLines(name, dna) : []),
-        '按当前来源约定的格式直接输出一份完整生图提示词，slotid 为 1。',
+        options?.captionSlots
+            ? '按当前来源约定的格式直接输出一份完整生图提示词，编号为 #1。'
+            : '按当前来源约定的格式直接输出一份完整生图提示词，slotid 为 1。',
     ].filter(Boolean).join('\n');
 }
 
@@ -309,11 +311,13 @@ export function buildCharacterAvatarDescription(name, dna, options) {
         '发色、瞳色、发型和头部饰品逐项采用下方外貌设定，肩颈处呈现当前衣装的衣领。',
         '画面内容由角色头像和干净的纯色浅底构成，主体之外的区域保留为纯色。',
         ...(options?.includeDna !== false ? characterDnaLines(name, dna) : []),
-        '按当前来源约定的格式直接输出一份完整生图提示词，slotid 为 1。',
+        options?.captionSlots
+            ? '按当前来源约定的格式直接输出一份完整生图提示词，编号为 #1。'
+            : '按当前来源约定的格式直接输出一份完整生图提示词，slotid 为 1。',
     ].filter(Boolean).join('\n');
 }
 
-// 勾选「瑟瑟加强」后追加。只告诉模型这是成年人的色情服装、不要改成普通衣服，不附带成套标签。
+// 勾选「大尺度服装加强」后追加：用客观视觉还原指令保留剪裁与露肤设计。
 export function nsfwClothingBoostLine(kind = 'clothes') {
     return kind === 'character'
         ? BUILTIN_PROMPTS.wardrobe.nsfwBoostCharacter
@@ -321,19 +325,18 @@ export function nsfwClothingBoostLine(kind = 'clothes') {
 }
 
 // 剧情入柜：提取独立服装 DNA，不生成角色立绘正文。
-export function buildWardrobeClothingDescription(_character, outfitName, { nsfwBoost = false, note = '' } = {}) {
+export function buildWardrobeClothingDescription(_character, outfitName, { nsfwBoost = false, note = '', captionSlots = false } = {}) {
     const outfit = String(outfitName || '').trim();
     const request = String(note || '').trim();
     return [
         `为服装「${outfit}」提取一份独立服装 DNA，作为后续服装占位符的替换值。`,
         request ? `用户对这套服装的具体要求（必须照办）：${request}` : '',
         '只写英文穿着描述，不写角色主体、固定外貌、表情、动作、背景或完整立绘提示词。',
-        '服装和配套饰品仅按本次依据描述，不为凑齐全套而编造未提供的衣物。',
+        '保留全部已知设定；未指定的颜色、材质与常规服装结构可在设定与世界观范围内协调补全，但不新增无依据的武器、身份饰品或特殊装备。',
         '逐件保留来源明确的主色与辅色、材质和光泽、剪裁、领型袖型、长度、开合、边饰与纹样，写清内外层关系；颜色紧邻对应衣物或部位，不能仅用服装名或深色衣服概括，不把光照色当固有色。',
-        '配饰保留来源明确的数量、颜色、材质、形状、大小及佩戴位置，左右按穿着者自身；区分发饰、耳饰、胸针、领结和腰带扣。不编造未知颜色或装饰，不为凑细节增添饰物；产出一份可由所有表情逐字复用的完整说明。',
+        '配饰保留来源明确的数量、颜色、材质、形状、大小及佩戴位置，左右按穿着者自身；区分发饰、耳饰、胸针、领结和腰带扣，产出一份可由所有表情逐字复用的完整说明。',
         nsfwBoost ? nsfwClothingBoostLine('clothes') : '',
-        '不要写人，不要写表情、姿势、背景。',
-        '只写一份，slotid 为 1。',
+        captionSlots ? '只写一份，编号为 #1。' : '只写一份，slotid 为 1。',
     ].filter(Boolean).join('\n');
 }
 
@@ -366,7 +369,9 @@ export function buildDbgenSpriteBatchDescription(needs = [], options = {}) {
         })
         .filter(Boolean);
     return [
-        `写${count}张立绘的提示词，按下面的顺序各一份，slotid 从 1 数到 ${count}。`,
+        options?.captionSlots
+            ? `写${count}张立绘的提示词，按下面的顺序各一份，编号从 #1 到 #${count}。`
+            : `写${count}张立绘的提示词，按下面的顺序各一份，slotid 从 1 数到 ${count}。`,
         list.join('\n'),
         profiles.length ? '角色外貌与服装依据正文补充；下面列了设定的角色，长相按设定写。' : '角色外貌与服装依据正文补充。',
         ...profiles,
@@ -380,14 +385,16 @@ export function buildDbgenSpriteBatchDescription(needs = [], options = {}) {
 }
 
 // 本楼还缺的背景一次写完。名单里只有尚未生成的，已有的不进来。
-export function buildDbgenBackgroundBatchDescription(needs = []) {
+export function buildDbgenBackgroundBatchDescription(needs = [], options = {}) {
     const list = (Array.isArray(needs) ? needs : []).map((need, index) => {
         const when = [need && need.time, need && need.weather].filter(Boolean).join('、');
         return `${index + 1}. ${need && need.name ? need.name : ''}${when ? `（${when}）` : ''}`;
     });
     const count = list.length;
     return [
-        `为本楼写${count}张背景的提示词，按下面的顺序各一份，slotid 从 1 数到 ${count}。`,
+        options?.captionSlots
+            ? `为本楼写${count}张背景的提示词，按下面的顺序各一份，编号从 #1 到 #${count}。`
+            : `为本楼写${count}张背景的提示词，按下面的顺序各一份，slotid 从 1 数到 ${count}。`,
         list.join('\n'),
         '地点陈设、光线与氛围依据楼层正文补充。',
         '按上述清单逐份输出背景提示词。',

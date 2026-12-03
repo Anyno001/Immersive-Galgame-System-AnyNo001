@@ -687,7 +687,7 @@ export function createSettingsHost(deps) {
             const support = probeCombatTableSupport(api);
             if (!support.ok) {
                 setPath(draft, path, false);
-                showSettingsNotice(api ? `数据库不支持数值系统所需的表：缺少 ${support.missing.join('、')}` : '未检测到数据库（shujuku），无法开启数值系统');
+                showSettingsNotice(api ? `酒馆数据库插件不支持数值系统所需的表：缺少 ${support.missing.join('、')}` : '未检测到酒馆数据库插件，无法开启数值系统');
                 return { ok: false, reason: support.reason, missing: support.missing };
             }
             // 开启数值系统时同步打开状态栏开关，但不接管控制权，用户后续仍可单独关闭状态栏。
@@ -825,7 +825,7 @@ export function createSettingsHost(deps) {
         const req = await op('relation', 'note-prompt', name, {});
         if (!req || !req.ok) return req || { ok: false };
         const panel = state.activeSettings;
-        const busy = typeof settingsDialogs.busy === 'function' ? settingsDialogs.busy('正在拟写。') : null;
+        const busy = typeof settingsDialogs.busy === 'function' ? settingsDialogs.busy('正在拟写…') : null;
         let text = '';
         try {
             const raw = await options.requestSecondaryText({ system: req.system, user: req.user }, resolveSecondaryLlm(panel && panel.draft && panel.draft.bridge && panel.draft.bridge.autoIllustration));
@@ -846,7 +846,7 @@ export function createSettingsHost(deps) {
         const req = await op('relation', 'hero-prompt', name, {});
         if (!req || !req.ok) return req || { ok: false };
         const panel = state.activeSettings;
-        const busy = typeof settingsDialogs.busy === 'function' ? settingsDialogs.busy('正在估算。') : null;
+        const busy = typeof settingsDialogs.busy === 'function' ? settingsDialogs.busy('正在估算…') : null;
         let text = '';
         try {
             text = secondaryLlmText(await options.requestSecondaryText({ system: req.system, user: req.user }, resolveSecondaryLlm(panel && panel.draft && panel.draft.bridge && panel.draft.bridge.autoIllustration)));
@@ -870,7 +870,7 @@ export function createSettingsHost(deps) {
         if (!panel || !coc) return { ok: false, reason: 'stats-runtime-missing' };
         const as = panel.asyncState;
         const redraw = () => { if (state.activeSettings === panel) rerenderSettings(); };
-        const reasonText = (reason) => ({ ruleset: '数值规则不是CoC第七版。', invalid: '车卡数据不完整，请检查八项属性。', 'request-stale': '聊天已切换或数值存档尚未载入，请回到该聊天后重试。', 'stats-attribute-conflict': '属性正被其他操作修改。', 'no-sheet': '尚未建立调查员档。', 'stats-runtime-missing': '数值系统尚未就绪。', 'no-model': '需要可用的辅助模型（自动插图设置里的写词模型）。', 'stats-inactive': '本聊天的数值系统尚未启用。', busy: '另一项调查员档任务正在进行，结束后再试。' })[reason] || `原因：${reason || '未知'}`;
+        const reasonText = (reason) => ({ ruleset: '数值规则不是 CoC 第七版。', invalid: '车卡数据不完整，请检查八项属性。', 'request-stale': '聊天已切换或数值存档尚未载入，请回到该聊天后重试。', 'stats-attribute-conflict': '属性正被其他操作修改。', 'no-sheet': '尚未建立调查员档。', 'stats-runtime-missing': '数值系统尚未就绪。', 'no-model': '请先在「API配置 › 备用模型」配置好备用模型。', 'stats-inactive': '本聊天的数值系统尚未启用。', busy: '另一项调查员档任务正在进行，结束后再试。' })[reason] || `原因：${reason || '未知'}`;
         const save = async (job) => {
             as.cocSaving = true; as.cocError = ''; as.cocNotice = '';
             redraw();
@@ -1024,7 +1024,7 @@ export function createSettingsHost(deps) {
                 const presetOwner = editing ? '' : name;
                 if (editing) { const got = await op('relation', 'fame-draft', name, {}); draft = got && got.ok ? got.draft : null; }
                 else {
-                    const way = await settingsDialogs.choose('选择开条方式：', [{ value: 'template', label: '模板', note: '按世界观分组，一键填好' }, { value: 'sentence', label: '一句话', note: '由辅助模型补全' }], 'template');
+                    const way = await settingsDialogs.choose('选择创建声望的方式：', [{ value: 'template', label: '模板', note: '按世界观分组，一键填好' }, { value: 'sentence', label: '一句话', note: '由备用模型补全' }], 'template');
                     if (way === 'template') {
                         const group = await settingsDialogs.choose('选择世界观分组：', FAME_TEMPLATE_GROUPS.map((value) => ({ value, label: value })), FAME_TEMPLATE_GROUPS[0], { dropdown: true });
                         const list = FAME_TEMPLATES.filter((t) => t.group === group);
@@ -1033,7 +1033,7 @@ export function createSettingsHost(deps) {
                     } else if (way === 'sentence') {
                         const sentence = await settingsDialogs.prompt(presetOwner ? `用一句话描述「${presetOwner}」的这条声望，如「${presetOwner}在陈塘关百姓中的声望」：` : '用一句话描述这条声望，如「哪吒在陈塘关百姓中的声望」：', '');
                         if (sentence != null && String(sentence).trim()) {
-                            const busy = typeof settingsDialogs.busy === 'function' ? settingsDialogs.busy('正在补全。') : null;
+                            const busy = typeof settingsDialogs.busy === 'function' ? settingsDialogs.busy('正在补全…') : null;
                             let got;
                             try { got = await op('relation', 'fame-fill', '', { sentence: String(sentence).trim() }); } finally { if (busy) busy.close(); }
                             if (got && got.ok) draft = got.draft;
@@ -1050,7 +1050,7 @@ export function createSettingsHost(deps) {
                     else {
                         const values = await settingsDialogs.form(editing ? `修改声望「${name}」` : '确认这条声望的设定，可直接修改', fameFormFields(parsed.bar, { editing, presetOwner, people: context && context.people }), {
                             okLabel: editing ? '保存' : '建立',
-                            advancedLabel: '各档描写与满格归零事项（留空则按上面的设定自动生成）',
+                            advancedLabel: '各档描写与满值/归零触发事项（留空则按上面的设定自动生成）',
                             validate: (v) => fameFormProblem(v, editing ? [] : (context && context.names) || []),
                         });
                         result = values == null ? { ok: true, cancelled: true } : await op('relation', 'fame-add', '', { draft: fameDraftText(fameBarFromForm(values)), replace: editing ? name : '' });
@@ -1120,7 +1120,7 @@ export function createSettingsHost(deps) {
                 else {
                     const draft = panel.asyncState.heroAttributeDraft;
                     const initial = draft?.chatId === attrs.chatId && draft.ownerGeneration === attrs.ownerGeneration ? draft.scores : attrs.base;
-                    const values = await settingsDialogs.numbers(`修改属性（常规单项${MANUAL_BUILD.min}–${MANUAL_BUILD.max}，合计≤${MANUAL_TOTAL}；超限将询问是否开挂）`, ABILITY_KEYS.map((key) => ({ key, label: ABILITY_LABELS[key], value: initial[key], min: 1, max: 9999 })), { okLabel: '保存', total: { max: MANUAL_TOTAL, note: (left, total) => (left < 0 ? `! 超出 ${-left} 点 · 合计 ${total}/${MANUAL_TOTAL}（提交时可选择开挂）` : `剩余 ${left} 点 · 合计 ${total}/${MANUAL_TOTAL}`) } });
+                    const values = await settingsDialogs.numbers(`修改属性（常规单项 ${MANUAL_BUILD.min}–${MANUAL_BUILD.max}，合计 ≤ ${MANUAL_TOTAL}；超限时可选择解除上限）`, ABILITY_KEYS.map((key) => ({ key, label: ABILITY_LABELS[key], value: initial[key], min: 1, max: 9999 })), { okLabel: '保存', total: { max: MANUAL_TOTAL, note: (left, total) => (left < 0 ? `超出 ${-left} 点 · 合计 ${total}/${MANUAL_TOTAL}（提交时可选择解除上限）` : `剩余 ${left} 点 · 合计 ${total}/${MANUAL_TOTAL}`) } });
                     if (state.activeSettings !== panel) return { ok: false, reason: 'request-stale' };
                     if (!values) { delete panel.asyncState.heroAttributeDraft; result = { ok: true, cancelled: true }; }
                     else {
@@ -1131,7 +1131,7 @@ export function createSettingsHost(deps) {
                         const overCap = total > MANUAL_TOTAL || ABILITY_KEYS.some((key) => !(scores[key] >= MANUAL_BUILD.min && scores[key] <= MANUAL_BUILD.max));
                         let uncapped = Boolean(attrs.uncapped);
                         if (overCap && !uncapped) {
-                            const allowCheat = await settingsDialogs.confirm('【！】当前属性已超出常规上限（单项 3–18，总分 ≤ 72）。是否需要开挂并解除属性上限？');
+                            const allowCheat = await settingsDialogs.confirm('当前属性已超出常规上限（单项 3–18，总分 ≤ 72）。是否解除属性上限并继续保存？');
                             if (state.activeSettings !== panel) return { ok: false, reason: 'request-stale' };
                             if (allowCheat) uncapped = true;
                         }
@@ -1164,7 +1164,7 @@ export function createSettingsHost(deps) {
             } else if (kind === 'story-tidy') {
                 const busy = typeof settingsDialogs.busy === 'function' ? settingsDialogs.busy('正在整理剧情技能，需要几十秒。') : null;
                 try { result = await op('skill', 'tidy-suggest', ''); } finally { if (busy) busy.close(); }
-                if (result && result.reason === 'stats-tidy-failed') { await settingsDialogs.alert('整理失败，辅助模型未返回结果，可稍后重试。'); result = { ok: true, cancelled: true }; }
+                if (result && result.reason === 'stats-tidy-failed') { await settingsDialogs.alert('整理失败，备用模型未返回结果，可稍后重试。'); result = { ok: true, cancelled: true }; }
                 else if (result && result.ok) {
                     const items = result.items || [];
                     if (!items.length) { await settingsDialogs.alert('没有需要整理的剧情技能。'); result = { ok: true, cancelled: true }; }
@@ -1304,7 +1304,7 @@ export function createSettingsHost(deps) {
             if (state.activeSettings === panel && result.reason !== 'request-stale' && typeof settingsDialogs.alert === 'function')
                 await settingsDialogs.alert(describeCurrencyFailure(result));
         } else if (result && result.ok === false && result.reason && !result.cancelled && typeof settingsDialogs.alert === 'function') {
-            const text = { 'stats-no-model': '没有可用的辅助模型，请先在自动插图设置里接好写词模型。', 'stats-generating': '正在生成回复，结束后再试。', 'stats-sheet-busy': '正在生成其他角色的数值，结束后再试。', 'stats-generation-save-pending': '上次数值结果尚未确认保存，请先在提示条里恢复。', 'stats-sheet-edit-invalid': '格式不对，请写成「项目 档位」。', 'stats-relation-invalid': '关系数值须为-100到100的整数。', 'stats-relation-missing': '该角色还没有结算记录，下一楼回复后再改。', 'stats-note-no-text': '还没有可参考的剧情正文。', 'stats-estimate-failed': '估算失败，辅助模型未返回结果，可稍后重试。', 'stats-note-failed': '拟写失败，辅助模型未返回结果，可稍后重试。', 'stats-table-none': '数据库表格里没有可导入的新角色。', 'stats-import-no-floor': '本聊天启用数值后还没有结算过回复，下一楼回复后再导入。', 'stats-inactive': '本聊天未启用数值系统。', 'stats-no-ledger': '本聊天还没有数值存档。', 'stats-start-none': '没有需要补填的角色：已登记角色的关系数值都已定过。', 'stats-start-failed': `补填失败${result.detail ? `：${result.detail}` : '，辅助模型的回复无法解析'}。可稍后重试。`, 'stats-chat-changed': '计算期间切换了聊天，未写入。','stats-hero-skill-invalid': '技能值须为1到99的整数。', 'stats-hero-edit-invalid': '格式不对，请写成「技能 档位」或「技能 数值」。', 'stats-hero-edit-attribute': '六维属性不能在这里修改。', 'stats-hero-tier-over-cap': '熟练度不能高于当前成长档位。', 'stats-hero-edit-unknown': '没有这项技能，请在擅长技能八格里选择。', 'stats-build-skill-invalid': '技能名须为1到8个字，不含数字和符号。', 'stats-hero-skills-coc-only': '主角技能分配仅适用于CoC规则。', 'stats-hero-skills-busy': '另一个聊天的分配尚未完成。', 'stats-hero-skills-invalid': '分配失败，回复无法解析。', 'stats-hero-skills-empty': '分配失败，回复中没有有效档位。', 'stats-build-pick-duplicate': '同一项技能只能选一次。', 'stats-build-strong-missing': '擅长技能须选满3项。', 'stats-build-over-total': `六维合计不能超过${MANUAL_TOTAL}。`, 'stats-build-score-range': `每项须在${MANUAL_BUILD.min}到${MANUAL_BUILD.max}之间。`, 'combat-attribute-table-missing': '战斗属性表尚未建立，暂时无法修改属性。', 'combat-init-write-failed': '属性写入失败，请稍后重试。', 'stats-fame-name': '条名须为1到8个字，不含数字和符号。', 'stats-fame-dup': '已有同名的声望。', 'stats-fame-max': '声望最多开十条。', 'stats-fame-draft': '声望设定不完整，请检查条名、谁在看、类与两端叫法。', 'stats-fame-missing': '该声望已不存在。', 'stats-fame-fill-bad': '辅助模型返回的内容无法使用，未建立声望，可稍后重试。', 'stats-fame-fill-failed': '补全失败，辅助模型未返回结果，可稍后重试。', 'stats-fame-sentence': '请先写一句话。', 'stats-fame-kind': '请选择声望的性质。', 'stats-trait-full': '特质已满格，请先摘下一项。', 'stats-trait-refused': '该特质当前无法挂上。', 'stats-trait-initial-failed': '评定失败，辅助模型未返回结果，可稍后重试。', 'stats-trait-busy': '正在复核特质，稍后再试。', 'stats-rename-invalid': '名字须为1到20个字，不含竖线、方括号和冒号。', 'stats-rename-hero': '不能改成主角的名字。' }[result.reason];
+            const text = { 'stats-no-model': '没有可用的备用模型，请先在「API配置 › 备用模型」配置好备用模型。', 'stats-generating': '正在生成回复，结束后再试。', 'stats-sheet-busy': '正在生成其他角色的数值，结束后再试。', 'stats-generation-save-pending': '上次数值结果尚未确认保存，请先在提示条里恢复。', 'stats-sheet-edit-invalid': '格式不对，请写成「项目 档位」。', 'stats-relation-invalid': '关系数值须为 -100 到 100 的整数。', 'stats-relation-missing': '该角色还没有结算记录，下一楼回复后再改。', 'stats-note-no-text': '还没有可参考的剧情正文。', 'stats-estimate-failed': '估算失败，备用模型未返回结果，可稍后重试。', 'stats-note-failed': '拟写失败，备用模型未返回结果，可稍后重试。', 'stats-table-none': '数据库表格里没有可导入的新角色。', 'stats-import-no-floor': '本聊天启用数值后还没有结算过回复，下一楼回复后再导入。', 'stats-inactive': '本聊天未启用数值系统。', 'stats-no-ledger': '本聊天还没有数值存档。', 'stats-start-none': '没有需要补填的角色：已登记角色的关系数值都已定过。', 'stats-start-failed': `补填失败${result.detail ? `：${result.detail}` : '，备用模型的回复无法解析'}。可稍后重试。`, 'stats-chat-changed': '计算期间切换了聊天，未写入。', 'stats-hero-skill-invalid': '技能值须为 1 到 99 的整数。', 'stats-hero-edit-invalid': '格式不对，请写成「技能 档位」或「技能 数值」。', 'stats-hero-edit-attribute': '六维属性不能在这里修改。', 'stats-hero-tier-over-cap': '熟练度不能高于当前成长档位。', 'stats-hero-edit-unknown': '没有这项技能，请在擅长技能八格里选择。', 'stats-build-skill-invalid': '技能名须为 1 到 8 个字，不含数字和符号。', 'stats-hero-skills-coc-only': '主角技能分配仅适用于 CoC 规则。', 'stats-hero-skills-busy': '另一个聊天的分配尚未完成。', 'stats-hero-skills-invalid': '分配失败，回复无法解析。', 'stats-hero-skills-empty': '分配失败，回复中没有有效档位。', 'stats-build-pick-duplicate': '同一项技能只能选一次。', 'stats-build-strong-missing': '擅长技能须选满 3 项。', 'stats-build-over-total': `六维合计不能超过 ${MANUAL_TOTAL}。`, 'stats-build-score-range': `每项须在 ${MANUAL_BUILD.min} 到 ${MANUAL_BUILD.max} 之间。`, 'combat-attribute-table-missing': '战斗属性表尚未建立，暂时无法修改属性。', 'combat-init-write-failed': '属性写入失败，请稍后重试。', 'stats-fame-name': '声望名称须为 1 到 8 个字，不含数字和符号。', 'stats-fame-dup': '已有同名的声望。', 'stats-fame-max': '声望最多创建 10 条。', 'stats-fame-draft': '声望设定不完整，请检查声望名称、评价群体、声望类型与最低/最高档称呼。', 'stats-fame-missing': '该声望已不存在。', 'stats-fame-fill-bad': '备用模型返回的内容无法使用，未建立声望，可稍后重试。', 'stats-fame-fill-failed': '补全失败，备用模型未返回结果，可稍后重试。', 'stats-fame-sentence': '请先写一句话。', 'stats-fame-kind': '请选择声望的性质。', 'stats-trait-full': '特质已满，请先移除一项。', 'stats-trait-refused': '该特质当前无法添加。', 'stats-trait-initial-failed': '评定失败，备用模型未返回结果，可稍后重试。', 'stats-trait-busy': '正在复核特质，稍后再试。', 'stats-rename-invalid': '名字须为 1 到 20 个字，不含竖线、方括号和冒号。', 'stats-rename-hero': '不能改成主角的名字。' }[result.reason];
             if (text) await settingsDialogs.alert(text);
         }
         if (state.activeSettings) rerenderSettings();
@@ -1345,7 +1345,7 @@ export function createSettingsHost(deps) {
         const live = readWindowViewport(options.global || globalThis);
         const size = resolutionNearCap(live.width, live.height);
         if (!size) {
-            showSettingsNotice('没有量到当前宽高');
+            showSettingsNotice('未能获取当前画面尺寸');
             return { ok: false, reason: 'viewport-unavailable' };
         }
         const { width, height } = size;
@@ -1353,7 +1353,7 @@ export function createSettingsHost(deps) {
         setPath(draft, 'bridge.autoIllustration.assets.anchoredHeight', normalizeSettingsValue('bridge.autoIllustration.assets.anchoredHeight', height));
         rerenderSettings();
         persistImmediateField('bridge.autoIllustration.assets.anchoredWidth');
-        showSettingsNotice(`已锚定出图 ${width}×${height}`);
+        showSettingsNotice(`已按当前画面比例锁定：${width}×${height}`);
         return { ok: true, width, height };
     }
 
@@ -1428,7 +1428,7 @@ export function createSettingsHost(deps) {
             return (async () => {
                 const api = (options.global || globalThis).AutoCardUpdaterAPI || null;
                 if (!api || typeof api.importTemplateFromData !== 'function') {
-                    showSettingsNotice('未检测到数据库（shujuku）的模板导入接口，请改用下载后手动导入');
+                    showSettingsNotice('未检测到酒馆数据库插件的模板导入接口，请改用下载后手动导入');
                     return { ok: false, reason: 'missing-api' };
                 }
                 const client = createShujukuClient(api);
@@ -1457,10 +1457,10 @@ export function createSettingsHost(deps) {
                 const global = options.global || globalThis;
                 const api = global.AutoCardUpdaterAPI || null;
                 if (!api || typeof api.importTemplateFromData !== 'function') {
-                    showSettingsNotice('未检测到数据库（shujuku）的模板导入接口，无法迁移');
+                    showSettingsNotice('未检测到酒馆数据库插件的模板导入接口，无法更新');
                     return { ok: false, reason: 'missing-api' };
                 }
-                if (!await settingsDialogs.confirm('把本聊天迁移到新表结构？迁移前会备份旧表；秘密与属性格搬到新位置，随身财物不搬。', { okLabel: '迁移' })) return { ok: true, cancelled: true };
+                if (!await settingsDialogs.confirm('更新本聊天的数据表格式？更新前会自动备份旧表；秘密与属性栏会迁移到新位置，随身财物不会移动。', { okLabel: '更新' })) return { ok: true, cancelled: true };
                 const fetched = await fetchStatsTemplate();
                 if (!fetched.ok) {
                     showSettingsNotice('适配版表格模板读取失败，请稍后重试');
@@ -1476,7 +1476,7 @@ export function createSettingsHost(deps) {
                     return { ok: true };
                 };
                 const result = await migrateTables(createShujukuClient(api), fetched.data, { backup });
-                if (result.skipped) showSettingsNotice('本聊天已是新表结构或没有角色数值表，无需迁移');
+                if (result.skipped) showSettingsNotice('本聊天已是最新数据表格式或没有角色数值表，无需更新');
                 else if (result.ok) {
                     showSettingsNotice(`迁移完成：补写 ${result.wrote} 格，新增 ${result.inserted} 行`);
                     if (result.warnings.some((w) => w.code === 'migrate-belongings-not-moved') && typeof settingsDialogs.alert === 'function') await settingsDialogs.alert('主角信息表原有的「随身财物」未迁移：钱请在角色数值表的金钱里填，物品请在物品表里补记。旧内容已在备份里。');

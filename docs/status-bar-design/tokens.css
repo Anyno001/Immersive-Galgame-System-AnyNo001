@@ -1,0 +1,75 @@
+/* IGS 数值状态栏 · 设计变量
+   颜色全部从酒馆 SmartTheme 变量派生；此处 :root 只给缺省值（酒馆默认深色）。
+   混色统一用 in srgb，便于脚本精确核算对比度。 */
+
+:root {
+  /* —— 酒馆变量缺省值（真实环境由酒馆注入，会覆盖这里） —— */
+  --SmartThemeBodyColor: rgb(220, 220, 210);
+  --SmartThemeEmColor: rgb(145, 145, 145);
+  --SmartThemeUnderlineColor: rgb(188, 231, 207);
+  --SmartThemeQuoteColor: rgb(225, 138, 36);
+  --SmartThemeBlurTintColor: rgb(23, 23, 23);
+  --SmartThemeChatTintColor: rgb(23, 23, 23);
+  --SmartThemeBorderColor: rgb(60, 60, 60);
+  --SmartThemeShadowColor: rgb(0, 0, 0);
+  --SmartThemeUserMesBlurTintColor: rgb(30, 30, 30);
+  --SmartThemeBotMesBlurTintColor: rgb(26, 26, 26);
+}
+
+/* —— 派生语义色：挂在组件根上，随所在消息的皮肤变化 —— */
+.igs-sb {
+  /* 底与字 */
+  --sb-bg: var(--SmartThemeBotMesBlurTintColor);
+  --sb-fg: var(--SmartThemeBodyColor);
+  --sb-fg-2: color-mix(in srgb, var(--sb-fg) 90%, var(--sb-bg));   /* 次级字 */
+  --sb-fg-3: color-mix(in srgb, var(--sb-fg) 78%, var(--sb-bg));   /* 注释、淡色小词 */
+
+  /* 细微底色层级：悬停/展开的角色行（实色） */
+  --sb-layer: color-mix(in srgb, var(--sb-fg) 4%, var(--sb-bg));
+
+  /* 好感图标：一排 5 个，正负共用，颜色不同；空位是略深的实色填充形，无描边 */
+  --sb-icon-empty: color-mix(in srgb, var(--sb-fg) 20%, var(--sb-bg));
+  --sb-pos: color-mix(in srgb, var(--SmartThemeQuoteColor) 64%, var(--sb-fg));      /* 主色：引用色 */
+  --sb-neg: color-mix(in srgb, rgb(188, 108, 108) 70%, var(--sb-fg));               /* 偏冷赤陶玫瑰 */
+
+  /* 本楼变化小词：只用正负两色，再向注释色收一收，显得淡 */
+  --sb-up: color-mix(in srgb, var(--sb-pos) 70%, var(--sb-fg-3));
+  --sb-down: color-mix(in srgb, var(--sb-neg) 70%, var(--sb-fg-3));
+
+  /* 次级细条：信任/了解只用正文明度，芥蒂用负色，欲望用主色 */
+  --sb-thin: color-mix(in srgb, var(--sb-fg) 74%, var(--sb-bg));
+  --sb-thin-groove: color-mix(in srgb, var(--sb-fg) 8%, var(--sb-bg));
+
+  /* 无头像占位：柔和实色底 + 大号淡色首字（装饰，不承载信息） */
+  --sb-ph-bg: color-mix(in srgb, var(--sb-fg) 9%, var(--sb-bg));
+  --sb-ph-glyph: color-mix(in srgb, var(--sb-fg) 24%, var(--sb-bg));
+
+  /* —— 字号（层级靠字号字重明度，字距一律 0） —— */
+  --sb-fs-name: 14px;
+  --sb-fs-num: 12px;
+  --sb-fs-label: 12px;
+  --sb-fs-micro: 11px;
+
+  /* —— 间距 —— */
+  --sb-pad-x: 16px;
+  --sb-pad-y: 14px;
+  --sb-gap-row: 14px;          /* 角色行之间 */
+  --sb-gap-in: 8px;            /* 行内元素之间 */
+  --sb-poster-w: 52px;         /* 海报式头像 */
+  --sb-poster-h: 68px;
+  --sb-poster-fade: 38%;       /* 从此处开始向右渐隐 */
+  --sb-poster-overlap: 8px;    /* 文字压进头像右侧 16% 完全透明段的距离 */
+  --sb-icon: 11px;             /* 好感图标 */
+  --sb-icon-gap: 5px;
+  --sb-icon-2: 8px;            /* 次级维度图标，低一个层级 */
+  --sb-icon-gap-2: 3px;
+  --sb-bar-h-2: 1.5px;         /* 主角数值的极细条 */
+
+  /* —— 动效 —— */
+  --sb-dur: 640ms;
+  --sb-ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .igs-sb { --sb-dur: 0ms; }
+}

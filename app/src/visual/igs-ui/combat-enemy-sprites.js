@@ -69,7 +69,7 @@ export function renderCombatEnemySprites({ sceneAssets = {}, resolveUrl, tempSpr
         const e = encSeg(name);
         const note = String(notes[name] || '').trim();
         const menu = renderRowMenu([
-            menuItem(`combat-enemy-sprite:note:${e}`, note ? '修改写词备注' : '写词备注'),
+            menuItem(`combat-enemy-sprite:note:${e}`, note ? '修改生图备注' : '生图备注'),
             profile?.temp ? menuItem(`char-creature:temp:${e}:false`, '转为正式角色') : '',
             profile ? menuItem(`char-creature:enabled:${e}:human`, '取消非人角色') : menuItem(`char-creature:enabled:${e}:true`, '设为非人角色'),
             profile ? '' : menuItem(`combat-enemy-sprite:unlist:${e}`, '移出敌人名单'),
@@ -78,14 +78,14 @@ export function renderCombatEnemySprites({ sceneAssets = {}, resolveUrl, tempSpr
         // 卡片结构与衣柜一致：竖图缩略图 → 名字 + ⋯ → 来源 → 生成/重画。
         return `<div class="igs-sprite-slot igs-wardrobe-item" data-combat-enemy="${esc(name)}"><div class="igs-btn-mgr-row igs-scene-mood-row">`
             + outfitThumb(state.url, `${name}立绘`, '', resolveUrl)
-            + `<span class="igs-btn-mgr-label igs-wardrobe-name"${note ? ` title="写词备注：${esc(note)}"` : ''}>${esc(name)}</span>`
+            + `<span class="igs-btn-mgr-label igs-wardrobe-name"${note ? ` title="生图备注：${esc(note)}"` : ''}>${esc(name)}</span>`
             + menu
             + `<span class="igs-outfit-muted">${!profile ? '人类' : profile.temp ? '临时档' : '非人'} · ${esc(STATE_SHORT[state.kind])}</span>`
             + `<button type="button" class="igs-review-link igs-outfit-quick-btn" data-action="char-generate-sprite:${e}">${state.kind === 'none' ? '生成立绘' : '重画'}</button>`
             + '</div></div>';
     }).join('');
     return head
-        + '<div class="igs-source-filter-note">本卡的战斗对手，含人类与非人角色。开战标签出现时自动备图；无立绘时战斗中用图集或剪影。</div>'
-        + (rows ? `<div class="igs-btn-mgr-list igs-wardrobe-list is-tall">${rows}</div>` : '<div class="igs-scene-empty">本卡暂无战斗对手档案</div>')
+        + '<div class="igs-source-filter-note">当前角色卡的战斗对手，含人类与非人角色。开战标签出现时自动备图；无立绘时战斗中用图集或剪影。</div>'
+        + (rows ? `<div class="igs-btn-mgr-list igs-wardrobe-list is-tall">${rows}</div>` : '<div class="igs-scene-empty">当前角色卡暂无战斗对手档案</div>')
         + '</details>';
 }

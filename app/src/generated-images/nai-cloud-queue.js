@@ -2,7 +2,7 @@ import { imageSha256 } from '../media/image-sha256.js';
 import { normalizeNaiCloudQueue, validNaiQueueEndpoint } from './nai-cloud-queue-settings.js';
 
 const failure = (reason, error) => ({ ok: false, reason, error, recoveryStopped: true });
-const cancelled = () => failure('request-stale', '任务已取消或目标失效，已停止云端排队');
+const cancelled = () => failure('request-stale', '任务已取消，已停止云端排队');
 const id = () => globalThis.crypto?.randomUUID?.() || `igs-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 
 function wait(ms, signal) {
@@ -21,7 +21,7 @@ export function createNaiCloudQueue({ fetch: fetchImpl = globalThis.fetch?.bind(
     async function acquire(apiKey, input, controls = {}) {
         const config = normalizeNaiCloudQueue(input);
         if (!validNaiQueueEndpoint(config.endpoint))
-            return failure('nai-cloud-queue-config', '请填写有效的云端队列服务地址（不含账号、查询参数或片段）');
+            return failure('nai-cloud-queue-config', '请填写有效的云端队列地址（不含账号、查询参数或锚点）');
         const allowed = () => {
             try { return !controls.signal?.aborted && (!controls.shouldStart || controls.shouldStart() === true); }
             catch { return false; }
@@ -66,7 +66,7 @@ export function createNaiCloudQueue({ fetch: fetchImpl = globalThis.fetch?.bind(
             try {
                 const result = await request('/leave-queue', { cleanup: true });
                 if (result.status !== 'ok' && result.status !== 'ignored') throw new Error('queue-protocol');
-            } catch { report('云端队列退出未确认，将由服务端过期回收', 'warn'); }
+            } catch { report('云端队列退出未确认，将由服务端自动超时释放', 'warn'); }
         }
         const grant = data => typeof data.lock_token === 'string' && data.lock_token.length > 0
             && data.lock_token.length <= 512;
@@ -109,20 +109,20 @@ export function createNaiCloudQueue({ fetch: fetchImpl = globalThis.fetch?.bind(
                         const data = await request('/my-turn', { signal: controls.signal });
                         if (data.is_my_turn === true && data.lock_token === token && allowed()) return { ok: true };
                     } catch { /* 不相信旧放行结果，不绕过队列发送。 */ }
-                    return allowed() ? failure('nai-cloud-queue-lock-lost', '云端队列锁已失效或无法确认，已停止发送；可稍后重新生成') : cancelled();
+                    return allowed() ? failure('nai-cloud-queue-lock-lost', '云端排队凭证已失效或无法确认，已停止本次生成，可稍后重试') : cancelled();
                 },
                 async finish(knownFinished = true) {
                     if (ended) return;
                     ended = true;
                     if (!knownFinished) {
-                        report('NAI 发送状态未知，未提前释放云端锁，等待服务端过期回收', 'warn');
+                        report('NAI 发送状态未知，未提前释放云端排队占位，等待服务端自动超时回收', 'warn');
                         return;
                     }
                     try {
                         const result = await request('/complete', { cleanup: true });
                         if (result.status !== 'ok') throw new Error('queue-protocol');
                         report('云端队列：本次任务已结束');
-                    } catch { report('云端队列释放未确认，图片结果保留，将由服务端过期回收', 'warn'); }
+                    } catch { report('云端队列释放未确认，图片结果已保留，将由服务端自动超时回收', 'warn'); }
                 },
             } };
         } catch {
@@ -130,8 +130,8 @@ export function createNaiCloudQueue({ fetch: fetchImpl = globalThis.fetch?.bind(
             await leave();
             if (!allowed()) return cancelled();
             return now() >= deadline
-                ? failure('nai-cloud-queue-timeout', '云端排队超时，已退出队列；未发送生图请求')
-                : failure('nai-cloud-queue-unavailable', '云端队列不可用或回复无效，已停止本次生成；未绕过队列发送');
+                ? failure('nai-cloud-queue-timeout', '云端排队超时，已退出队列，未发送生图请求')
+                : failure('nai-cloud-queue-unavailable', '云端队列暂不可用或返回异常，已停止本次生成');
         }
     }
     return { acquire };

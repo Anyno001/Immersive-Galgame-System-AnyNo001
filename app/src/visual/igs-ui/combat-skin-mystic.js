@@ -204,7 +204,7 @@ export function battleHtml(v, orient) {
     const total = items.reduce((s, i) => s + i.count, 0);
     const bag = `<button type="button" class="bag${traits.length > 1 ? ' is-shift' : ''}${items.length ? '' : ' off'}" data-combat-act="items" aria-haspopup="menu" aria-expanded="${v.itemsOpen && items.length ? 'true' : 'false'}"${items.length ? '' : ' aria-disabled="true"'} aria-label="道具" title="道具">${ITEM_ICON_SVG}${total > 1 ? `<em class="bd">${total}</em>` : ''}</button>`;
     const sel = pick.item ? pick.picked : null;
-    const hint = sel ? (sel.targets?.length ? '点选敌人作为目标' : '点击承受方使用') : '选择道具后使用';
+    const hint = sel ? (sel.targets?.length ? '点选敌人作为目标' : '点击目标使用') : '选择道具后使用';
     const tray = `<div class="tray" role="menu" aria-label="道具"><div class="th"><b>道具</b><span class="hint">${hint}</span></div><div class="slots">${items.map((i) => `<button type="button" role="menuitem" class="slot${i.usable ? '' : ' off'}${i.targets?.length ? ' tg' : ''}${v.selected === `item:${i.itemId}` ? ' on' : ''}" data-combat-act="item" data-combat-id="${esc(i.itemId)}"${i.usable ? '' : ' aria-disabled="true"'}`
         + ` aria-label="${esc(`道具 ${i.name} 剩余 ${i.count} 个 ${i.text}，不消耗能量，每回合一次`)}" title="${esc(`${i.name} ×${i.count}：${i.text}`)}">${i.imageUrl ? `<img src="${esc(i.imageUrl)}" alt="" decoding="async">` : ICON.bag}<span class="sn">${esc(i.name)}</span><i class="sx">×${esc(i.count)}</i></button>`).join('')}</div></div>`;
     const end = choice

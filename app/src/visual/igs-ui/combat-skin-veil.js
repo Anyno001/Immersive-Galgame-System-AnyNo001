@@ -198,7 +198,7 @@ export function veilBattleHtml(v, orient) {
     // 托盘提示：选中道具后写明要选哪一边。
     const itemSel = pick.item ? pick.picked : null;
     const itemFoe = Boolean(itemSel?.targets?.some((id) => b.enemies.some((u) => u.id === id)));
-    const hint = itemSel ? (itemSel.targets?.length ? (itemFoe ? '选择一名敌方目标' : '选择一名我方目标') : '点击承受方使用') : '选择一名我方目标';
+    const hint = itemSel ? (itemSel.targets?.length ? (itemFoe ? '选择一名敌方目标' : '选择一名我方目标') : '点击目标使用') : '选择一名我方目标';
     const tray = `<div class="tray${itemSel ? ' ask' : ''}" role="menu" aria-label="道具"><div class="hint">${hint}</div>${items.map((i) => `<button type="button" role="menuitem" class="cell${i.usable ? '' : ' off'}${v.selected === `item:${i.itemId}` ? ' on' : ''}" data-combat-act="item" data-combat-id="${esc(i.itemId)}"${i.usable ? '' : ' aria-disabled="true"'}`
         + ` aria-label="${esc(`道具 ${i.name} 剩余 ${i.count} 个 ${i.text}，不消耗能量，每回合一次`)}" title="${esc(`${i.name} ×${i.count}：${i.text}`)}">${i.imageUrl ? `<img src="${esc(i.imageUrl)}" alt="" decoding="async">` : ICON.potion}<span>${esc(i.name)}</span><em>×${esc(i.count)}</em></button>`).join('')}</div>`;
     const R = CFG.endRing[orient];

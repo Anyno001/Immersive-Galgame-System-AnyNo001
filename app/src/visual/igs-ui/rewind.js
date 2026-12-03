@@ -10,12 +10,12 @@ export const REWIND_PENDING_TTL_MS = 10 * 60 * 1000;
 export const REWIND_NOTICE = '已从此处开始新分支，原剧情保留在原聊天';
 
 export const REWIND_FAIL_TEXT = {
-    'no-context': '读不到酒馆环境，没有做任何修改',
-    'no-chat': '当前没有打开聊天，没有做任何修改',
-    'branch-unsupported': '当前酒馆版本不支持分支，没有做任何修改',
-    'floor-missing': '这一楼已不存在，没有做任何修改',
-    'swipe-changed': '存档之后这一楼换过版本，酒馆无法按旧版本建分支。可以改用现在的版本重来，没有做任何修改',
-    'branch-failed': '分支没有建成，没有做任何修改',
+    'no-context': '暂时无法读取酒馆环境，未能创建分支',
+    'no-chat': '当前没有打开的聊天，无法创建分支',
+    'branch-unsupported': '当前酒馆版本不支持创建分支',
+    'floor-missing': '这一楼已不存在，无法创建分支',
+    'swipe-changed': '存档后这一楼已切换过版本，无法按旧版本建分支，可改用当前版本继续',
+    'branch-failed': '分支创建失败，请稍后重试',
 };
 
 export function createRewindController(options = {}) {

@@ -19,7 +19,7 @@ export function rankEdictOf(who, from, to) {
     const dest = text(to);
     return down
         ? `奉天承运，皇帝诏曰：${name}行止失度，有违宫训，着降为${dest}，闭门思过。钦此。`
-        : `奉天承运，皇帝诏曰：${name}温婉淑慎，克娴内则，著晋封为${dest}。钦此。`;
+        : `奉天承运，皇帝诏曰：${name}温婉淑慎，克娴内则，着晋封为${dest}。钦此。`;
 }
 
 const NUM_RE = /-?\d+(?:\.\d+)?/;

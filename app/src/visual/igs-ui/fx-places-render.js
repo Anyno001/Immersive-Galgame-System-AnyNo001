@@ -156,7 +156,7 @@ export const PLACES_BUILDERS = {
         const sparks = Array.from({ length: 8 }, (_, i) => `<i class="igs-pl-spark" style="--x:${12 + i * 11}%;--d:${(i % 4) * 160}ms"></i>`).join('');
         return {
             layer: 'front', life: scaled(PLACES_LIFE_MS.levelup, env), sounds: ['pl-levelup'],
-            node: shell(env, 'levelup', `<div class="igs-pl-lv"><div class="igs-pl-lv-title">${env.ancient ? '境界提升' : 'LEVEL UP'}</div><div class="igs-pl-lv-num"><small>${env.ancient ? '第' : 'Lv.'}</small><span class="igs-pl-lv-win">${strip}</span>${env.ancient ? '<small>重</small>' : ''}</div>${reward}${sparks}</div>`),
+            node: shell(env, 'levelup', `<div class="igs-pl-lv"><div class="igs-pl-lv-title">${env.ancient ? '境界提升' : '等级提升'}</div><div class="igs-pl-lv-num"><small>${env.ancient ? '第' : 'Lv.'}</small><span class="igs-pl-lv-win">${strip}</span>${env.ancient ? '<small>重</small>' : ''}</div>${reward}${sparks}</div>`),
         };
     },
     quest(item, env) {

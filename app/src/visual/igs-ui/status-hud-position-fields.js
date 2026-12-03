@@ -53,7 +53,7 @@ export function renderStatusHudPositionField(statusHud, device, currentDevice) {
     const axis = (key, label) => `<label class="igs-hud-pos-axis"><span>${label}</span><span class="igs-settings-range"><input type="range" data-path="${base}.${key}" data-hud-pos-axis="${key}" min="0" max="100" step="1" value="${point[key]}" aria-label="状态栏${label}位置"><output data-hud-pos-value="${key}">${esc(describeStatusHudAxis(key, point[key]))}</output></span></label>`;
     const devices = STATUS_HUD_POSITION_DEVICES.map((id) => [id, DEVICE_LABELS[id]]);
     const atDefault = !point.x && !point.y;
-    const note = `电脑和手机各存一份。窗口宽度不超过640像素，或竖向使用的触屏设备，按「手机」这份显示；当前设备按「${DEVICE_LABELS[currentDevice] || DEVICE_LABELS.pc}」这份显示。`;
+    const note = `电脑和手机各存一份。窗口宽度不超过 640 像素，或竖向使用的触屏设备，按「手机」这份显示；当前设备按「${DEVICE_LABELS[currentDevice] || DEVICE_LABELS.pc}」这份显示。`;
     return `<div class="igs-settings-field igs-hud-pos" data-hud-pos="${device}">`
         + '<span>位置</span>'
         + `<div class="igs-hud-pos-head">${segmentedInput('', device, devices, '状态栏位置对应的设备', { action: 'status-hud-pos-device' })}`
@@ -83,7 +83,7 @@ export function renderStatusHudAvatarFraming(statusHud) {
         + '<span>头像取景</span>'
         + `<div class="igs-hud-pos-head"><button type="button" class="igs-settings-action igs-settings-inline-action" data-action="status-hud-avatar-reset"${atDefault ? ' disabled' : ''}>复位</button></div>`
         + AVATAR_AXES.map(row).join('')
-        + '<em>这里是所有角色的默认取景。单个角色可在「素材 → 角色」该角色的 ⋯ 里点「调整头像取景」，对着立绘拖动单独调。本页没有说话人立绘时，沿用上传的头像。</em>'
+        + '<em>这里是所有角色的默认取景。单个角色可在「素材 › 角色」该角色的 ⋯ 里点「调整头像取景」，对着立绘拖动单独调。本页没有说话人立绘时，沿用上传的头像。</em>'
         + '</div>';
 }
 

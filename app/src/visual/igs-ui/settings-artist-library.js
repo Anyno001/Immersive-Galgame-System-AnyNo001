@@ -49,7 +49,7 @@ export function renderGlobalArtistRow(nai, sourceMode = 'nai', state = {}) {
     const item = (verb, label, { disabled = false, danger = false } = {}) => `<button type="button" class="igs-add-menu-item${danger ? ' is-danger' : ''}" data-action="artist-library:${verb}" role="menuitem"${disabled ? ' disabled' : ''}>${label}</button>`;
     return `<div class="igs-artist-lib-row is-labeled" data-artist-library-panel>${renderArtistSelector(nai, 'global', sourceMode)}`
         + renderRowMenu([item('create', '新建', { disabled: !library.ok }), item('edit', '编辑', { disabled: none }),
-            item('import', '导入JSON', { disabled: !library.ok }), item('import-text', '粘贴JSON', { disabled: !library.ok }),
+            item('import', '导入 JSON', { disabled: !library.ok }), item('import-text', '粘贴 JSON', { disabled: !library.ok }),
             item('delete', '删除', { disabled: none, danger: true })], '画师串库操作') + '</div>'
         + `<div class="igs-settings-result" role="status" data-result="artist-library">${esc(library.ok ? (state.status || '') : library.reason)}</div>`;
 }
@@ -135,7 +135,7 @@ export async function handleArtistLibraryAction(action, ctx) {
     }
     if (verb === 'import' || verb === 'import-text') {
         const file = verb === 'import-text'
-            ? { ok: true, text: await dialogs.edit('粘贴画师 JSON（条目数组或 presets 对象）', '') }
+            ? { ok: true, text: await dialogs.edit('粘贴画师 JSON（支持条目数组或预设对象）', '') }
             : await (ctx.readFile || pickImagePromptFile)(ctx.global);
         if (!current()) return stale();
         if (!file.ok) return file;
@@ -144,7 +144,7 @@ export async function handleArtistLibraryAction(action, ctx) {
         if (!imported.ok) return imported;
         if (imported.conflicts) {
             const overwrite = await dialogs.confirm(
-                `本次导入有 ${imported.conflicts} 条画师 ID 或名称重复，是否统一覆盖？选择「跳过」保留已有条目，其余画师照常导入。不自动应用，图片不导入。`,
+                `本次导入有 ${imported.conflicts} 条画师 ID 或名称重复，是否统一覆盖？选择「跳过」保留已有条目，其余画师照常导入。不自动应用，不会导入图片。`,
                 { okLabel: '覆盖', cancelLabel: '跳过' });
             if (!current()) return stale();
             if (overwrite) {

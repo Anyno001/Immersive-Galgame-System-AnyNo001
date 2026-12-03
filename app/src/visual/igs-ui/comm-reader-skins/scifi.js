@@ -22,7 +22,7 @@ export const css = `/* ========== 科幻：冷青蓝、细线、四角折线、�
 :root[data-skin="scifi"] .stage{background:radial-gradient(110% 70% at 80% 0%,var(--bg-glow),transparent 62%)}
 :root[data-skin="scifi"] .card.busy{border-color:#17293b}
 :root[data-skin="scifi"] .time{justify-content:center;text-align:center}
-:root[data-skin="scifi"] .noise button{justify-content:center;width:100%}
+:root[data-skin="scifi"] .noise>button{justify-content:center;width:100%}
 :root[data-skin="scifi"] .noise .raw{text-align:center}
 :root[data-skin="scifi"] .dots i{background:#78e8ff}
 :root[data-skin="scifi"] .pic{border-radius:2px;background:linear-gradient(155deg,#2c5f86 0%,#2e3f7a 55%,#6d5aa6 100%)}
@@ -31,15 +31,23 @@ export const css = `/* ========== 科幻：冷青蓝、细线、四角折线、�
 :root[data-skin="scifi"] .menu{border-radius:6px}
 
 /* 折叠键：终端开关，等宽小字「[+] 展开 / [−] 收起」，青色浅底，不描边 */
-:root[data-skin="scifi"] .noise button svg,:root[data-skin="scifi"] .hes button i{display:none}
-:root[data-skin="scifi"] .noise button::after,:root[data-skin="scifi"] .hes button::after{content:"[+] 展开";margin-left:4px;padding:4px 8px;background:rgba(120,232,255,.12);color:#9fefff;font:600 10px/1 var(--font-sys);letter-spacing:.1em}
-:root[data-skin="scifi"] .noise.open button::after,:root[data-skin="scifi"] .hes.open button::after{content:"[−] 收起"}
+:root[data-skin="scifi"] .noise>button svg,:root[data-skin="scifi"] .hes button i{display:none}
+:root[data-skin="scifi"] .noise>button::after,:root[data-skin="scifi"] .hes button::after{content:"[+] 展开";margin-left:4px;padding:4px 8px;background:rgba(120,232,255,.12);color:#9fefff;font:600 10px/1 var(--font-sys);letter-spacing:.1em}
+:root[data-skin="scifi"] .noise.open>button::after,:root[data-skin="scifi"] .hes.open button::after{content:"[−] 收起"}
 `;
 
 /* 以下素材原样取自 IGS 对话框皮肤源文件（科幻：dialog-theme-scifi.js；魔法星夜：dialog-theme-css-skins.js），只做挂载位置调整 */
   const svgUrl=(svg)=>`url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   let cssText='';
-  export const text = {scene:'— 环境回传 —',busy:()=>'[信号中继中 · 莉亚离线]',time:t=>'—— '+t+' ——',noise1:'—— 信号干扰 ——',noise2:'—— 信号干扰 ——',draft:'未现的字符散作了微光'};
+  export const text = {
+    scene: '— 环境回传 —',
+    busy: (t) => { const s = String(t || '').trim(); return s ? `[信号中继中 · ${s}]` : '[信号中继中 · 对方离线]'; },
+    time: (t) => '—— ' + t + ' ——',
+    noise1: '—— 信号干扰 ——',
+    noise2: '—— 信号干扰 ——',
+    draft: '未现的字符散作了微光',
+    recall: '[对方撤回了一条传输记录]'
+  };
     const HOLO='120,232,255';const holo=(a)=>`rgba(${HOLO},${a})`;                                  // scifi.js 第 8、12 行
     const bar=(at,size)=>`linear-gradient(${holo('.95')},${holo('.95')}) ${at}/${size} no-repeat`;   // 第 25 行
     const SCIFI_CORNERS=(len,width)=>['left top','right top','left bottom','right bottom']

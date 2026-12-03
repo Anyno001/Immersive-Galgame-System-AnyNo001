@@ -86,7 +86,7 @@ export const css = `/* ========== 水墨武侠 · 第四轮：以第二轮宣纸
 
 /* ---------- 杂音、旁白原文、草稿：文字都落在 --wx-l 这条线上 ---------- */
 :root[data-skin="wuxia"] .noise{padding:0 4px 0 var(--wx-l)}
-:root[data-skin="wuxia"] .noise button{gap:10px;letter-spacing:.16em;color:var(--noise-ink)}
+:root[data-skin="wuxia"] .noise>button{gap:10px;letter-spacing:.16em;color:var(--noise-ink)}
 :root[data-skin="wuxia"] .noise .raw,:root[data-skin="wuxia"] .narr{font-family:var(--font-sys);color:var(--narr-ink);text-wrap:pretty}
 :root[data-skin="wuxia"] .narr{padding:2px 4px 2px var(--wx-l)}
 :root[data-skin="wuxia"] .hes{align-self:stretch;max-width:none;text-align:left;padding:0 var(--wx-l)}
@@ -97,14 +97,14 @@ export const css = `/* ========== 水墨武侠 · 第四轮：以第二轮宣纸
 
 /* 折叠键：一枚小签条，右端削尖，和选项签同一个形；浅月白反白小底，不描边。
    杂音：收起「细听」、展开「收声」；草稿：收起「展看」、展开「收起」 */
-:root[data-skin="wuxia"] .noise button svg{display:none}
-:root[data-skin="wuxia"] .noise button::after,:root[data-skin="wuxia"] .hes button::after{content:"细听";display:inline-block;padding:4px 13px 4px 8px;
+:root[data-skin="wuxia"] .noise>button svg{display:none}
+:root[data-skin="wuxia"] .noise>button::after,:root[data-skin="wuxia"] .hes button::after{content:"细听";display:inline-block;padding:4px 13px 4px 8px;
   background:rgba(228,229,225,.13);color:#d9dad7;font:400 11px/1 var(--font-sys);letter-spacing:.24em;
   clip-path:polygon(0 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,0 100%);transition:background .2s,color .2s}
-:root[data-skin="wuxia"] .noise.open button::after{content:"收声"}
+:root[data-skin="wuxia"] .noise.open>button::after{content:"收声"}
 :root[data-skin="wuxia"] .hes button::after{content:"展看"}
 :root[data-skin="wuxia"] .hes.open button::after{content:"收起"}
-:root[data-skin="wuxia"] .noise button:hover::after,:root[data-skin="wuxia"] .hes button:hover::after{background:var(--wx-paper);color:var(--wx-ink)}
+:root[data-skin="wuxia"] .noise>button:hover::after,:root[data-skin="wuxia"] .hes button:hover::after{background:var(--wx-paper);color:var(--wx-ink)}
 
 /* ---------- 场景播报：一段水墨长卷。上下两笔月白粗墨，左上贴一张纸题签 ---------- */
 :root[data-skin="wuxia"] .cast{position:relative;border:0;padding:30px var(--wx-l) 26px;margin:calc(var(--time-gap) + 6px) 0;background:#171717}
@@ -217,23 +217,27 @@ export const css = `/* ========== 水墨武侠 · 第四轮：以第二轮宣纸
 :root[data-skin="wuxia"] .time{gap:14px;font-family:"IGS-MaShanZheng","LXGW WenKai","KaiTi",serif;font-size:14px;letter-spacing:.34em;color:#c7c1b6}
 :root[data-skin="wuxia"] .time.mk::before,:root[data-skin="wuxia"] .time.mk::after{flex:none;width:70px;height:6px!important;opacity:1!important;background:rgba(236,231,221,.42)!important;-webkit-mask:var(--wx-lead-v5) center/100% 100% no-repeat!important;mask:var(--wx-lead-v5) center/100% 100% no-repeat!important}
 :root[data-skin="wuxia"] .time.mk::before{transform:scaleX(-1)}
-:root[data-skin="wuxia"] .choices{flex-direction:column;align-items:stretch;gap:8px;margin:20px 0 10px}
-:root[data-skin="wuxia"] .opt{clip-path:none!important;border-radius:0!important;border:0!important;text-align:left;padding:11px 44px 12px 38px!important;letter-spacing:.12em;background:var(--wx-rubbing) 0 0/1024px 512px repeat,rgba(18,17,16,.9)!important;box-shadow:inset 0 0 0 1px rgba(236,231,221,.12);color:#ece7dd!important}
+:root[data-skin="wuxia"] .choices{flex-direction:column;align-items:stretch;justify-content:center;gap:8px;margin:20px 0 10px}
+:root[data-skin="wuxia"] .opt{clip-path:none!important;border-radius:0!important;border:0!important;text-align:center;padding:11px 44px 12px 44px!important;letter-spacing:.12em;background:var(--wx-rubbing) 0 0/1024px 512px repeat,rgba(18,17,16,.9)!important;box-shadow:inset 0 0 0 1px rgba(236,231,221,.12);color:#ece7dd!important}
 :root[data-skin="wuxia"] .opt::before{content:"";position:absolute;left:18px;top:50%;width:4px;height:18px;transform:translateY(-50%) skewY(-8deg);border-radius:2px 1px 1px 1px;background:linear-gradient(180deg,#ece7dd 0,#ece7dd 50%,rgba(236,231,221,.35) 80%,transparent)}
 :root[data-skin="wuxia"] .choices.live .opt:hover{background:#ece7dd!important;color:#1c1b19!important}
 :root[data-skin="wuxia"] .choices.live .opt:hover::before{background:linear-gradient(180deg,#1c1b19 0,#1c1b19 50%,rgba(28,27,25,.35) 80%,transparent)}
-:root[data-skin="wuxia"] .opt.on{background:#ece7dd!important;color:#1c1b19!important;padding-right:52px!important}
+:root[data-skin="wuxia"] .opt.on{background:#ece7dd!important;color:#1c1b19!important;padding:11px 44px 12px 44px!important}
 :root[data-skin="wuxia"] .opt.on::before{background:linear-gradient(180deg,#1c1b19 0,#1c1b19 50%,rgba(28,27,25,.35) 80%,transparent)}
 :root[data-skin="wuxia"] .opt.on::after{content:"诺"!important;position:absolute;right:14px;top:50%;transform:translateY(-50%) rotate(-3deg);width:24px;height:24px;display:grid;place-items:center;margin:0!important;background:#a8382a!important;color:#f5ece0!important;font-family:"IGS-MaShanZheng","LXGW WenKai",serif;font-size:14px;line-height:1;-webkit-mask:var(--wx-seal-v5) center/100% 100% no-repeat!important;mask:var(--wx-seal-v5) center/100% 100% no-repeat!important}
 :root[data-skin="wuxia"] .choices.done .opt:not(.on){opacity:.48}
 :root[data-skin="wuxia"] .noise,:root[data-skin="wuxia"] .narr,:root[data-skin="wuxia"] .hes{padding-left:22px!important}
-:root[data-skin="wuxia"] .noise button::after,:root[data-skin="wuxia"] .hes button::after{clip-path:none!important;background:rgba(236,231,221,.1)!important;color:#d6d0c4!important;padding:3px 9px!important}`;
+:root[data-skin="wuxia"] .noise.opts .raw{margin-left:-22px;margin-right:-4px}
+:root[data-skin="wuxia"] .noise>button::after,:root[data-skin="wuxia"] .hes button::after{clip-path:none!important;background:rgba(236,231,221,.1)!important;color:#d6d0c4!important;padding:3px 9px!important}`;
 
   var NUM = ['', '一', '两', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
   var ZHI = ['子', '丑', '丑', '寅', '寅', '卯', '卯', '辰', '辰', '巳', '巳', '午', '午', '未', '未', '申', '申', '酉', '酉', '戌', '戌', '亥', '亥', '子'];
   export const text = {
     scene: '远观',
-    busy: function () { return '莉亚的气息远了'; },
+    busy: function (t) {
+      var s = String(t || '').trim();
+      return s ? '气息渐远 · ' + s : '对方气息渐远';
+    },
     time: function (t) {
       var m = String(t).match(/^(\d+)小时后$/);
       if (m) {
@@ -247,5 +251,6 @@ export const css = `/* ========== 水墨武侠 · 第四轮：以第二轮宣纸
     },
     noise1: '内息一乱，余音没听真',
     noise2: '气息不稳，断了几句',
-    draft: '对方的笔尖轻轻一顿'
+    draft: '内息微滞，欲言又止',
+    recall: '话音未落，便收了回去'
   };

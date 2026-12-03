@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数值状态栏样稿</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="bar.css">
+<style>
+  /* 只服务于样稿页面的外壳：模拟酒馆聊天区 */
+  html, body { margin: 0; }
+  body {
+    background: var(--SmartThemeChatTintColor); color: var(--SmartThemeBodyColor);
+    font: 14px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 20px 16px 48px;
+  }
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 20px; font-size: 12px; }
+  .ctl .sw {
+    font: inherit; font-size: 12px; padding: 4px 12px; cursor: pointer;
+    background: var(--SmartThemeBotMesBlurTintColor); color: var(--SmartThemeBodyColor);
+    border: 0; border-radius: 999px;
+  }
+  .ctl .sw[aria-pressed="true"] { background: var(--SmartThemeBodyColor); color: var(--SmartThemeChatTintColor); }
+  .ctl label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .ctl .sep { flex-basis: 100%; height: 0; }
+  .cols { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  [data-col] { container: sb / inline-size; max-width: 100%; }
+  [data-col="360"] { width: 360px; }
+  [data-col="760"] { width: 760px; }
+  .col-cap { font-size: 11px; color: var(--SmartThemeEmColor); margin: 0 0 6px; }
+  .col-cap:not(:first-child) { margin-top: 24px; }
+  .mes {
+    background: var(--SmartThemeBotMesBlurTintColor);
+    border-radius: 14px; padding: 14px 0 4px; overflow: hidden;
+  }
+  .mes-name, .mes-text { padding: 0 14px; margin: 0; }
+  .mes-name { font-size: 13px; font-weight: 600; }
+  .mes-text { margin-top: 4px; }
+</style>
+</head>
+<body>
+  <div class="ctl">
+    <div id="skins" style="display:contents"></div>
+    <span class="sep"></span>
+    <label><input type="checkbox" id="opt-desire">显示欲望</label>
+    <span id="shape" style="display:contents">
+      <button type="button" class="sw" data-shape="heart" aria-pressed="true">心形</button>
+      <button type="button" class="sw" data-shape="petal" aria-pressed="false">花瓣</button>
+    </span>
+    <button type="button" class="sw" id="replay">重播进入动画</button>
+  </div>
+  <div class="cols">
+    <div data-col="360"></div>
+    <div data-col="760"></div>
+  </div>
+
+  <script src="skins.js"></script>
+  <script src="data.js"></script>
+  <!-- 本地私人预览头像：文件存在才生效，缺失时静默退回首字占位 -->
+  <script src="avatars.local.js" onerror="void 0"></script>
+  <script src="render.js"></script>
+  <script>
+    IGSRender.render();
+    IGSSkins.mountSkinSwitch(document.getElementById('skins'), document.documentElement);
+    document.getElementById('opt-desire').onchange = (e) => IGSRender.setDesire(e.target.checked);
+    document.getElementById('shape').onclick = (e) => {
+      const b = e.target.closest('[data-shape]');
+      if (!b) return;
+      document.querySelectorAll('[data-shape]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      IGSRender.setShape(b.dataset.shape);
+    };
+    document.getElementById('replay').onclick = () => IGSRender.render();
+  </script>
+</body>
+</html>

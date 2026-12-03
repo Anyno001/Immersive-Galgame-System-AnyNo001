@@ -280,14 +280,14 @@ export function createNaiOfficialClient(deps = {}) {
                 } catch (error) {
                     if (!allowed(settings)) return stale();
                     const labels = {
-                        'image-response-unrecognized': '响应不是可识别的图片或 ZIP',
-                        'image-zip-truncated': 'ZIP 响应不完整',
-                        'image-zip-unsupported': 'ZIP 格式不受支持',
-                        'image-zip-directory-required': 'ZIP 数据描述符缺少中央目录',
-                        'image-zip-deflate-unavailable': '当前浏览器不支持 ZIP deflate 解压',
-                        'image-zip-deflate-failed': 'ZIP deflate 数据损坏或不完整',
-                        'image-zip-method-unsupported': 'ZIP 压缩方式不受支持',
-                        'image-zip-no-images': 'ZIP 响应中没有图片',
+                        'image-response-unrecognized': '返回内容不是有效的图片或压缩包',
+                        'image-zip-truncated': '图片压缩包不完整',
+                        'image-zip-unsupported': '不支持该压缩包格式',
+                        'image-zip-directory-required': '图片压缩包结构损坏（缺少文件目录）',
+                        'image-zip-deflate-unavailable': '当前浏览器不支持解压该图片压缩包',
+                        'image-zip-deflate-failed': '图片压缩包数据损坏或不完整',
+                        'image-zip-method-unsupported': '不支持该压缩包的压缩方式',
+                        'image-zip-no-images': '返回的图片压缩包内没有图片',
                     };
                     const reason = Object.hasOwn(labels, error?.reason) ? error.reason : 'nai-response-parse-failed';
                     return { ok: false, reason, status: response.status,
@@ -321,7 +321,7 @@ export function createNaiOfficialClient(deps = {}) {
 
     function precheck(settings) {
         if (!fetchImpl) return { ok: false, error: '当前环境无法发起网络请求' };
-        if (!String(settings.apiKey || '').trim()) return { ok: false, error: '请先在设置中填写 NAI Key' };
+        if (!String(settings.apiKey || '').trim()) return { ok: false, error: '请先在「API 配置 › 生图 API」填写 NAI Key' };
         return null;
     }
 
@@ -369,7 +369,7 @@ export function createNaiOfficialClient(deps = {}) {
         const settings = { ...NAI_DEFAULT_SETTINGS, ...naiSettings };
         const augmentUrl = resolveNaiAugmentEndpoint(settings.endpoint);
         const supportsEmotion = Boolean(augmentUrl);
-        if (!supportsEmotion) return { ok: false, reason: 'director-unsupported', supportsEmotion, error: 'NAI地址是自定义路径，无法推算导演工具地址；请填写域名、/v1 或以 /ai/generate-image 结尾的地址' };
+        if (!supportsEmotion) return { ok: false, reason: 'director-unsupported', supportsEmotion, error: 'NAI 地址为自定义路径，无法推算导演工具地址；请填写域名、/v1 或以 /ai/generate-image 结尾的地址' };
         const blocked = precheck(settings);
         if (blocked) return { ...blocked, supportsEmotion };
         if (request.signal?.aborted || (typeof request.shouldStart === 'function' && !request.shouldStart()))

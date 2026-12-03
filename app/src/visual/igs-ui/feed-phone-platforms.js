@@ -406,7 +406,7 @@ function wbText(doc, post) {
         richText(doc, node, post.text);
         return markDm(node, post.author, post.text);
     }
-    richText(doc, node, `${chars.slice(0, WB_FULL_KEEP).join('')}...`);
+    richText(doc, node, `${chars.slice(0, WB_FULL_KEEP).join('')}…`);
     node.appendChild(el(doc, 'span', 'igs-feed-hl igs-feed-full', '全文'));
     return markDm(node, post.author, post.text);
 }

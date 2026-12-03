@@ -5,13 +5,32 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const ERROR_TEXT = Object.freeze({
     'points-insufficient': '共享积分不足，无法开桌（余额须大于 0）',
     'points-table-open': '已有一桌麻将未结清，请先回到那一桌结算',
-    'points-settlement-pending': '有积分操作尚未确认，稍后再开桌',
-    'points-wallet-unavailable': '暂时读不到共享积分',
+    'points-settlement-pending': '有积分操作尚未确认，请稍后再试',
+    'points-wallet-unavailable': '暂时读取不到共享积分',
+    'points-table-save-failed': '牌局进度保存失败，请稍后重试',
+    'points-table-unavailable': '当前无法连接积分结算，请稍后重试',
+    'points-write-failed': '积分保存失败，请稍后重试',
+    'points-mahjong-save-conflict': '牌局积分记录发生冲突，请稍后重试',
+    'points-mahjong-evidence-invalid': '本局结算数据异常，请稍后重试',
+    'points-mahjong-invalid': '麻将积分数据无效，请稍后重试',
+    'points-hand-unfinished': '本桌尚未打完一局，无需结算积分',
+    'points-round-stale': '当前牌局已失效，无法确认积分',
+    'points-round-conflict': '积分记录发生冲突，请稍后重试',
+    'points-round-missing': '未找到本桌积分记录，请稍后重试',
+    'points-floor-missing': '当前楼层已失效，无法结算积分',
+    'points-floor-unsupported': '当前环境暂不支持写入积分记录',
+    'points-rules-unavailable': '当前麻将规则暂不支持积分结算',
+    'points-game-invalid': '麻将积分配置无效',
+    'points-intent-pending': '上一笔积分尚未记完，请稍后重试',
+    'points-table-missing': '未找到共享积分表，请先确认数据库已就绪',
+    'points-log-conflict': '积分记录冲突，请稍后重试',
+    'points-log-invalid': '积分记录格式异常',
+    'request-stale': '当前请求已过期，请稍后重试',
 });
 // 引擎在写开桌记录之前就拒绝的原因：账上没有这桌，离桌不留结算义务。
 const REFUSED_BEFORE_START = new Set(['points-insufficient', 'points-table-open', 'points-settlement-pending', 'points-rules-unavailable', 'points-game-invalid']);
 
-export const mahjongPointsErrorText = reason => ERROR_TEXT[reason] || `积分未确认：${reason}`;
+export const mahjongPointsErrorText = reason => ERROR_TEXT[reason] || '积分暂未确认，请稍后重试';
 
 export function createMahjongPointsSession({ factory, saved, evidence, terminal, persist, adapt = scmjPointsHand, changed = () => {} }) {
     const enabled = Boolean(saved?.points || saved?.version === 2 || (!saved && factory));

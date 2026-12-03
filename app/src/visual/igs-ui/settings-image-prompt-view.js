@@ -149,7 +149,7 @@ function renderImport(state) {
 
 export function renderImagePromptPanel(editor, advancedOpen = {}) {
     const view = editor?.view();
-    if (!view?.ok) return `<div class="igs-source-filter" data-image-prompt-panel>${note('写词预设读取不可用，未初始化或重置存量数据。')}<div class="igs-image-prompt-actions">${button('reload', '重新读取')}</div></div>`;
+    if (!view?.ok) return `<div class="igs-source-filter" data-image-prompt-panel>${note('无法读取生图提示词组：尚未初始化，或需重置旧数据。')}<div class="igs-image-prompt-actions">${button('reload', '重新读取')}</div></div>`;
     const { state, items, currentId } = view;
     const isOpen = key => advancedOpen['perf-' + key] === true;
     const ui = { more: { isOpen }, isOpen, collapsible: (key, label, body) => collapsible(key, label, body, isOpen(key)) };
@@ -170,8 +170,8 @@ export function renderImagePromptPanel(editor, advancedOpen = {}) {
     if (state.preset?.data.spriteScheme === 'lively')
         head += settingsField('', '演绎', segmentedInput('', state.preset.data.performance === 'expressive' ? 'expressive' : 'subtle',
             [['subtle', '现实'], ['expressive', '夸张']], '演绎', { action: act('performance') }))
-            + settingsField('', 'CG主体', segmentedInput('', state.preset.data.cgSubject === 'user' ? 'user' : 'character',
-                [['character', '角色'], ['user', 'User']], 'CG主体', { action: act('cg-subject') }))
+            + settingsField('', 'CG 主体', segmentedInput('', state.preset.data.cgSubject === 'user' ? 'user' : 'character',
+                [['character', '角色'], ['user', '玩家']], 'CG 主体', { action: act('cg-subject') }))
             + settingsField('', '补标签', segmentedInput('', state.preset.data.tagFill === true ? 'on' : 'off',
                 [['off', '关闭'], ['on', '开启']], '补标签', { action: act('tag-fill') }));
     head += `<div class="igs-settings-result${imagePromptStatusClass(state) ? ' ' + imagePromptStatusClass(state) : ''}" data-image-prompt-status role="status">${esc(imagePromptStatusText(state))}</div>`;

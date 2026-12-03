@@ -47,28 +47,28 @@ function renderStageFields(s, more) {
         + checkbox(`${P}.camera.parallax`, s.camera.parallax, '鼠标视差（电脑端）')
         + checkbox(`${P}.camera.closeUp`, s.camera.closeUp, '情绪特写')
         + checkbox(`${P}.camera.impact`, s.camera.impact, '情绪冲击推近（带音效）')
-        + checkbox(`${P}.camera.aiShots`, s.camera.aiShots, 'AI镜头指令'))
+        + checkbox(`${P}.camera.aiShots`, s.camera.aiShots, 'AI 镜头指令'))
         + (s.camera.closeUp ? renderWordListField('camera.closeUpEmotions', '特写触发情绪', s.camera.closeUpEmotions) : '')
         + (s.camera.impact ? renderWordListField('camera.impactEmotions', '冲击触发情绪', s.camera.impactEmotions) : ''));
-    const cast = featureRow(more, 'stage-cast', `${P}.stageCast.enabled`, s.stageCast.enabled, '多角色同屏（实验）', '电脑3人、手机2人', checkbox(`${P}.stageCast.alignHeads`, s.stageCast.alignHeads, '按腿对齐到底部（需抠图）')
+    const cast = featureRow(more, 'stage-cast', `${P}.stageCast.enabled`, s.stageCast.enabled, '多角色同屏（实验）', '电脑3人、手机2人', checkbox(`${P}.stageCast.alignHeads`, s.stageCast.alignHeads, '底部贴齐立绘（需透明底立绘）')
         + checkbox(`${P}.stageCast.romanceDuo`, s.stageCast.romanceDuo, '亲密演出时保留同屏角色')
         + checkbox(`${P}.stageCast.castReact`, s.stageCast.castReact, '同屏角色反应')
         + '<small class="igs-perf-item-hint">同屏角色靠近、拉开等走位，需同时开启「立绘转身与走位」</small>');
-    const turn = featureRow(more, 'sprite-turn', `${P}.stageCast.castStage`, s.stageCast.castStage, '立绘转身与走位', '单人立绘也能背对、回眸、甩头离开（不必开多角色同屏）', checkbox(`${P}.stageCast.backHint`, s.stageCast.backHint, '背影时对话框旁提示'));
+    const turn = featureRow(more, 'sprite-turn', `${P}.stageCast.castStage`, s.stageCast.castStage, '立绘转身与走位', '支持单人背对、回眸、转身离开等动作', checkbox(`${P}.stageCast.backHint`, s.stageCast.backHint, '背影时对话框旁提示'));
     const cgOn = CG_INTERLUDE_STYLES.some((id) => s.cgEntrance.styles[id]);
     const nsfwOn = s.cgEntrance.nsfw !== 'off';
-    const cgEntrance = perfItem(more, 'cg-interlude', `<button type="button" class="igs-switch${cgOn ? ' is-on' : ''}" data-action="cg-entrance-all:${cgOn ? 'off' : 'on'}" aria-pressed="${cgOn ? 'true' : 'false'}"><i></i><span>过场CG出场</span></button>`, { on: cgOn, hint: cgOn ? '勾选的效果每次随机抽' : '全不勾即关闭', detail: grid(
+    const cgEntrance = perfItem(more, 'cg-interlude', `<button type="button" class="igs-switch${cgOn ? ' is-on' : ''}" data-action="cg-entrance-all:${cgOn ? 'off' : 'on'}" aria-pressed="${cgOn ? 'true' : 'false'}"><i></i><span>过场 CG 出场</span></button>`, { on: cgOn, hint: cgOn ? '从勾选效果中随机播放' : '未勾选时关闭', detail: grid(
         CG_INTERLUDE_STYLES.map((id) => checkbox(`${P}.cgEntrance.styles.${id}`, s.cgEntrance.styles[id], CG_INTERLUDE_LABELS[id])).join('')) })
-        + perfItem(more, 'cg-nsfw', `<button type="button" class="igs-switch${nsfwOn ? ' is-on' : ''}" data-segment-path="${P}.cgEntrance.nsfw" data-segment-value="${nsfwOn ? 'off' : 'medium'}" aria-pressed="${nsfwOn ? 'true' : 'false'}"><i></i><span>NSFW模糊到清晰</span></button>`,
-            { on: nsfwOn, hint: 'CG由糊变清', detail: segmentedInput(`${P}.cgEntrance.nsfw`, s.cgEntrance.nsfw, [['fast', '快'], ['medium', '中'], ['slow', '慢']], 'NSFW模糊速度') });
+        + perfItem(more, 'cg-nsfw', `<button type="button" class="igs-switch${nsfwOn ? ' is-on' : ''}" data-segment-path="${P}.cgEntrance.nsfw" data-segment-value="${nsfwOn ? 'off' : 'medium'}" aria-pressed="${nsfwOn ? 'true' : 'false'}"><i></i><span>NSFW 渐显</span></button>`,
+            { on: nsfwOn, hint: 'CG 由模糊渐显为清晰', detail: segmentedInput(`${P}.cgEntrance.nsfw`, s.cgEntrance.nsfw, [['fast', '快'], ['medium', '中'], ['slow', '慢']], '渐显速度') });
     return { transition, tint, motion, actions, camera, cast, turn, cgEntrance };
 }
 
 function renderTextFields(textFx, clickWait, waitStage, more) {
     const tfx = featureRow(more, 'text-fx', `${P}.textFx.enabled`, textFx.enabled, '行内文字效果', '抖动、吼叫等字效');
     const glyphs = Object.entries(CLICK_WAIT_MARK_LABELS);
-    const clickWaitMark = featureRow(more, 'click-wait', `${P}.clickWaitMark.enabled`, clickWait.enabled, '提示符号', '宽屏放在句末，纵向阅读模式放在旁白段首', field(`${P}.clickWaitMark.glyph`, '符号样式', selectInput(`${P}.clickWaitMark.glyph`, clickWait.glyph, glyphs)));
-    const wait = featureRow(more, 'wait-stage', `${P}.waitStage.enabled`, waitStage.enabled, '等待过场', '等回复时轮换一句台词', grid(
+    const clickWaitMark = featureRow(more, 'click-wait', `${P}.clickWaitMark.enabled`, clickWait.enabled, '提示符号', '宽屏在句末，竖屏在旁白段首', field(`${P}.clickWaitMark.glyph`, '符号样式', selectInput(`${P}.clickWaitMark.glyph`, clickWait.glyph, glyphs)));
+    const wait = featureRow(more, 'wait-stage', `${P}.waitStage.enabled`, waitStage.enabled, '等待过场', '等待回复时轮播角色台词', grid(
         checkbox(`${P}.waitStage.voice`, waitStage.voice, '回放角色台词时带一声语气音'))
         + field(`${P}.waitStage.lineSeconds`, '每句停留', segmentedInput(`${P}.waitStage.lineSeconds`, String(waitStage.lineSeconds), [['4', '4秒'], ['6', '6秒'], ['8', '8秒'], ['12', '12秒']], '每句停留')))
         + featureRow(more, 'wait-games', `${P}.waitStage.games`, waitStage.games, '小游戏');
@@ -107,7 +107,7 @@ function renderBgmTracks(bgm, more, ownPack = '') {
     const packBlock = pack.length
         ? more('bgm-pack-tracks', `默认曲目${pack.length}首（${counts}）`, `<div class="igs-bgm-tracks">${pack.map(renderTrackRow).join('')}</div>`
             + '<button type="button" class="igs-settings-action" data-action="bgm-pack-remove">移除全部默认曲目</button>'
-            + '<div class="igs-source-filter-note">音乐来自魔王魂（maou.audio）与OpenGameArt，按各自授权再配布；曲名与作者可在地点栏的音乐按钮中查看。</div>')
+            + '<div class="igs-source-filter-note">音乐来自魔王魂（maou.audio）与 OpenGameArt，按各自授权再分发；曲名与作者可在地点栏的音乐按钮中查看。</div>')
         : '';
     const ownBlock = own.length ? `<div class="igs-bgm-tracks">${own.map(renderTrackRow).join('')}</div>` : (pack.length ? '' : '<div class="igs-scene-empty">还没有曲目</div>');
     return packBlock + ownBlock;
@@ -115,7 +115,7 @@ function renderBgmTracks(bgm, more, ownPack = '') {
 
 function renderSoundFields(bgm, ambient, ui, master, more, ownPack = '') {
     const bgmBody = featureRow(more, 'bgm', `${P}.bgm.enabled`, bgm.enabled, '背景音乐', '按情绪与地点选曲', field(`${P}.bgm.volume`, '音乐音量', rangeInput(`${P}.bgm.volume`, bgm.volume, '音乐音量'))
-        + checkbox(`${P}.bgm.moodTag`, bgm.moodTag, 'AI标注配乐情绪')
+        + checkbox(`${P}.bgm.moodTag`, bgm.moodTag, 'AI 标注配乐情绪')
         + renderBgmTracks(bgm, more)
         + grid('<button type="button" class="igs-settings-action" data-action="bgm-pack-download">下载默认曲目</button>'
             + '<button type="button" class="igs-settings-action" data-action="bgm-track-upload">上传本地音频</button>'
@@ -143,7 +143,7 @@ function renderDailyField(daily, more, worldview) {
         + checkbox(`${P}.dailyFx.vehicleLight`, daily.vehicleLight, '车窗光影')
         + checkbox(`${P}.dailyFx.bathSteam`, daily.bathSteam, '浴室水汽')
         + checkbox(`${P}.dailyFx.placeLight`, daily.placeLight, '室内窗光、水下等地点光影')
-        + checkbox(`${P}.dailyFx.photoAlbum`, daily.photoAlbum, '拍照存入CG库')));
+        + checkbox(`${P}.dailyFx.photoAlbum`, daily.photoAlbum, '拍照存入 CG 库')));
 }
 
 // 舞台调度、文字演出、日常演出与场景声音的设置片段，由「演出」页按分类重新编排；持久化路径不变。

@@ -10,7 +10,7 @@ export async function runCgConsistencyAction({ service, query, modal, signal: pa
     if (parentSignal.aborted) stop();
     try {
         const cap = service.describeConsistency?.();
-        if (!cap?.ok) return cap || { ok: false, reason: 'consistency-unavailable', error: '当前未接入角色一致性重绘' };
+        if (!cap?.ok) return cap || { ok: false, reason: 'consistency-unavailable', error: '暂不支持角色一致性重绘' };
         if (cancelled()) return { ok: true, reason: 'cancelled' };
         let confirmed = false;
         if (service.preflightConsistency) {
@@ -20,7 +20,7 @@ export async function runCgConsistencyAction({ service, query, modal, signal: pa
             if (cancelled()) return { ok: true, reason: 'cancelled' };
             if (ready.reason === 'needs-confirmation') {
                 const changes = ready.confirmations.map(c => `「${c.characterKey}」：要求「${c.requestedOutfit}」，将使用「${c.effectiveOutfit}」`).join('\n');
-                dialog = modal.confirm(`以下衣装缺少可用人物立绘，将同时改用默认立绘和衣装 DNA，可能造成服装改变：\n${changes}\n是否继续本次重绘？`);
+                dialog = modal.confirm(`以下服装缺少可用人物立绘，将同时改用默认立绘和外貌设定，可能造成服装变化：\n${changes}\n是否继续本次重绘？`);
                 confirmed = await dialog;
                 dialog = null;
                 if (!confirmed || cancelled()) return { ok: true, reason: 'cancelled' };
@@ -41,14 +41,14 @@ export async function runCgConsistencyAction({ service, query, modal, signal: pa
         if (cancelled()) return { ok: true, reason: 'cancelled' };
         if (!result?.ok) return result || { ok: false, reason: 'consistency-failed' };
         if (!candidateId || !result.dataUrl || !result.originalDataUrl) return { ok: false, reason: 'candidate-unavailable' };
-        dialog = modal.confirmImage(result.dataUrl, '对比本次原图与一致性重绘候选（尚未保存）。接受后替换当前 CG，并保留首次修改前的基线图。',
-            { okLabel: '接受', cancelLabel: '取消', originalImageUrl: result.originalDataUrl });
+        dialog = modal.confirmImage(result.dataUrl, '请对比原图与重绘预览（尚未保存）。采用后将替换当前 CG，原始版本仍会保留。',
+            { okLabel: '采用', cancelLabel: '取消', originalImageUrl: result.originalDataUrl });
         const accepted = await dialog;
         dialog = null;
         if (!accepted || cancelled()) return { ok: true, reason: 'cancelled' };
         return await service.acceptConsistency(candidateId);
     } catch {
-        return { ok: false, reason: cancelled() ? 'cancelled' : 'consistency-failed', error: '一致性重绘未确认保存，请重新读取当前 CG' };
+        return { ok: false, reason: cancelled() ? 'cancelled' : 'consistency-failed', error: '一致性重绘未保存，请重新加载当前 CG' };
     } finally {
         parentSignal.removeEventListener('abort', stop);
         signal.removeEventListener('abort', closeOwned);

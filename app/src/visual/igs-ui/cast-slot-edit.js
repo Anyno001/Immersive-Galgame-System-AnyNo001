@@ -14,11 +14,11 @@ function targetEl(overlay, entry) {
 
 function renderBar(work, selected) {
     const chips = work.map((w, i) => `<button data-cse="pick:${i}" type="button" aria-pressed="${i === selected ? 'true' : 'false'}"${i === selected ? ' class="is-on"' : ''}>${esc(w.character)}${w.speaker ? '（说话）' : ''}</button>`).join('');
-    return '<span class="igs-se-hint">拖动改站位，滚轮改这个人的高度</span>'
+    return '<span class="igs-se-hint">拖动调整站位，滚轮调整高度</span>'
         + chips
         + '<button data-cse="smaller" type="button">缩小</button>'
         + '<button data-cse="bigger" type="button">放大</button>'
-        + '<button data-cse="reset" type="button">还原自动</button>'
+        + '<button data-cse="reset" type="button">重置位置</button>'
         + '<button data-cse="single" type="button">单人位置</button>'
         + '<button data-cse="cancel" type="button">取消</button>'
         + '<button data-cse="save" class="igs-se-save" type="button">保存</button>';

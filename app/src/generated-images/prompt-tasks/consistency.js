@@ -1,18 +1,15 @@
 import { TEMPLATE_RULE } from './template.js';
 
-export const CONSISTENCY_TASK = '只制作当前 CG 的局部一致性重绘工作模板。消费本次 originalPrompt、layout、角色资料及 outputs.rows，不重新设计 CG，不选择生成点。';
+export const CONSISTENCY_TASK = '只制作当前 CG 的局部一致性重绘工作模板。依据本次 originalPrompt、layout、角色资料及 outputs.rows，不重新设计 CG，不选择生成点。';
 export const CONSISTENCY_TEMPLATE = [
     TEMPLATE_RULE,
-    '只处理本次指定工作 slot，每图按 outputs.rows 的 captionIndex、kind、characterKey、token、framing 和坐标逐项绑定。named 与同人 reference 是独立 Char、索引和 token，不是两张图；同图内部和末尾不写 ---，不输出 at。',
-    '本图尺寸取 outputs.size 的完整工作画布（含辅助参考区），与 writingRequirements.size 一致；layout.work 只是其中的局部工作区，不是输出尺寸，layout.sourceSize 也不是本图尺寸。scene_uc 必须写，可空；每个 char 后紧跟一行 char_uc，reference 也不能省略。char_uc 只写负向正文或留空，不带坐标、索引或竖线。',
-    '保姿优先：沿用原 CG 的身体位置、尺度、朝向、骨架、姿态、表情、视线、遮挡、接触、动物道具、环境光影与画风。适用动态尽量保留原措辞，省略本裁剪画外及不适用的全图描述，不猜未知位置，不搬用立绘姿势、表情或视线。',
-    '本次显式 identityMode 为 appearance_correction 时才写 identity_mode: appearance_correction；每个 named 和 reference 都写非空 meta_correction_identity，可写空的 meta_correction_uc，均为 本图索引 | 值。reference 的空衣装规则不适用于身份校正主语，不得把其主语留空。主语只写有来源且当前可见的身份支持，不复制完整身体比例，不猜未提供图片细节，不改变永久 DNA。未授权该模式时不写这些字段，只引用保存身份及所需景别。',
-    '显式校正以已选参考的可见身份和预检有效衣装为目标；保存 DNA 辅助身份，不用旧 CG 的错误身份或旧衣装锁定目标。只核对有依据且适用的角、尾翼、非人耳及标志饰品，不强补画外或遮挡部位。',
-    'named 的 meta_outfit_name 逐字使用本次 characterContext.outfit.name。outfitMode 为 template 时，meta_outfit_description 写 本图索引 |，竖线后留空；填写非空值时须与 outfit.description 逐字一致，包括尾部逗号、句号、权重和触发词。非衣装模板任务逐字使用本次说明。不重新设计或叠穿其他衣装，Char 使用本人衣装槽和动态。Scene 和 Char 与目标衣装冲突的旧描述改为本次指定衣装。',
-    'reference 使用自己的 DNA 及可选 UC 槽，不用衣装槽。自己的 meta_outfit_name 和 meta_outfit_description 各写一次 本图索引 | 空值，不复制 named 的索引或衣装。参考 Char 说明与目标为同一人物及同套有效衣装，不将参考姿态、表情、背景、光照或画风迁入工作区。',
-    '参考人物仍写 char/char_uc，不新增 reference:、reference_uc: 或独立 reference inset 行。Scene 只描述局部共同画面，不写技术分区；工作图的边框、分栏、拼贴与重复人物仅按要求放入 UC。',
-    '不输出 meta_identity、meta_signature 或 meta_dna_*，不建永久身份。尺寸、质量、UC 和用户要求在本次写词落实，画师不输出。',
-    '以下仅示范已授权 appearance_correction 且 outfitMode 为 template 的单槽完整结构，不是本轮资料：Alice 的已保存身份为黑发成年女性、有效衣装为蓝外套且已有冻结说明，所以 named 的说明字段留空引用。实际替换图号、尺寸、每个索引、token、景别、身份主语和动态；未授权校正时不写 identity_mode 或 meta_correction_*。',
+    '【绑定与画布】只处理本次指定工作 slot，按 outputs.rows 的 captionIndex、kind、characterKey、token、framing 与坐标逐项绑定；不读取剧情正文、聊天历史或世界书，不新增人物，不输出 at。named 与同人 reference 是两个独立 Char、索引与 token，同图内部与末尾不写 ---。本图 size 取 outputs.size（完整工作画布，含参考区），不取 layout.work 或 layout.sourceSize。scene_uc 与每条 char_uc（含 reference）均必填、可留空。',
+    '【保姿优先】沿用原 CG 的身体位置、尺度、朝向、骨架姿态、表情、视线、遮挡、接触、道具动物、环境光影与画风；裁剪内保留元素的动态尽量复用原措辞，仅省略画外及不适用的全图构图词，绝不将参考立绘的姿态、表情、视线、背景、光照或画风迁入工作区。',
+    '【身份校正】常规模式以已保存 DNA 为权威、参考图仅辅助核对，只修正不一致的可见身份特征（五官、发色发型、瞳色、肤色、非人特征与标志饰品），不重塑骨架比例、不输出校正字段。仅当本轮显式指定 identityMode: appearance_correction 时，输出 identity_mode: appearance_correction，并为每个 named 和 reference 各写一次非空 meta_correction_identity: 本图索引 | 英文身份特征 TAG 或简短英文主语（可选 meta_correction_uc: 本图索引 | 负面片段）；只提炼有依据且当前可见的身份特征，允许发型、脸型与目标衣装所需的必要局部轮廓变化，不复制完整身体比例，不猜参考图细节，不改永久 DNA。',
+    '【冻结衣装】named 的 meta_outfit_name 逐字照抄本次 characterContext.outfit.name。outfitMode 为 template 时，meta_outfit_description 写 `本图索引 |` 留空以引用冻结说明（若填非空值须与 outfit.description 逐字一致，含标点、权重与触发词）；非模板任务逐字照抄说明。Char 用本人衣装槽与动态；Scene/Char 中与目标衣装冲突的旧描述改为本次指定衣装，不叠穿旧装。',
+    '【参考人物】reference 使用独立 token 与输入景别（常规 portrait，显式校正 full_body），不使用衣装槽，其 meta_outfit_name 与 meta_outfit_description 均写 `本图索引 |` 空值。参考关系仅写在 reference 的 char 自然语言中，说明与目标同人同套；不输出 reference:、reference_uc: 或独立 reference inset 行。Scene 只写局部共同画面，不写技术分区；相框、描边、分栏、拼贴与重复人物仅写入 scene_uc 排除，不误删原图真实物件。',
+    '不输出 meta_identity、meta_signature 或 meta_dna_*，不建永久身份，不输出画师串。',
+    '以下仅示范已授权 appearance_correction 且 outfitMode 为 template 的单槽结构（非本轮资料，未授权时不写 identity_mode 与 meta_correction_*）：',
     'slotid: 2', 'prompt_mode: dna_template', 'identity_mode: appearance_correction',
     'outfit_mode: template', 'size: 1024x768',
     'scene: Soft window light falls across a table inside a shelter. High quality illustration.',
@@ -24,11 +21,11 @@ export const CONSISTENCY_TEMPLATE = [
     'meta_kind: 0 | named', 'meta_key: 0 | Alice', 'meta_token: 0 | r0', 'meta_frame: 0 | half_body',
     'meta_outfit_name: 0 | 蓝外套',
     'meta_outfit_description: 0 |',
-    'meta_correction_identity: 0 | An adult woman with black hair,',
+    'meta_correction_identity: 0 | 1girl, adult, 1.2::black hair::, brown eyes',
     'meta_correction_uc: 0 |',
     'meta_kind: 1 | reference', 'meta_key: 1 | Alice', 'meta_token: 1 | ref0', 'meta_frame: 1 | full_body',
     'meta_outfit_name: 1 |', 'meta_outfit_description: 1 |',
-    'meta_correction_identity: 1 | An adult woman with black hair,',
+    'meta_correction_identity: 1 | 1girl, adult, 1.2::black hair::, brown eyes',
     'meta_correction_uc: 1 |',
-    '交付前逐项对账：本轮 slot 集合；本图连续 Char 索引；named/reference 的六项绑定各一次；自身 token 与景别；reference 空衣装；临时校正授权；原图动态与可见范围不变。仅输出扁平字段，不输出推理过程。',
+    '交付前核对 slot 集合、连续 Char 索引、六项绑定、自身 token 与景别、reference 空衣装、临时校正授权及原图动态保真。只输出扁平字段，不输出推理过程。',
 ].join('\n');

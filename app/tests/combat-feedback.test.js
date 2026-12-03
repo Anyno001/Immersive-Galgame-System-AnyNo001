@@ -780,10 +780,10 @@ test('忽略诊断仅在v7发出，保留来源且不改变旧规则结算或重
         assert.deepEqual(replayed.events, [...built.events, ...ended.events]);
         const report = buildCombatReport({ combatId: 'ignored-legacy', state: { ...ended.state, outcome: 'escape' }, events: [...built.events, ...ended.events] });
         assert.equal(report.ok, true);
-        assert.equal(report.text.includes('效果未结算'), version === 7);
+        assert.equal(report.text.includes('未能生效'), version === 7);
         if (version === 7) {
-            assert.match(report.text, /诊断被动.*audit-unknown：未知算子/);
-            assert.match(report.text, /诊断被动.*offer-curse：不适用于该单位类型/);
+            assert.match(report.text, /主角的「诊断被动」未能生效/);
+            assert.doesNotMatch(report.text, /audit-unknown|offer-curse|未知算子/);
         }
     }
 });
@@ -810,11 +810,11 @@ test('能力触发与无出牌回合的忽略诊断保留来源，折叠战报�
     for (const detail of ['normal', 'brief']) {
         const report = buildCombatReport({ combatId: 'ignored-power', state, events, detail });
         assert.equal(report.ok, true);
-        assert.match(report.text, /第4–8回合：.*诊断能力.*audit-unknown：未知算子/);
+        assert.match(report.text, /第4–8回合：.*主角的「诊断能力」未能生效/);
     }
     const loneEvents = [events.find(event => event.type === 'turn-start' && event.side === 'ally'), ignored[0]];
     const lone = buildCombatReport({ combatId: 'ignored-alone', state, events: loneEvents });
-    assert.match(lone.text, /主角的「诊断能力」效果未结算/);
+    assert.match(lone.text, /主角的「诊断能力」未能生效/);
     const replayed = replayBattle(input, 7, actions);
     assert.deepEqual(replayed.state, state);
     assert.deepEqual(replayed.events, events);
@@ -1861,7 +1861,7 @@ test('Confused cost-randomized 战报按回合归档，无出手、普通与折�
     for (const turn of turns) {
         for (const action of turn.actions) {
             for (const eff of action.targets.values()) {
-                assert.equal(eff.notes.some(text => text.includes('混乱随机')), false);
+                assert.equal(eff.notes.some(text => text.includes('混乱使')), false);
             }
         }
         for (const item of turn.randomizedCosts || []) assert.equal(item.unitId, 'hero');
@@ -1871,8 +1871,8 @@ test('Confused cost-randomized 战报按回合归档，无出手、普通与折�
     for (const detail of ['normal', 'brief']) {
         const report = buildCombatReport({ combatId: `confused-${detail}`, state: finished, events: battle.events, detail });
         assert.equal(report.ok, true);
-        assert.match(report.text, /主角因混乱随机了\d+张抽牌的费用/);
-        assert.match(report.text, /第4–8回合：.*主角因混乱随机了\d+张抽牌的费用/);
+        assert.match(report.text, /主角因混乱使 \d+ 张抽牌费用错乱/);
+        assert.match(report.text, /第4–8回合：.*主角因混乱使 \d+ 张抽牌费用错乱/);
     }
     // 只有 turn-start + cost-randomized（没有任何 action）的独立回合不能被过滤丢弃，且区分不同单位不串名。
     const units = { ...battle.state.units, ally2: { id: 'ally2', name: '同伴', side: 'ally', kind: 'deck', hp: 50, maxHp: 50, alive: true } };
@@ -1884,8 +1884,8 @@ test('Confused cost-randomized 战报按回合归档，无出手、普通与折�
     ];
     const loneReport = buildCombatReport({ combatId: 'confused-lone', state: { ...finished, units }, events: loneEvents });
     assert.equal(loneReport.ok, true);
-    assert.match(loneReport.text, /主角因混乱随机了2张抽牌的费用/);
-    assert.match(loneReport.text, /同伴因混乱随机了1张抽牌的费用/);
+    assert.match(loneReport.text, /主角因混乱使 2 张抽牌费用错乱/);
+    assert.match(loneReport.text, /同伴因混乱使 1 张抽牌费用错乱/);
     battle.replay();
 });
 

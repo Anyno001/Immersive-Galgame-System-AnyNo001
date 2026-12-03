@@ -40,7 +40,7 @@ export const STAT_EXTRA_PROMPT_LABELS = Object.freeze({
     intimacy: '在场角色·未到亲密阶段时追加（NSFW）',
     intimacyForced: '在场角色·已豁免亲密门槛时追加（NSFW）',
     heroInit: '主角初始化（六维与货币，后台请求）',
-    sheetGen: 'NPC角色卡生成（后台请求）',
+    sheetGen: 'NPC 角色卡生成（后台请求）',
     backfill: '新技能补全（后台请求）',
     heroSkills: '主角技能分配（后台请求）',
     startRelations: '起始关系补填（后台请求）',
@@ -128,10 +128,10 @@ export function statsBuildStatus(build, worldview, mode = null) {
 // 技能格提示：擅长三格必选、同一技能不能占两格；起步说明按骰子分开写。
 function pickNote(errors = [], ruleset = 'coc7') {
     if (errors.includes('stats-build-pick-duplicate')) return '同一项技能只能选一次。';
-    if (errors.includes('stats-build-strong-missing')) return '擅长技能须选满3项。';
+    if (errors.includes('stats-build-strong-missing')) return '擅长技能须选满 3 项。';
     const head = ruleset === 'dnd5e'
         ? '擅长技能加全额熟练加值，比较擅长加一半（向下取整），其余技能只加属性调整值。'
-        : `擅长技能${BUILD_STRONG_VALUE}起步，比较擅长${BUILD_GOOD_VALUE}起步，其余技能按未学的基础值计算。`;
+        : `擅长技能 ${BUILD_STRONG_VALUE} 起步，比较擅长 ${BUILD_GOOD_VALUE} 起步，其余技能按未学的基础值计算。`;
     return `${head}世界观技能与剧情技能另外计算。`;
 }
 
@@ -178,7 +178,7 @@ export function renderHeroSlots(build, slots, ruleset = 'coc7') {
     const grid = BUILD_PICK_SLOTS.map((slot) => field('', label(slot), select(slot))).join('');
     const head = ruleset === 'dnd5e'
         ? '擅长技能加全额熟练加值，比较擅长加一半（向下取整）。更换技能时，原技能回到未学，新技能按该格起步。'
-        : `擅长技能${BUILD_STRONG_VALUE}起步，比较擅长${BUILD_GOOD_VALUE}起步。更换技能时，原技能回到未学，新技能按该格起步。`;
+        : `擅长技能 ${BUILD_STRONG_VALUE} 起步，比较擅长 ${BUILD_GOOD_VALUE} 起步。更换技能时，原技能回到未学，新技能按该格起步。`;
     return `<div class="igs-settings-section" data-stats-hero-slots><div class="igs-source-filter-title">擅长技能</div><div class="igs-source-filter-note">${esc(head)}</div><div class="igs-source-filter-grid">${grid}</div><div class="igs-stats-hero-actions"><button class="igs-settings-action" data-action="stats-op:hero-pick-open" type="button">手动重选擅长（覆盖当前）</button></div></div>`;
 }
 
@@ -219,7 +219,7 @@ function cocAttrChips(attrs, luck) {
 
 function cocAllocStatus(draft) {
     const c = cocAllocCheck(draft);
-    return { over: !c.ok, text: `职业点剩余${c.occLeft}／${c.occMax}，兴趣点剩余${c.hobLeft}／${c.hobMax}${c.ok ? '' : `。${c.problems.join('；')}`}` };
+    return { over: !c.ok, text: `职业点剩余 ${c.occLeft}/${c.occMax}，兴趣点剩余 ${c.hobLeft}/${c.hobMax}${c.ok ? '' : `。${c.problems.join('；')}`}` };
 }
 
 // 选职业的下拉：按类别分组，首项为自定义职业。
@@ -287,7 +287,7 @@ export function renderCocInvestigatorBlock(coc, ruleset = 'coc7', { hideTotals =
             return `<div class="igs-settings-field"><span>本职自选</span><select data-coc-pick="${i}" aria-label="${esc(label)}" title="${esc(label)}"><option value="">${esc(label)}</option>${opts}</select></div>`;
         }).join('');
         const occFields = occ
-            ? `<div class="igs-source-filter-note">职业点公式：${esc(COC_OCC_FORMULA_ITEMS.find(([k]) => k === occ.f)?.[1] || '')}；信用评级${occ.cr[0]}–${occ.cr[1]}，须用职业点或兴趣点加到这个范围内。</div>${slotFields}`
+            ? `<div class="igs-source-filter-note">职业点公式：${esc(COC_OCC_FORMULA_ITEMS.find(([k]) => k === occ.f)?.[1] || '')}；信用评级 ${occ.cr[0]}–${occ.cr[1]}，须用职业点或兴趣点加到这个范围内。</div>${slotFields}`
             : `<div class="igs-settings-field"><span>职业名</span><input type="text" maxlength="12" data-coc-field="occupation" value="${esc(draft.occupation)}"></div>`
                 + `<div class="igs-settings-field"><span>职业点公式</span><select data-coc-field="occFormula">${formulaOpts}</select></div>`
                 + (draft.occFormula === 'custom' ? `<div class="igs-settings-field"><span>职业点数</span>${numInput('data-coc-field="occPoints"', draft.occPoints, '职业点数', 3)}</div>` : '');
@@ -300,7 +300,7 @@ export function renderCocInvestigatorBlock(coc, ruleset = 'coc7', { hideTotals =
     } else if (sheet && !(draft && draft.stage === 'choose')) {
         const d = cocDerived(sheet.attrs, cocSkillTotals(sheet));
         const totals = Object.entries(cocSkillTotals(sheet));
-        const derived = `生命 ${d.hp}，魔法 ${d.mp}，理智 ${sheet.san}／${d.sanMax}，伤害加值 ${esc(d.db)}，体格 ${esc(d.build)}，移动力 ${d.mov}`;
+        const derived = `生命 ${d.hp}，魔法 ${d.mp}，理智 ${sheet.san}/${d.sanMax}，伤害加值 ${esc(d.db)}，体格 ${esc(d.build)}，移动力 ${d.mov}`;
         body = `<div class="igs-source-filter-note">${sheet.occupation ? `${esc(sheet.occupation)}，` : ''}${sheet.source === 'paste' ? '粘贴车卡' : '掷骰建档'}</div>`
             + cocAttrChips(sheet.attrs, sheet.luck)
             + `<div class="igs-source-filter-note">${derived}</div>`
@@ -334,7 +334,7 @@ export function renderCocHeroView(ruleset, coc) {
     const { sheet = null, mode = 'daily', live = null } = coc || {};
     let liveBlock = '';
     if (sheet && mode === 'investigator' && live) {
-        const cells = [statCell('理智', `${Math.round(live.san.value)}／${Math.round(live.san.max)}`), ...live.skills.map((k) => statCell(`${k.name}${k.marked ? ' ✓' : ''}`, String(Math.round(k.value))))].join('');
+        const cells = [statCell('理智', `${Math.round(live.san.value)}/${Math.round(live.san.max)}`), ...live.skills.map((k) => statCell(`${k.name}${k.marked ? ' ✓' : ''}`, String(Math.round(k.value))))].join('');
         liveBlock = `<div class="igs-settings-section igs-stats-sec" data-coc-live>${sectionHead('当前数值', `<em class="is-inline">${live.skills.length}</em>`, '✓ 表示已记成长机会')}<div class="igs-stats-hero-grid is-skills">${cells}</div></div>`;
     }
     // 调查员模式下技能看「当前数值」，档案摘要不再重复列一遍。
@@ -375,7 +375,7 @@ const MAPPING_FORMS = Object.freeze({ number: '数字', stage: '阶段名', attr
 export function renderStatsMappingFields(described, advancedOpen = () => '', { pushEnabled = false } = {}) {
     if (!pushEnabled) return '';
     let body;
-    if (!described) body = '<div class="igs-source-filter-note">没有检测到数据库插件，装好后这里会列出推送目标。</div>';
+    if (!described) body = '<div class="igs-source-filter-note">没有检测到酒馆数据库插件，安装后这里会列出推送目标。</div>';
     else if (!described.ok) body = `<div class="igs-source-filter-note">读取表格失败（${esc(described.detail || described.reason)}），暂时无法显示映射。</div>`;
     else if (!described.rows.length) body = '<div class="igs-source-filter-note">当前表格模板里没有识别到可推送的列。</div>';
     else {
@@ -400,7 +400,7 @@ export function renderStatsHeroCard(model, advancedOpen = () => '', build = null
     // 新聊天还没选擅长技能：选择区放在最前，同时提供「按人设自动生成」，确定或生成后不再显示。
     const pick = model.needsPick
         ? `<div class="igs-settings-section" data-stats-hero-pick><div class="igs-source-filter-title">选择擅长技能</div>`
-            + (Array.isArray(model.skills) && model.skills.length ? '<div class="igs-source-filter-note">确认后将用你手动选择的擅长项直接覆盖当前技能；后续 AI 回包不会覆盖你的手选项。</div>' : '')
+            + (Array.isArray(model.skills) && model.skills.length ? '<div class="igs-source-filter-note">确认后将用你手动选择的擅长项直接覆盖当前技能；后续 AI 回复不会覆盖你的手选项。</div>' : '')
             + `${renderSkillPicks(build, model.ruleset)}`
             + `<div class="igs-stats-hero-actions"><button class="igs-settings-action" data-action="stats-op:hero-pick" type="button"${pickSummary(build).ok ? '' : ' disabled'}>确定</button>`
             + `<button class="igs-settings-action" data-action="stats-op:hero-assign" type="button">按人设自动生成</button></div></div>`
@@ -512,7 +512,7 @@ function renderSkillEditor(model, advancedOpen) {
     const rows = Array.isArray(model.skillEdit) ? model.skillEdit : [];
     const known = rows.filter((r) => r.tier !== '未学' || r.story).sort((a, b) => b.value - a.value);
     const learned = known.filter((r) => r.tier !== '未学').length;
-    return `<details class="igs-settings-sub igs-settings-advanced" data-advanced="stats-skill-edit"${advancedOpen('stats-skill-edit')}><summary>编辑技能（${learned}项已学）</summary>`
+    return `<details class="igs-settings-sub igs-settings-advanced" data-advanced="stats-skill-edit"${advancedOpen('stats-skill-edit')}><summary>编辑技能（${learned} 项已学）</summary>`
         + (known.filter((r) => r.story).length >= 2 ? '<div class="igs-stats-hero-actions"><button class="igs-settings-action" data-action="stats-op:story-tidy" type="button">整理剧情技能</button></div>' : '')
         + (known.length ? known.map(skillEditRow).join('') : '<div class="igs-source-filter-note">暂无已学技能。</div>')
         + '</details>';
@@ -554,7 +554,7 @@ function sheetOps(name, hasSheet, choice = null) {
 function renderNpcPolicyBar(model) {
     const policy = model && model.npcPolicy || '';
     const note = policy === 'auto' ? '新角色出场时自动生成角色卡；切换策略不覆盖已有角色卡。'
-        : policy === 'per-npc' ? '新角色首次出场时逐个询问；暂不建档的角色按相对数值派生。'
+        : policy === 'per-npc' ? '新角色首次出场时逐个询问；暂不建档的角色按相对数值自动估算。'
         : '尚未选择本聊天 NPC 建档策略。';
     return `<div class="igs-settings-section" data-stats-npc-policy>`
         + field('', 'NPC 建档策略', segmentedInput('', policy, [['auto', '自动生成'], ['per-npc', '逐个询问']], 'NPC 建档策略', { action: 'stats-op:npc-policy' }), note)
@@ -596,26 +596,26 @@ function personEdit(name, model, drafts, lead = '', advancedOpen = () => '') {
 }
 
 // 「其他角色」：每人一张卡，人际数值在上，角色卡折叠在下。
-const COC_NPC_SOURCE = Object.freeze({ ai: 'AI生成', paste: '粘贴车卡', module: '模组导入', temp: '临时换算' });
+const COC_NPC_SOURCE = Object.freeze({ ai: 'AI 生成', paste: '粘贴车卡', module: '模组导入', temp: '临时换算' });
 
 // 调查员模式下「其他角色」的数值面板：八项属性、理智与技能；没有档时显示临时换算值并说明。
 function renderCocNpcPart(row, npc) {
     const id = esc(encodeURIComponent(row.name));
     const has = row.source !== 'temp';
-    const blocked = !npc.canGenerate ? '需要可用的辅助模型' : npc.busy ? '正在生成' : '';
+    const blocked = !npc.canGenerate ? '请先在「API配置 › 备用模型」配置好备用模型' : npc.busy ? '正在生成' : '';
     const btn = (op, label, off = '') => `<button class="igs-settings-action" data-action="stats-coc:npc-${op}:${id}" type="button"${off ? ` disabled title="${esc(off)}"` : ''}>${label}</button>`;
     const cells = [statCell('理智', String(row.san)), ...row.skills.map((k) => statCell(k.name, String(k.value)))].join('');
     return `<div class="igs-stats-sec" data-coc-npc="${esc(row.name)}">${sectionHead('调查员档', `<em class="is-inline">${esc(COC_NPC_SOURCE[row.source] || '')}${row.occupation ? ` · ${esc(row.occupation)}` : ''}</em>`)}`
         + cocAttrChips(row.attrs, row.luck)
         + `<div class="igs-stats-hero-grid is-skills">${cells}</div>`
         + (has ? '' : '<div class="igs-source-filter-note">还没有调查员档，检定时按日常数值临时换算。</div>')
-        + `<div class="igs-stats-hero-actions">${btn('paste', '粘贴车卡')}${btn('gen', 'AI生成', blocked)}${has ? btn('clear', '清除') : ''}</div></div>`;
+        + `<div class="igs-stats-hero-actions">${btn('paste', '粘贴车卡')}${btn('gen', 'AI 生成', blocked)}${has ? btn('clear', '清除') : ''}</div></div>`;
 }
 
 // 调查员模式下的页首：一句说明加批量生成入口。
 function renderCocNpcBar(npc) {
     const missing = npc.rows.filter((r) => r.inRoster && r.source === 'temp').length;
-    const blocked = !npc.canGenerate ? '需要可用的辅助模型（自动插图设置里的写词模型）' : npc.busy ? '正在生成' : !missing ? '所有角色都已有调查员档' : '';
+    const blocked = !npc.canGenerate ? '请先在「API配置 › 备用模型」配置好备用模型' : npc.busy ? '正在生成' : !missing ? '所有角色都已有调查员档' : '';
     return '<div class="igs-settings-section" data-coc-npc-bar><div class="igs-source-filter-note">调查员模式下，其他角色的检定按调查员档；没有档的角色按日常数值临时换算。</div>'
         + `<div class="igs-settings-row"><button class="igs-settings-action" data-action="stats-coc:npc-gen-all" type="button"${blocked ? ` disabled title="${esc(blocked)}"` : ''}>为缺调查员档的角色生成</button></div>`
         + (blocked && !npc.busy && missing ? `<div class="igs-source-filter-note">${esc(blocked)}</div>` : '') + '</div>';
@@ -803,12 +803,12 @@ export function buildStatsPageValues({ stats, chat = null, combatOn = false, arc
         barsFields: checkbox('bridge.stats.bars.stamina', stats.bars.stamina, '体力')
             + checkbox('bridge.stats.bars.money', stats.bars.money, '积分与剧情货币')
             + checkbox('bridge.stats.bars.stress', stats.bars.stress, '压力'),
-        traitReviewField: field('bridge.stats.traitReviewN', '特质评定间隔', segmentedInput('bridge.stats.traitReviewN', stats.traitReviewN, [[0, '关闭'], [10, '10楼'], [20, '20楼'], [30, '30楼'], [50, '50楼']], '特质评定间隔'), '每隔这么多楼按最近出场的角色评定一次特质；重伤、背叛、恋情结束等大事件随时评定。'),
+        traitReviewField: field('bridge.stats.traitReviewN', '特质评定间隔', segmentedInput('bridge.stats.traitReviewN', stats.traitReviewN, [[0, '关闭'], [10, '10 楼'], [20, '20 楼'], [30, '30 楼'], [50, '50 楼']], '特质评定间隔'), '每隔这么多楼按最近出场的角色评定一次特质；重伤、背叛、恋情结束等大事件随时评定。'),
         sheetGenField: field('bridge.stats.sheetGen', '新角色出场时', segmentedInput('bridge.stats.sheetGen', stats.sheetGen, [['auto', '自动生成'], ['prompt', '提醒'], ['off', '不生成']], '新角色出场时')),
         statsMoreOpen: advancedOpen('stats-more'),
         dateRegexField: captureRegexField('bridge.stats.dateRegex', '日期标签', stats.dateRegex, 'date', '填写后按日期变化过天。'),
         timeRegexField: captureRegexField('bridge.stats.timeRegex', '时间标签', stats.timeRegex, 'time', '用于判断夜转晨与熬夜。'),
-        pushField: checkbox('bridge.stats.push.enabled', stats.push.enabled, '同步到数据库表格（需要数据库插件）'),
+        pushField: checkbox('bridge.stats.push.enabled', stats.push.enabled, '同步到数据库表格（需要酒馆数据库插件）'),
         get statsMappingFields() { return renderStatsMappingFields(stats.push.enabled ? mappings : null, advancedOpen, { pushEnabled: stats.push.enabled }); },
         get statsPromptFields() { return renderStatsPromptFields(stats, advancedOpen); },
         get statsArchiveFields() { return renderStatsArchive(archive, advancedOpen, { logByRole: advancedOpen('stats-log-by-role') !== '' }); },

@@ -7,6 +7,7 @@ import { readLive2dConfig } from './live2d-config.js';
 import { renderLive2dLibrary } from './live2d-panel.js';
 // 设置器的快照与各页 HTML：只读草稿和异步状态生成标记，不碰 DOM；挂载、事件和保存在 settings-host.js。
 import { DIALOG_SKIN_MERMAID, MERMAID_TONES, normalizeMermaidAccent, normalizeMermaidTone } from './dialog-theme-mermaid.js';
+import { DIALOG_SKIN_FOLIO, FOLIO_ACCENTS, FOLIO_TONES, normalizeFolioAccent, normalizeFolioTone } from './dialog-theme-folio.js';
 import { buildIgsTextPayload, normalizeSourceFilter, normalizeVirtualRegex } from '../../scene/message-source.js';
 import { dropConfirmedOutfitReview, loadOutfitReview } from '../../scene/outfit-review-store.js';
 import { assetOwnerKey, assetShadowsGlobal, draftEffectiveAssets, effectiveSceneAssets, rememberAssetScope } from '../../scene/asset-scope.js';
@@ -196,7 +197,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             const listed = tableRead ? listStatusHudTables(tableRead) : { ok: false, reason: 'missing-api', tables: [] };
             const autoTables = statusHud.tablesMode === 'auto';
             const pickedTables = autoTables ? resolveStatusHudPicks(statusHud, tableRead) : statusHud.tables;
-            const tableNote = !listed.ok ? '数据库插件未就绪' : autoTables ? '自动识别带角色名的数值表与关系表，点选任一表格即改为手动选择。' : '';
+            const tableNote = !listed.ok ? '酒馆数据库插件未就绪' : autoTables ? '自动识别带角色名的数值表与关系表，点选任一表格即改为手动选择。' : '';
             const tablesFold = `<details class="igs-settings-sub igs-settings-advanced" data-advanced="status-hud-tables"${isOpenKey('status-hud-tables') ? ' open' : ''}><summary>高级：读取的表格</summary>`
                 + field('readerSettings.statusHud.tablesMode', '选择方式', segmentedInput('readerSettings.statusHud.tablesMode', statusHud.tablesMode, [['auto', '自动识别'], ['manual', '手动选择']], '选择方式'))
                 + tableMultiSelect('readerSettings.statusHud.tables', pickedTables, listed.tables, { note: tableNote, emptyText: autoTables && listed.tables.length ? '未识别到角色数值表' : undefined })
@@ -206,7 +207,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 '<div class="igs-settings-sub">',
                 checkbox('readerSettings.statusHud.showEmotion', statusHud.showEmotion, '显示情绪标签'),
                 checkbox('readerSettings.statusHud.showLocation', statusHud.showLocation, '显示地点栏（仅旁白）'),
-                statusHud.showLocation ? `<div class="igs-settings-sub">${checkbox('readerSettings.statusHud.showLocationDetails', statusHud.showLocationDetails, '显示更多的场景信息')}</div>` : '',
+                statusHud.showLocation ? `<div class="igs-settings-sub">${checkbox('readerSettings.statusHud.showLocationDetails', statusHud.showLocationDetails, '显示详细场景信息')}</div>` : '',
                 '<div class="igs-source-filter-grid">',
                 field('readerSettings.statusHud.size', '状态栏大小', segmentedInput('readerSettings.statusHud.size', statusHud.size, [['small', '小'], ['medium', '中'], ['large', '大']], '状态栏大小')),
                 // 头像圆角、背景、配色直接摊开，不再收进「高级」。
@@ -217,7 +218,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 renderStatusHudPositionField(statusHud, statusHudPositionDevice(asyncState, win), isStatusHudPhone(win) ? 'mobile' : 'pc'),
                 '<div class="igs-source-filter-grid">',
                 field('readerSettings.statusHud.background', '状态栏背景', segmentedInput('readerSettings.statusHud.background', statusHud.background, [['none', '无背景'], ['dialog', '跟随对话框']], '状态栏背景')),
-                field('readerSettings.statusHud.barColor', 'HUD条配色', segmentedInput('readerSettings.statusHud.barColor', statusHud.barColor, [['color', '彩色'], ['grayscale', '灰白']], 'HUD条配色')),
+                field('readerSettings.statusHud.barColor', 'HUD 条配色', segmentedInput('readerSettings.statusHud.barColor', statusHud.barColor, [['color', '彩色'], ['grayscale', '灰白']], 'HUD 条配色')),
                 '</div>',
                 renderStatusHudEntryToggles(STATUS_HUD_ENTRY_ITEMS, statusHud.hiddenEntries, isOpenKey('status-hud-entries')),
                 tablesFold,
@@ -260,12 +261,12 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                         combatFields: field(`${p}.kind`, '对决类型', segmentedInput(`${p}.kind`, cx.kind, Object.entries(COMBAT_KIND_LABELS), '对决类型'))
                             + field(`${p}.skin`, '面板皮肤', selectInput(`${p}.skin`, cx.skin, COMBAT_PANEL_SKINS.map((k) => [k, COMBAT_PANEL_SKIN_LABELS[k]]))),
                         combatPaceFields: (fight ? field(`${p}.frequency`, '战斗频率', segmentedInput(`${p}.frequency`, cx.frequency, COMBAT_FREQUENCIES.map((k) => [k, COMBAT_FREQUENCY_LABELS[k]]), '战斗频率'))
-                            + field(`${p}.cooldownFloors`, '战斗间隔', selectInput(`${p}.cooldownFloors`, cx.cooldownFloors, COMBAT_COOLDOWN_CHOICES.map((n) => [n, n ? `${n}楼` : '不限']))) : '')
+                            + field(`${p}.cooldownFloors`, '战斗间隔', selectInput(`${p}.cooldownFloors`, cx.cooldownFloors, COMBAT_COOLDOWN_CHOICES.map((n) => [n, n ? `${n} 楼` : '不限']))) : '')
                             + (daily ? field(`${p}.daily.frequency`, '挑战频率', segmentedInput(`${p}.daily.frequency`, cx.daily.frequency, COMBAT_FREQUENCIES.map((k) => [k, COMBAT_FREQUENCY_LABELS[k]]), '挑战频率'))
-                            + field(`${p}.daily.cooldownFloors`, '挑战间隔', selectInput(`${p}.daily.cooldownFloors`, cx.daily.cooldownFloors, DAILY_COOLDOWN_CHOICES.map((n) => [n, n ? `${n}楼` : '不限']))) : ''),
+                            + field(`${p}.daily.cooldownFloors`, '挑战间隔', selectInput(`${p}.daily.cooldownFloors`, cx.daily.cooldownFloors, DAILY_COOLDOWN_CHOICES.map((n) => [n, n ? `${n} 楼` : '不限']))) : ''),
                         combatRuleFields: field(`${p}.difficulty`, '难度', selectInput(`${p}.difficulty`, cx.difficulty, COMBAT_DIFFICULTY_KEYS.map((k) => [k, COMBAT_RULES.difficulty[k].label])))
                             + field(`${p}.reportDetail`, '战报详略', segmentedInput(`${p}.reportDetail`, cx.reportDetail, [['brief', '简略'], ['normal', '标准']], '战报详略'))
-                            + (daily ? field(`${p}.daily.perDay`, '每日挑战次数', selectInput(`${p}.daily.perDay`, cx.daily.perDay, [1, 2, 3, 4, 5, 0].map((n) => [n, n ? `${n}次` : '不限'])))
+                            + (daily ? field(`${p}.daily.perDay`, '每日挑战次数', selectInput(`${p}.daily.perDay`, cx.daily.perDay, [1, 2, 3, 4, 5, 0].map((n) => [n, n ? `${n} 次` : '不限'])))
                             + field(`${p}.daily.stake`, '挑战失败代价', segmentedInput(`${p}.daily.stake`, cx.daily.stake, DAILY_STAKES.map((k) => [k, DAILY_STAKE_LABELS[k]]), '挑战失败代价')) : ''),
                         combatRuleSwitches: daily ? `<div class="igs-source-filter-grid">${checkbox(`${p}.daily.allowEscape`, cx.daily.allowEscape, '挑战允许放弃')}</div>` : '',
                         combatIntimateFields: field(`${p}.intimate.position`, '我的位置', segmentedInput(`${p}.intimate.position`, cx.intimate.position, INTIMATE_POSITIONS.map((k) => [k, INTIMATE_POSITION_LABELS[k]]), '我的位置')),
@@ -279,7 +280,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 combatRulePromptField: `<div class="igs-settings-section" data-combat-rule-prompt>`
                     + field(`${p}.rulePrompt`, '战斗规则提示词', textareaInput(`${p}.rulePrompt`, cx.rulePrompt || defaultCombatRuleText(reader), ''))
                     + `<div class="igs-settings-row"><button class="igs-settings-action" data-action="combat-rule-prompt-reset" type="button"${cx.rulePrompt ? '' : ' disabled'}>恢复默认</button></div>`
-                    + (cx.rulePrompt && String(((draft.bridge || {}).stats || {}).prompts?.combat || '').trim() ? '<div class="igs-source-filter-note">数值系统的战斗提示词已自定义，当前由其接管，此处的文本不生效。</div>' : '')
+                    + (cx.rulePrompt && String(((draft.bridge || {}).stats || {}).prompts?.combat || '').trim() ? '<div class="igs-source-filter-note">数值系统的战斗提示词已自定义，此处设置暂不生效。</div>' : '')
                     + '</div>',
                 combatAtlasField: renderCombatEnemyAtlasField((() => { try { return ensureEnemyAtlas(); } catch (error) { return null; } })()),
                 combatEnemySpritesField: idx ? '' : (() => {
@@ -363,7 +364,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 originPauseHidden: hiddenAttr(!chatReady || chat.paused),
                 originFreqField: intField('freq', '任务频率（回合）', 1, 10, '每隔几回合最多派发一个任务'),
                 originTaskSourceField: field('bridge.origin.taskSource', '任务来源', selectInput('bridge.origin.taskSource', origin.taskSource, [['auto', '自动'], ['direction', '按指定方向'], ['manual', '只手写']])),
-                originLimitMinField: intField('limitMin', '时限下限（回合）', 0, 99, '上限为0时任务不设时限'),
+                originLimitMinField: intField('limitMin', '时限下限（回合）', 0, 99, '上限为 0 时任务不设时限'),
                 originLimitMaxField: intField('limitMax', '时限上限（回合）', 0, 99),
                 originBlockField: checkbox('bridge.origin.blockWhenUnfinished', origin.blockWhenUnfinished, '上一个主线或支线未完成时不派发新任务'),
                 originPunishField: checkbox('bridge.origin.punishEvent', origin.punishEvent, '任务失败时触发剧情惩罚事件'),
@@ -385,10 +386,10 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 originChatToStoryField: checkbox('bridge.origin.chatToStory', origin.chatToStory, '宿主与系统的对话结果写入剧情'),
                 originRouteField: field('bridge.origin.route', '系统请求', selectInput('bridge.origin.route', origin.route, [['tavern', '跟随酒馆当前连接'], ['llm', '使用备用模型']])),
                 originModelField: field('bridge.origin.llmProfile', '备用模型预设', selectInput('bridge.origin.llmProfile', origin.llmProfile, originProfileChoices(origin.llmProfile))),
-                originRouteNote: esc(origin.route === 'llm' && !origin.llmProfile && llmSource !== 'openai' ? '「备用模型」页的来源为酒馆当前API，系统请求仍跟随酒馆当前连接。' : '派发任务、刷新商城与奖池、系统对话与私聊都按这里的分配发送请求；预设在「备用模型」页存取。'),
+                originRouteNote: esc(origin.route === 'llm' && !origin.llmProfile && llmSource !== 'openai' ? '「备用模型」页的来源为酒馆当前 API，系统请求仍跟随酒馆当前连接。' : '派发任务、刷新商城与奖池、系统对话与私聊都按这里的分配发送请求；预设在「备用模型」页存取。'),
                 originModelHidden: hiddenAttr(origin.route !== 'llm'),
                 originLegacyHidden: hiddenAttr(!(chatReady && chat.legacy)),
-                originKeepFloorsField: intField('keepFloors', '保留楼数', 0, 9999, '0表示全部保留'),
+                originKeepFloorsField: intField('keepFloors', '保留楼数', 0, 9999, '0 表示全部保留'),
                 originCredit: `${esc(ORIGIN_CREDIT)}　<a class="igs-origin-credit-link" href="${esc(ORIGIN_REPO_URL)}" target="_blank" rel="noopener noreferrer">${esc(ORIGIN_REPO_URL)}</a>`,
             };
         });
@@ -396,7 +397,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
         const parseValues = memo(() => ({
                 advancedFilterOpen: advancedOpen('source-filter'),
                 // 解析出错时的应急项：强行指定这一楼的图片数量，多截少补。
-            imageCountField: field('readerSettings.imageCountOverride', '检测图像数量', selectInput('readerSettings.imageCountOverride', reader.imageCountOverride === null ? 'null' : reader.imageCountOverride, [['null', '自动']].concat(Array.from({ length: 20 }, (_, index) => [index + 1, `${index + 1}张`])))),
+            imageCountField: field('readerSettings.imageCountOverride', '检测图像数量', selectInput('readerSettings.imageCountOverride', reader.imageCountOverride === null ? 'null' : reader.imageCountOverride, [['null', '自动']].concat(Array.from({ length: 20 }, (_, index) => [index + 1, `${index + 1} 张`])))),
                 advancedRegexOpen: advancedOpen('virtual-regex'),
                 advancedBodyFormatOpen: advancedOpen('body-format'),
                 resetBasicSourceFilter: renderSectionResetButton('basic-source-filter'),
@@ -405,20 +406,20 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 // 低频设置：平时整块收成一行，摘要只说开没开。
                 filterBrief: sourceFilter.enabled ? '已启用' : '未启用',
                 regexBrief: bridge.virtualRegex.enabled ? '已启用' : '未启用',
-                filterOptionToggles: checkbox('bridge.sourceFilter.stripHtmlComments', sourceFilter.stripHtmlComments, '排除HTML注释')
+                filterOptionToggles: checkbox('bridge.sourceFilter.stripHtmlComments', sourceFilter.stripHtmlComments, '排除 HTML 注释')
                     + checkbox(
                         'bridge.sourceFilter.allowUntaggedFallback',
                         sourceFilter.allowUntaggedFallback,
-                        '正文保留标签为空时读取清洗全文',
+                        '正文保留标签为空时读取全部正文',
                     ),
                 textIncludeField: field('bridge.sourceFilter.textIncludeTags', '正文保留标签', textareaInput('bridge.sourceFilter.textIncludeTags', sourceFilter.textIncludeTags, 'content')),
                 textExcludeField: field('bridge.sourceFilter.textExcludeTags', '正文排除标签', textareaInput('bridge.sourceFilter.textExcludeTags', sourceFilter.textExcludeTags)),
-                htmlCardField: field('bridge.sourceFilter.htmlCardTags', 'HTML卡片标签（整块单独成页渲染）', textareaInput('bridge.sourceFilter.htmlCardTags', sourceFilter.htmlCardTags, 'htm1fenge')),
+                htmlCardField: field('bridge.sourceFilter.htmlCardTags', 'HTML 卡片标签（整块单独成页渲染）', textareaInput('bridge.sourceFilter.htmlCardTags', sourceFilter.htmlCardTags, 'htm1fenge')),
                 imageIncludeField: field('bridge.sourceFilter.imageIncludeTags', '图片保留标签', textareaInput('bridge.sourceFilter.imageIncludeTags', sourceFilter.imageIncludeTags, 'image&#10;text_to_image')),
                 regexToggle: checkbox('bridge.virtualRegex.enabled', bridge.virtualRegex.enabled, '启用正文格式化'),
                 regexHidden: hiddenAttr(!bridge.virtualRegex.enabled),
                 regexPatternField: field('bridge.virtualRegex.pattern', '查找表达式', textareaInput('bridge.virtualRegex.pattern', bridge.virtualRegex.pattern, '^@bubble:([^|\\n]+)\\|[^|\\n]*\\|\\[?([^\\n]*?)\\]?$')),
-                regexFlagsField: field('bridge.virtualRegex.flags', 'flags', textInput('bridge.virtualRegex.flags', bridge.virtualRegex.flags, 'i')),
+                regexFlagsField: field('bridge.virtualRegex.flags', '匹配标记（如 i、g）', textInput('bridge.virtualRegex.flags', bridge.virtualRegex.flags, 'i')),
                 regexReplacementField: field('bridge.virtualRegex.replacement', '替换文本', textareaInput('bridge.virtualRegex.replacement', bridge.virtualRegex.replacement, '[$1]：$2')),
                 regexExtraRules: (() => {
                     const rules = Array.isArray(bridge.virtualRegex.rules) ? bridge.virtualRegex.rules : [];
@@ -428,7 +429,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                             <div class="igs-settings-row"><strong>追加规则 ${index + 1}</strong><button class="igs-settings-action" data-action="remove-virtual-regex:${index}" type="button">删除</button></div>
                             <div class="igs-source-filter-grid">
                                 ${field(`bridge.virtualRegex.rules.${index}.pattern`, '查找表达式', textareaInput(`bridge.virtualRegex.rules.${index}.pattern`, rule.pattern, '输入正则表达式'))}
-                                ${field(`bridge.virtualRegex.rules.${index}.flags`, 'flags', textInput(`bridge.virtualRegex.rules.${index}.flags`, rule.flags, 'i'))}
+                                ${field(`bridge.virtualRegex.rules.${index}.flags`, '匹配标记（如 i、g）', textInput(`bridge.virtualRegex.rules.${index}.flags`, rule.flags, 'i'))}
                                 <div class="igs-settings-full">${field(`bridge.virtualRegex.rules.${index}.replacement`, '替换文本', textareaInput(`bridge.virtualRegex.rules.${index}.replacement`, rule.replacement, '输入替换文本'))}</div>
                             </div>
                         </div>`).join('')}
@@ -454,7 +455,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             const autoTextarea = (path, value, placeholder) => `<textarea data-path="${esc(path)}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>`;
             const logSettings = normalizeImageJobLogSettings(bridge.imageJobLog);
             const imageFields = {
-                imageLogRetainDaysField: field('bridge.imageJobLog.retainDays', '保留天数（0不限）', numberInput('bridge.imageJobLog.retainDays', logSettings.retainDays, 0, 30)),
+                imageLogRetainDaysField: field('bridge.imageJobLog.retainDays', '保留天数（0 不限）', numberInput('bridge.imageJobLog.retainDays', logSettings.retainDays, 0, 30)),
                 imageLogMaxEntriesField: field('bridge.imageJobLog.maxEntries', '最多保留条数', numberInput('bridge.imageJobLog.maxEntries', logSettings.maxEntries, 50, 1000)),
                 advancedImageLogOpen: advancedOpen('image-log-retain'),
                 imageLogStatus: esc(asyncState.imageLogStatus || ''),
@@ -464,7 +465,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 imagePromptCaptureStatus: esc(asyncState.imagePromptCaptureStatus || ''),
                 imagePromptCaptureList: page === 'logs' && !idx ? renderPromptCaptureList() : '',
                 imageCacheCountField: field('bridge.imageCache.maxCount', '本地缓存张数', numberInput('bridge.imageCache.maxCount', normalizeImageCacheCount(bridge.imageCache && bridge.imageCache.maxCount), 1, 2000)),
-                imageCompressionField: checkbox('bridge.imageCache.compressDisplay', bridge.imageCache?.compressDisplay !== false, '压缩显示图片（WebP）'),
+                imageCompressionField: checkbox('bridge.imageCache.compressDisplay', bridge.imageCache?.compressDisplay !== false, '压缩预览图（WebP）'),
                 ttsCacheField: field('readerSettings.tts.cacheMax', '朗读缓存保留条数', numberInput('readerSettings.tts.cacheMax', normalizeTtsSettings(reader && reader.tts).cacheMax, 0, TTS_CACHE_LIMIT)),
                 ttsCacheStatus: esc(asyncState.ttsCacheStatus || ''),
                 imageCacheStatus: esc(asyncState.imageCacheStatus || ''),
@@ -472,7 +473,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 imageCgList: page === 'cglib' && !idx ? renderImageCgList() : '',
                 imageCgOldestFirst: String(Boolean(asyncState.imageCg && asyncState.imageCg.state.filters.oldestFirst)),
                 imageCgOrderLabel: asyncState.imageCg && asyncState.imageCg.state.filters.oldestFirst ? '最早在前' : '最新在前',
-                imageSourceField: field('bridge.imageApi.mode', '图像来源', segmentedInput('bridge.imageApi.mode', sourceMode, [['nai', 'IGS内置NAI'], ['dbgen', '数据库生图插件'], ['extension', '智绘姬'], ['baibai', '柏宝绘']], '图像来源')),
+                imageSourceField: field('bridge.imageApi.mode', '图像来源', segmentedInput('bridge.imageApi.mode', sourceMode, [['nai', 'IGS 内置 NAI'], ['dbgen', '数据库生图插件'], ['extension', '智绘姬'], ['baibai', '柏宝绘']], '图像来源')),
                 imageContentNote: contentNotes[sourceMode] ? `<div class="igs-source-filter-note">${esc(contentNotes[sourceMode])}</div>` : '',
                 sourceNaiHidden: hiddenAttr(sourceMode !== 'nai'),
                 sourceBuiltinHidden: hiddenAttr(sourceMode !== 'nai'),
@@ -481,12 +482,12 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 sourceExternalHidden: hiddenAttr(sourceMode === 'nai'),
                 spriteMatteColorField: !isMatteUnlocked() ? '' : field('bridge.imageApi.spriteMatteColor', '抠图底色', segmentedInput('bridge.imageApi.spriteMatteColor',
                     imageApi.spriteMatteColor || 'auto', [['auto', '自动'], ['white', '白底'], ['grey', '灰底'], ['green', '绿底'], ['purple', '紫底']], '抠图底色'),
-                    '立绘与物品图未出透明底时按此底色出图后抠除，角色主色与底色相近时可更换。自动：内置NAI与数据库生图用白底，其余用浅灰底。'),
+                    '立绘与物品图未出透明底时，会先按此底色出图再抠除；若角色主色与底色相近，可更换其他底色。自动模式：内置 NAI 与数据库生图默认白底，其余来源默认浅灰底。'),
                 autoMatteField: !isMatteUnlocked() ? '' : checkbox('bridge.imageApi.autoMatte', imageApi.autoMatte !== false, '自动抠图（关闭后保留原图底色）'),
                 directorEmotionField: field('bridge.autoIllustration.nai.expressionRoute', '表情差分方式', segmentedInput('bridge.autoIllustration.nai.expressionRoute',
                     auto.nai.expressionRoute, [['full', '整张生成'], ['face', '只改脸部'], ['director', '导演工具']], '表情差分方式'),
-                    '只改脸部：其余像素与默认立绘一致，与剧情CG局部重绘共用下方强度与模型。导演工具：需官方NAI或支持该接口的中转。'),
-                externalSpriteDnaField: checkbox('bridge.imageApi.externalSpriteDna', imageApi.externalSpriteDna === true, '外部生图前补齐角色 DNA'),
+                    '只改脸部：其余像素与默认立绘一致，与剧情 CG 局部重绘共用下方强度与模型。导演工具：需官方 NAI 或支持该接口的中转。'),
+                externalSpriteDnaField: checkbox('bridge.imageApi.externalSpriteDna', imageApi.externalSpriteDna === true, '外部生图前补齐外貌设定（DNA）'),
                 naiSpriteTransparentField: checkbox('bridge.imageApi.naiSpriteTransparent', imageApi.naiSpriteTransparent !== false, '立绘透明底'),
                 dbgenSpriteTransparentField: checkbox('bridge.imageApi.dbgenSpriteTransparent', imageApi.dbgenSpriteTransparent !== false, '立绘透明底（V4.5 请关闭）'),
                 advancedNaiOpen: advancedOpen('nai'),
@@ -502,36 +503,36 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 pollAttemptsField: field('bridge.imageApi.pollAttempts', '等待新图：查询次数', numberInput('bridge.imageApi.pollAttempts', imageApi.pollAttempts, 1, 240)),
                 imageTestActionLabel: sourceMode === 'extension' ? '检测智绘姬' : (sourceMode === 'dbgen' ? '测试生成' : '测试生成'),
                 imageTestHelp: esc(asyncState.imageResult || ''),
-                autoNsfwField: checkbox('bridge.autoIllustration.nsfwEnabled', auto.nsfwEnabled, 'NSFW自动生图'),
+                autoNsfwField: checkbox('bridge.autoIllustration.nsfwEnabled', auto.nsfwEnabled, 'NSFW 自动生图'),
                 autoNsfwHidden: hiddenAttr(!auto.nsfwEnabled),
-                autoNsfwCountField: field('bridge.autoIllustration.nsfwCount', '每层张数', numberInput('bridge.autoIllustration.nsfwCount', auto.nsfwCount, 1, NSFW_COUNT_MAX)),
-                autoInterludeField: checkbox('bridge.autoIllustration.interludeEnabled', auto.interludeEnabled, '过场CG'),
+                autoNsfwCountField: field('bridge.autoIllustration.nsfwCount', '每楼张数', numberInput('bridge.autoIllustration.nsfwCount', auto.nsfwCount, 1, NSFW_COUNT_MAX)),
+                autoInterludeField: checkbox('bridge.autoIllustration.interludeEnabled', auto.interludeEnabled, '过场 CG'),
                 autoInterludeHidden: hiddenAttr(!auto.interludeEnabled),
                 autoBackfillField: checkbox('bridge.autoIllustration.backfillOldFloors', auto.backfillOldFloors, '阅读旧楼层时补全插图'),
                 autoInterludeProbabilityField: field('bridge.autoIllustration.interludeProbability', '触发概率 %', numberInput('bridge.autoIllustration.interludeProbability', auto.interludeProbability, 0, 100)),
-                autoInterludeMaxField: field('bridge.autoIllustration.interludeMaxCount', '每层最多张数', numberInput('bridge.autoIllustration.interludeMaxCount', auto.interludeMaxCount, 1, 16)),
+                autoInterludeMaxField: field('bridge.autoIllustration.interludeMaxCount', '每楼最多张数', numberInput('bridge.autoIllustration.interludeMaxCount', auto.interludeMaxCount, 1, 16)),
                 autoAssetSpriteField: checkbox('bridge.autoIllustration.assets.spriteEnabled', auto.assets.spriteEnabled, '自动生成角色立绘'),
-                autoOutfitField: checkbox('bridge.autoIllustration.assets.outfitAutoGenerate', auto.assets.outfitAutoGenerate, '新衣装自动入库并生成立绘'),
+                autoOutfitField: checkbox('bridge.autoIllustration.assets.outfitAutoGenerate', auto.assets.outfitAutoGenerate, '新服装自动入库并生成立绘'),
                 autoAssetBackgroundField: checkbox('bridge.autoIllustration.assets.backgroundEnabled', auto.assets.backgroundEnabled, '自动生成场景背景'),
                 autoAssetDayFirstField: checkbox('bridge.autoIllustration.assets.dayFirst', auto.assets.dayFirst, '非白天先画白天再差分'),
-                autoAssetMaxField: field('bridge.autoIllustration.assets.maxPerFloor', '每层最多素材数', numberInput('bridge.autoIllustration.assets.maxPerFloor', auto.assets.maxPerFloor, 1, 16)),
+                autoAssetMaxField: field('bridge.autoIllustration.assets.maxPerFloor', '每楼最多素材数', numberInput('bridge.autoIllustration.assets.maxPerFloor', auto.assets.maxPerFloor, 1, 16)),
                 autoAssetSpriteSizeField: field('bridge.autoIllustration.assets.spriteSize', '立绘尺寸', textInput('bridge.autoIllustration.assets.spriteSize', auto.assets.spriteSize, '832x1216')),
                 autoAssetBackgroundSizeField: field('bridge.autoIllustration.assets.backgroundSize', '背景尺寸', textInput('bridge.autoIllustration.assets.backgroundSize', auto.assets.backgroundSize, '1216x832')),
-                autoCgSizeField: field('bridge.autoIllustration.assets.cgSize', 'CG尺寸', textInput('bridge.autoIllustration.assets.cgSize', auto.assets.cgSize, '留空自动适配')),
+                autoCgSizeField: field('bridge.autoIllustration.assets.cgSize', 'CG 尺寸', textInput('bridge.autoIllustration.assets.cgSize', auto.assets.cgSize, '留空自动适配')),
                 autoAssetBackgroundTemplateField: field('bridge.autoIllustration.assets.templates.background', '场景正向提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.background', auto.assets.templates.background, '必须包含 {tags}')),
-                autoAssetBackgroundNegativeTemplateField: field('bridge.autoIllustration.assets.templates.backgroundNegative', '场景负面提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.backgroundNegative', auto.assets.templates.backgroundNegative, '不希望场景出现的tag')),
+                autoAssetBackgroundNegativeTemplateField: field('bridge.autoIllustration.assets.templates.backgroundNegative', '场景负面提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.backgroundNegative', auto.assets.templates.backgroundNegative, '不希望场景出现的 tag')),
                 autoAssetSpriteTemplateField: field('bridge.autoIllustration.assets.templates.sprite', '人物正向提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.sprite', auto.assets.templates.sprite, '必须包含 {tags}')),
-                autoAssetSpriteNegativeTemplateField: field('bridge.autoIllustration.assets.templates.spriteNegative', '人物负面提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.spriteNegative', auto.assets.templates.spriteNegative, '不希望人物立绘出现的tag')),
-                autoAssetNsfwExtraField: field('bridge.autoIllustration.assets.templates.nsfwExtra', 'NSFW附加提示词', autoTextarea('bridge.autoIllustration.assets.templates.nsfwExtra', auto.assets.templates.nsfwExtra, 'NSFW被拒后重试时追加的提示词')),
+                autoAssetSpriteNegativeTemplateField: field('bridge.autoIllustration.assets.templates.spriteNegative', '人物负面提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.spriteNegative', auto.assets.templates.spriteNegative, '不希望人物立绘出现的 tag')),
+                autoAssetNsfwExtraField: field('bridge.autoIllustration.assets.templates.nsfwExtra', 'NSFW 附加提示词', autoTextarea('bridge.autoIllustration.assets.templates.nsfwExtra', auto.assets.templates.nsfwExtra, 'NSFW 被拒后重试时追加的提示词')),
                 autoLlmWarn: esc(llmReady.error),
                 autoLlmWarnHidden: hiddenAttr(llmReady.ok),
                 // 物品图：独立开关（默认关闭，关闭时不读表、不联网）；背包格子图标是用户显示偏好。
                 itemImageFields: checkbox('bridge.itemImages.enabled', normalizeItemImageSettings(bridge.itemImages).enabled, '自动生成物品图')
                     + field('bridge.itemImages.inventoryIcon', '背包格子图标', selectInput('bridge.itemImages.inventoryIcon', normalizeItemImageSettings(bridge.itemImages).inventoryIcon, [['image', '图片'], ['svg', '矢量图标']])),
                 autoLlmApiHidden: hiddenAttr(openaiDisabled),
-                autoLlmSourceField: field('bridge.autoIllustration.llm.source', '来源', selectInput('bridge.autoIllustration.llm.source', auto.llm.source, [['tavern', '酒馆当前API'], ['openai', '独立API']])),
+                autoLlmSourceField: field('bridge.autoIllustration.llm.source', '来源', selectInput('bridge.autoIllustration.llm.source', auto.llm.source, [['tavern', '酒馆当前 API'], ['openai', '独立 API']])),
                 autoLlmEndpointField: field('bridge.autoIllustration.llm.endpoint', '地址', textInput('bridge.autoIllustration.llm.endpoint', auto.llm.endpoint, 'https://.../v1', 'text', openaiDisabled)),
-                autoLlmKeyField: field('bridge.autoIllustration.llm.apiKey', 'API Key', secretInput('bridge.autoIllustration.llm.apiKey', auto.llm.apiKey, '无需Key可留空', openaiDisabled)),
+                autoLlmKeyField: field('bridge.autoIllustration.llm.apiKey', 'API Key', secretInput('bridge.autoIllustration.llm.apiKey', auto.llm.apiKey, '无需 Key 可留空', openaiDisabled)),
                 autoLlmModelField: field('bridge.autoIllustration.llm.model', '模型', modelPicker('bridge.autoIllustration.llm.model', auto.llm.model, asyncState.llmModels, 'fetch-llm-models', 'gpt-4o-mini', openaiDisabled)),
                 autoLlmModelsMessage: esc(asyncState.llmModelsMessage || ''),
                 autoLlmRequestOpen: advancedOpen('llm-request'),
@@ -542,7 +543,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 autoLlmJailbreakHeadField: field('bridge.autoIllustration.llm.jailbreakHead', '头部附加词', autoTextarea('bridge.autoIllustration.llm.jailbreakHead', auto.llm.jailbreakHead, '每次写词请求最前插入')),
                 autoLlmJailbreakTailField: field('bridge.autoIllustration.llm.jailbreakTail', '尾部附加词', autoTextarea('bridge.autoIllustration.llm.jailbreakTail', auto.llm.jailbreakTail, '每次写词请求最后插入')),
                 autoLlmContextField: field('bridge.autoIllustration.llm.contextFloors', '参考前文楼层数', numberInput('bridge.autoIllustration.llm.contextFloors', auto.llm.contextFloors, 0, 3)),
-                autoNaiTransportField: field('bridge.autoIllustration.nai.transport', '传输方式', selectInput('bridge.autoIllustration.nai.transport', auto.nai.transport, [['direct', '浏览器直连'], ['st-proxy', '酒馆CORS代理（需开启enableCorsProxy）'], ['auto', '自动']])),
+                autoNaiTransportField: field('bridge.autoIllustration.nai.transport', '传输方式', selectInput('bridge.autoIllustration.nai.transport', auto.nai.transport, [['direct', '浏览器直连'], ['st-proxy', '酒馆 CORS 代理（需开启跨域代理）'], ['auto', '自动']])),
                 autoNaiQueueOpen: advancedOpen('nai-queue'),
                 autoNaiIntervalFields: checkbox('bridge.autoIllustration.nai.minIntervalEnabled', auto.nai.minIntervalEnabled, '生图间隔')
                     + field('bridge.autoIllustration.nai.minIntervalMs', '间隔（毫秒）', numberInput('bridge.autoIllustration.nai.minIntervalMs', auto.nai.minIntervalMs, 0, 60000, !auto.nai.minIntervalEnabled)),
@@ -567,12 +568,12 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             const anchorViewportField = (autoSettings) => {
                 const width = Number(autoSettings.assets.anchoredWidth) || 0;
                 const height = Number(autoSettings.assets.anchoredHeight) || 0;
-                const note = width > 0 && height > 0 ? `已锚定 ${width}×${height}` : '';
+                const note = width > 0 && height > 0 ? `已按 ${width}×${height} 锁定比例` : '';
                 return `<div class="igs-settings-sub" data-image-feature="cg-anchor">`
                     + `<input type="hidden" data-path="bridge.autoIllustration.assets.anchoredWidth" value="${width}">`
                     + `<input type="hidden" data-path="bridge.autoIllustration.assets.anchoredHeight" value="${height}">`
                     + (note ? `<div class="igs-settings-result">${esc(note)}</div>` : '')
-                    + `<button type="button" class="igs-settings-action" data-action="anchor-cg-viewport">锚定当前宽高</button>`
+                    + `<button type="button" class="igs-settings-action" data-action="anchor-cg-viewport">按当前画面比例锁定</button>`
                     + `</div>`;
             };
             const grid = (...items) => {
@@ -592,7 +593,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 slots: {
                     common: `<div class="igs-source-filter-note"${imageFields.assetSceneWarnHidden}>需先在「角色」页开启场景素材模式。</div>`
                         + `<div class="igs-settings-sub" data-image-feature="asset-options"${imageFields.autoAssetOptionsHidden}>${grid(imageFields.autoAssetMaxField)}</div>`,
-                    character: grid(imageFields.autoAssetSpriteField, '<button type="button" class="igs-settings-action" data-action="open-character-dna" title="在「角色」页编辑外貌（DNA）">角色 DNA</button>')
+                    character: grid(imageFields.autoAssetSpriteField, '<button type="button" class="igs-settings-action" data-action="open-character-dna" title="在「角色」页编辑外貌设定（DNA）">外貌设定</button>')
                         + grid(imageFields.autoOutfitField)
                         + `<div class="igs-settings-sub" data-image-feature="sprite-options"${hiddenAttr(!auto.assets.spriteEnabled)}>${grid(imageFields.autoAssetSpriteSizeField, kindModel('sprite', '立绘模型'))}`
                         + (sourceMode === 'nai' ? grid(imageFields.naiSpriteTransparentField) : sourceMode === 'dbgen' ? grid(imageFields.dbgenSpriteTransparentField) : '')
@@ -604,7 +605,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                     cg: anchorViewportField(auto)
                         + imageFields.autoInterludeField
                         + `<div class="igs-settings-sub" data-image-feature="interlude"${imageFields.autoInterludeHidden}>${grid(imageFields.autoInterludeProbabilityField, imageFields.autoInterludeMaxField)}</div>`
-                        + grid(imageFields.autoCgSizeField, kindModel('cg', '剧情CG模型'))
+                        + grid(imageFields.autoCgSizeField, kindModel('cg', '剧情 CG 模型'))
                         + `<div class="igs-settings-sub" data-image-feature="backfill"${hiddenAttr(!auto.interludeEnabled && !auto.nsfwEnabled)}>${imageFields.autoBackfillField}</div>`,
                     nsfw: imageFields.autoNsfwField
                         + `<div class="igs-settings-sub" data-image-feature="nsfw"${imageFields.autoNsfwHidden}>${grid(imageFields.autoNsfwCountField)}</div>`,
@@ -699,7 +700,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 // 一键迁移常驻在筛选旁：点开选方向，数量为 0 的那项不能点，选了还会再确认一次。
                 const bulkItem = (dest, label, count) => `<button type="button" class="igs-add-menu-item" data-action="asset-move-all:${collection}:${dest}" role="menuitem"${count ? '' : ' disabled'}>${label}</button>`;
                 const bulk = `<details class="igs-add-menu igs-asset-bulk-menu" data-asset-bulk="${collection}"><summary class="igs-btn-mgr-icon igs-asset-bulk" title="一键迁移" aria-label="一键迁移">${ASSET_MOVE_ALL_SVG}</summary>`
-                    + `<div class="igs-add-menu-list" role="menu">${bulkItem('global', `本卡的${counts.card}个全放全局`, counts.card)}${bulkItem('card', `全局的${counts.global}个全收本卡`, counts.global)}</div></details>`;
+                    + `<div class="igs-add-menu-list" role="menu">${bulkItem('global', `本卡的 ${counts.card} 个全放全局`, counts.card)}${bulkItem('card', `全局的 ${counts.global} 个全收本卡`, counts.global)}</div></details>`;
                 return `<span class="igs-asset-filter-group" role="group" aria-label="按归属筛选" data-asset-filter="${collection}">${chip('all', '全部')}${chip('card', '本卡')}${chip('global', '全局')}</span>${bulk}`;
             };
             const assetSelect = (kind) => (asyncState.assetSelect && asyncState.assetSelect.kind === kind ? asyncState.assetSelect.names : null);
@@ -807,7 +808,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             // 立绘显示与情绪匹配是整区设置：单独一张折叠卡放在角色列表上面，不再压在「角色立绘」标题下。
             const charactersSettingsCard = `<div class="igs-source-filter igs-perf-group"><details data-advanced="sprite-display"${advancedOpen('sprite-display')}><summary><b>立绘设置</b><span class="igs-perf-brief">缩放 · 高度 · 增强 · 名字/情绪匹配</span></summary><div class="igs-perf-group-body">
         ${checkbox('bridge.sceneAssets.moodFuzzyMatch', sceneAssets.moodFuzzyMatch, '情绪词模糊匹配')}
-        ${checkbox('bridge.sceneAssets.nameFallback', sceneAssets.nameFallback !== false, '名字兜底匹配')}
+        ${checkbox('bridge.sceneAssets.nameFallback', sceneAssets.nameFallback !== false, '角色名模糊匹配')}
         <div class="igs-source-filter-note">如「小雨」可匹配「林小雨」。</div>
         ${checkbox('bridge.sceneAssets.narrationNameSwitch', sceneAssets.narrationNameSwitch !== false, '旁白点名切换立绘')}
         ${field('bridge.sceneAssets.sceneCarryMode', '换场景立绘', selectInput('bridge.sceneAssets.sceneCarryMode', sceneAssets.sceneCarryMode || 'smart', [['strict', '严格'], ['smart', '智能'], ['loose', '宽松']]))}
@@ -852,7 +853,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
           <button type="button" class="igs-settings-action igs-asset-zip" data-action="asset-zip:characters">打包下载</button>
           ${CHARACTER_ADD_MENU}
         </div>
-        ${isOpenKey('live2d-library') ? `<details class="igs-settings-sub igs-settings-advanced" data-advanced="live2d-library" open><summary>Live2D模型（高级）</summary>${renderLive2dLibrary(readLive2dConfig(storage, cardKey), scopeState.assetScopeLabel || '未选卡范围')}</details>` : ''}
+        ${isOpenKey('live2d-library') ? `<details class="igs-settings-sub igs-settings-advanced" data-advanced="live2d-library" open><summary>Live2D 模型（高级）</summary>${renderLive2dLibrary(readLive2dConfig(storage, cardKey), scopeState.assetScopeLabel || '未选卡范围')}</details>` : ''}
         ${renderDnaCandidateBar(asyncState.dnaCandidate)}
         ${idx ? '' : renderMigrateEntry(asyncState.migrateRows)}
         ${idx ? '' : charsHtml()}
@@ -866,13 +867,13 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 promptRuleTag: promptRuleOn ? '发给聊天模型' : '已关闭',
                 promptRuleToggle: checkbox('bridge.sceneAssets.promptRuleEnabled', promptRuleOn, '自动注入格式规则'),
                 promptRuleHint: `<div class="igs-source-filter-note" data-result="prompt-rule-preset">${esc(promptRuleOn ? PROMPT_RULE_PRESET_HINT : PROMPT_RULE_OFF_HINT)}</div>`,
-                promptRuleField: `<div class="igs-settings-field"><textarea data-prompt-rule-draft="1" aria-label="AI格式规则" placeholder="格式规则..."${disabled ? ' disabled' : ''}>${esc(promptRuleDraft)}</textarea></div>`,
+                promptRuleField: `<div class="igs-settings-field"><textarea data-prompt-rule-draft="1" aria-label="AI 格式规则" placeholder="格式规则..."${disabled ? ' disabled' : ''}>${esc(promptRuleDraft)}</textarea></div>`,
                 advancedPromptRuleOpen: isOpenKey('prompt-rule-edit') ? ' open' : '',
                 promptRuleStatus: esc(asyncState.promptRuleStatus || ''),
                 promptRuleOutfitHint: scenePromptRuleOutfitHint(promptRuleDraft)
                     ? `<div class="igs-source-filter-note" data-result="prompt-rule-outfit">${esc(scenePromptRuleOutfitHint(promptRuleDraft))}</div>` : '',
                 promptPlacementField: field('bridge.sceneAssets.promptPlacement', '注入位置', selectInput('bridge.sceneAssets.promptPlacement', normalizePromptPlacement(sceneAssets.promptPlacement), [['system', '系统说明区'], ['depth0', '聊天末尾']]),
-                    '如AI未按标签输出，可改回聊天末尾。每条演出写法可单独指定位置。'),
+                    '如 AI 未按标签输出，可改回聊天末尾。每条演出写法可单独指定位置。'),
                 // 按需注入（promptAdaptive）不再公开：配置键与已存值保留，默认仍为开。
                 promptAdvanced: renderPromptEntryFields(sceneAssets, { reader: draft.readerSettings, report: getLastPromptReport(), isOpen: isOpenKey }),
                 get wardrobeSelectToggle() { return idx ? '' : selectLink('wardrobe', Object.keys(scopedEntries('wardrobe')).filter((name) => !isBuiltinNudeOutfit(name)).length); },
@@ -956,7 +957,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             get hiddenModeField() {
                 if (!isPopupBridgeShown(hostGlobal)) return '';
                 const on = isPopupBridgeOn(hostGlobal);
-                return `<div class="igs-source-filter"><div class="igs-source-filter-title">隐藏模式</div><div class="igs-settings-row"><button type="button" class="igs-switch${on ? ' is-on' : ''}" data-action="popup-bridge-off" aria-pressed="${on}"><i></i><span>数值状态栏</span></button></div><div class="igs-source-filter-note">最新一楼末尾显示好感与主角数值，数值提示以普通弹窗弹出（随「显示提示弹窗」），魔杖与 QR 入口直接打开设置器。关闭后恢复阅读器。</div></div>`;
+                return `<div class="igs-source-filter"><div class="igs-source-filter-title">隐藏模式</div><div class="igs-settings-row"><button type="button" class="igs-switch${on ? ' is-on' : ''}" data-action="popup-bridge-off" aria-pressed="${on}"><i></i><span>数值状态栏</span></button></div><div class="igs-source-filter-note">开启后会在最新一楼末尾显示好感与主角数值，数值变动以普通弹窗提醒（受「显示提示弹窗」控制），点击魔法棒或快捷入口将直接打开设置面板。关闭后恢复阅读器界面。</div></div>`;
             },
             get fontSizeField() { return field('readerSettings.fontSize', '字体大小', selectInput('readerSettings.fontSize', reader.fontSize, [12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30].map((n) => [n, `${n}px`]))); },
             get dialogFontWeightField() { return field('readerSettings.dialogFontWeight', '对话框字重', selectInput('readerSettings.dialogFontWeight', reader.dialogFontWeight == null ? 'null' : reader.dialogFontWeight, [['null', '跟随当前样式'], [300, '细体'], [400, '常规'], [500, '中等'], [700, '粗体']])); },
@@ -984,15 +985,18 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             get toolbarDockField() { return field('readerSettings.toolbarDock', '工具栏位置', selectInput('readerSettings.toolbarDock', reader.toolbarDock || 'top', [['float', '紧贴对话框'], ['top', '顶部固定']])); },
             get resumePromptField() { return field('readerSettings.resumePrompt', '续读提示', selectInput('readerSettings.resumePrompt', reader.resumePrompt === 'simple' ? 'simple' : 'title', [['title', '主界面样式'], ['simple', '简易弹窗']])); },
             get toolbarSplitField() { return field('readerSettings.toolbarSplit', '按钮分布', selectInput('readerSettings.toolbarSplit', reader.toolbarSplit || 'split', [['split', '顶栏+对话框下'], ['top', '全在顶栏'], ['dialog', '全在对话框下']])); },
-            get toolbarPlateField() { return field('readerSettings.toolbarPlate', '工具栏底板', selectInput('readerSettings.toolbarPlate', reader.toolbarPlate || 'off', [['blur', '模糊（毛玻璃）'], ['solid', '清晰（实色）'], ['off', '关闭（无底板）']])); },
+            get toolbarPlateField() { return field('readerSettings.toolbarPlate', '工具栏背景', selectInput('readerSettings.toolbarPlate', reader.toolbarPlate || 'off', [['blur', '毛玻璃模糊'], ['solid', '纯色背景'], ['off', '无背景']])); },
             get toolbarColorField() { const bc = reader.toolbarColor; return field('readerSettings.toolbarColor', '工具栏颜色', colorInput('readerSettings.toolbarColor', /^#[0-9a-fA-F]{6}$/.test(bc) ? bc : '#a9a3b2')); },
             get dialogBarColorField() { const bc = reader.dialogBarColor; return reader.toolbarSplit === 'top' ? '' : field('readerSettings.dialogBarColor', '对话框下按钮颜色', colorInput('readerSettings.dialogBarColor', /^#[0-9a-fA-F]{6}$/.test(bc) ? bc : /^#[0-9a-fA-F]{6}$/.test(reader.toolbarColor) ? reader.toolbarColor : '#a9a3b2')); },
             get dialogBarAlignField() { return reader.toolbarSplit === 'top' ? '' : field('readerSettings.dialogBarAlign', '对话框下按钮位置', selectInput('readerSettings.dialogBarAlign', reader.dialogBarAlign || 'auto', [['auto', '自动'], ['left', '靠左'], ['center', '居中'], ['right', '靠右']])); },
             get imgModeField() { return field('readerSettings.imgMode', '图像显示模式', selectInput('readerSettings.imgMode', reader.imgMode, [['adaptive', '自适应'], ['contain', '完整']])); },
             get imgBrightnessField() { return field('readerSettings.imgBrightness', '图片亮度', selectInput('readerSettings.imgBrightness', reader.imgBrightness, [50, 60, 70, 80, 88, 90, 100].map((n) => [n, `${n}%`]))); },
-            get statusLineToggle() { return checkbox('readerSettings.showStatusLine', reader.showStatusLine, '显示页码（对话框内显示本楼页码，如1/33）') + checkbox('readerSettings.dblclickCgOnly', reader.dblclickCgOnly, '隐藏对话框（右键 / 三击画面）') + checkbox('readerSettings.titleScreen', reader.titleScreen, '开场先显示主界面') + checkbox('readerSettings.underwaterSkin', reader.underwaterSkin !== false, '水下场景自动用人鱼风格')
+            get statusLineToggle() { return checkbox('readerSettings.showStatusLine', reader.showStatusLine, '显示本楼页码（如 1/33）') + checkbox('readerSettings.dblclickCgOnly', reader.dblclickCgOnly, '隐藏对话框（右键 / 三击画面）') + checkbox('readerSettings.titleScreen', reader.titleScreen, '开场先显示主界面') + checkbox('readerSettings.underwaterSkin', reader.underwaterSkin !== false, '水下场景自动用人鱼风格')
                 + (reader.underwaterSkin !== false || reader.dialogSkin === DIALOG_SKIN_MERMAID ? field('readerSettings.mermaidTone', '人鱼风格配色', selectInput('readerSettings.mermaidTone', normalizeMermaidTone(reader.mermaidTone), MERMAID_TONES.map((tone) => [tone.id, tone.label])))
                     + (normalizeMermaidTone(reader.mermaidTone) === 'custom' ? field('readerSettings.mermaidAccent', '珠光颜色', colorInput('readerSettings.mermaidAccent', normalizeMermaidAccent(reader.mermaidAccent))) : '') : '')
+                + (reader.dialogSkin === DIALOG_SKIN_FOLIO || (reader.commReader && reader.commReader.skin === 'folio')
+                    ? field('readerSettings.folioTone', '浮光画笺雾纱', selectInput('readerSettings.folioTone', normalizeFolioTone(reader.folioTone), FOLIO_TONES.map((tone) => [tone.id, tone.label])))
+                    + field('readerSettings.folioAccent', '浮光画笺强调色', selectInput('readerSettings.folioAccent', normalizeFolioAccent(reader.folioAccent), FOLIO_ACCENTS.map((item) => [item.id, item.label]))) : '')
                ; },
             get cinemaBarsToggle() { return checkbox('readerSettings.cinemaBars', reader.cinemaBars, '电影黑边'); },
             get backdropFilterToggle() { return checkbox('readerSettings.glassBackdropFilter', reader.glassBackdropFilter, '毛玻璃模糊'); },
@@ -1025,7 +1029,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             get voiceBarkControls() { return voiceBark.enabled && !tts.enabled ? [
                 field('readerSettings.voiceBark.frequency', '播放时机', segmentedInput('readerSettings.voiceBark.frequency', voiceBark.frequency, VOICE_BARK_FREQUENCIES, '播放时机')),
                 field('readerSettings.voiceBark.volume', '音量', rangeInput('readerSettings.voiceBark.volume', voiceBark.volume, '语气音音量')),
-                `<div class="igs-source-filter-note">声线可在「角色 › 角色设定」中选择；未选择时按DNA中的性别分配。</div>`,
+                `<div class="igs-source-filter-note">声线可在「角色 › 角色设定」中选择；未选择时按外貌设定中的性别分配。</div>`,
             ].join('') : ''; },
             get ttsToggle() { return checkbox('readerSettings.tts.enabled', tts.enabled, '台词朗读（TTS）'); },
             get ttsControls() { return tts.enabled ? renderTtsControls(tts, { bilingual: normalizeBilingualSettings(reader.bilingual).enabled, voicesMessage: asyncState.ttsVoicesMessage || '', narratorVoicesMessage: asyncState.ttsNarratorVoicesMessage || '', batches: asyncState.ttsBatch || {}, assets: draftEffectiveAssets(state.activeSettings), previewError: asyncState.ttsPreviewError || '', narratorPreviewError: asyncState.ttsNarratorPreviewError || '', advancedOpen: isOpenKey('tts-advanced'), isOpen: isOpenKey, voiceSelect: asyncState.ttsVoiceSelect }) : ''; },
@@ -1045,12 +1049,12 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             get weatherFxToggle() { return checkbox('readerSettings.weatherFx.enabled', weatherFx.enabled, '天气'); },
             get weatherFxSettings() { return weatherFx.enabled ? renderWeatherFxSettings(weatherFx) : ''; },
             get narrationFilterToggle() { return checkbox('readerSettings.statusHud.dimSpriteOnNarration', reader.statusHud && reader.statusHud.dimSpriteOnNarration !== false, '旁白时压暗立绘'); },
-            get cgHoldField() { return field('readerSettings.cgHoldPages', '日常CG停留', selectInput('readerSettings.cgHoldPages', reader.cgHoldPages || 4, [[2, '2页'], [3, '3页'], [4, '4页'], [6, '6页'], [8, '8页']]), 'NSFW插图保持到下一张'); },
+            get cgHoldField() { return field('readerSettings.cgHoldPages', '日常 CG 停留', selectInput('readerSettings.cgHoldPages', reader.cgHoldPages || 4, [[2, '2 页'], [3, '3 页'], [4, '4 页'], [6, '6 页'], [8, '8 页']]), 'NSFW 插图保持到下一张'); },
             get sentencePagingToggle() { return checkbox('bridge.sentencePaging', Boolean(bridge.sentencePaging), '旁白按句号分页'); },
-            get dialogueSentencePagingToggle() { return checkbox('bridge.dialogueSentencePaging', Boolean(bridge.dialogueSentencePaging), '对白／心理话也按句分页'); },
-            get nsfwSpriteModeField() { return `<div class="igs-settings-field">${segmentedInput('readerSettings.statusHud.nsfwSpriteMode', statusHud.nsfwSpriteMode, [['show', '显示立绘'], ['hide', '隐藏立绘'], ['shade', '仅露脸剪影']], 'NSFW场景立绘')}<em>使用剪影前，请先在立绘编辑中标定头部</em></div>`; },
+            get dialogueSentencePagingToggle() { return checkbox('bridge.dialogueSentencePaging', Boolean(bridge.dialogueSentencePaging), '台词和心里话也按句分页'); },
+            get nsfwSpriteModeField() { return `<div class="igs-settings-field">${segmentedInput('readerSettings.statusHud.nsfwSpriteMode', statusHud.nsfwSpriteMode, [['show', '显示立绘'], ['hide', '隐藏立绘'], ['shade', '仅露脸剪影']], 'NSFW 场景立绘')}<em>使用剪影前，请先在立绘编辑中标定头部</em></div>`; },
             get nsfwVeilLevelField() { return field('readerSettings.statusHud.nsfwVeilLevel', '黑幕强度', segmentedInput('readerSettings.statusHud.nsfwVeilLevel', (reader.statusHud && reader.statusHud.nsfwVeilLevel) || 'medium', [['light', '弱'], ['medium', '中'], ['strong', '强']], '黑幕强度')); },
-            get nsfwCgPortraitToggle() { return checkbox('readerSettings.statusHud.nsfwCgPortrait', statusHud.nsfwCgPortrait, 'CG时对话框旁显示裸体头像（需衣柜里有引用「裸体」的服装）'); },
+            get nsfwCgPortraitToggle() { return checkbox('readerSettings.statusHud.nsfwCgPortrait', statusHud.nsfwCgPortrait, 'CG 时对话框旁显示专属头像（需角色衣柜中已配置「裸体」服装）'); },
             get nsfwCgPortraitControls() { return statusHud.nsfwCgPortrait
                 ? '<div class="igs-settings-field"><em>位置和大小在阅读器里调：挂着头像时点工具栏「调整立绘」，拖动、双指捏合或滚轮缩放后保存</em></div>'
                 : ''; },
@@ -1168,7 +1172,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
         }
         case 'cglib': {
             const scene = sceneValues();
-            const eventCgFold = `<details class="igs-settings-sub igs-settings-advanced" data-advanced="event-cg"${advancedOpen('event-cg')}><summary>高级：正文触发的预置CG</summary>${renderTemplate(EVENTCG_TEMPLATE, scene.values)}</details>`;
+            const eventCgFold = `<details class="igs-settings-sub igs-settings-advanced" data-advanced="event-cg"${advancedOpen('event-cg')}><summary>高级：正文触发的预置 CG</summary>${renderTemplate(EVENTCG_TEMPLATE, scene.values)}</details>`;
             return pageTabs({ 'scene-review': scene.generatedCount() || '' }) + sceneHead(scene, renderTemplate(getPageTemplate(page), imageValues()) + eventCgFold);
         }
         case 'scene-review': {
@@ -1204,16 +1208,16 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             const assets = worldviewAssets || {};
             const sceneOn = Boolean(bridge.sceneAssets && bridge.sceneAssets.enabled);
             const counts = countEnabledPerformance(reader);
-            const sources = { nai: 'IGS内置NAI', dbgen: '数据库生图插件', extension: '智绘姬', baibai: '柏宝绘' };
+            const sources = { nai: 'IGS 内置 NAI', dbgen: '数据库生图插件', extension: '智绘姬', baibai: '柏宝绘' };
             const sizeOf = (value) => Object.keys(value && typeof value === 'object' ? value : {}).length;
             const status = {
                 style: dialogSkinLabel(reader.dialogSkin),
                 text: `${reader.fontSize}px`,
                 ui: reader.toolbarDock === 'float' ? '紧贴对话框' : '顶部固定',
-                perf: `开${counts.performance}项`,
-                sound: `开${counts.sound}项`,
-                chars: sceneOn ? `${sizeOf(assets.characters)}个角色` : '素材模式未开',
-                scenes: `${sizeOf(assets.scenes)}个背景`,
+                perf: `开 ${counts.performance} 项`,
+                sound: `开 ${counts.sound} 项`,
+                chars: sceneOn ? `${sizeOf(assets.characters)} 个角色` : '素材模式未开',
+                scenes: `${sizeOf(assets.scenes)} 个背景`,
                 ai: sources[normalizeImageSourceMode(imageApi.mode)] || '',
                 stats: normalizeStatsSettings(bridge.stats).enabled ? '已开启' : '未开启',
                 combat: BATTLE_MODE_LABELS[battleModeOf(reader)],
@@ -1313,7 +1317,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
         const settings = state.activeSettings;
         if (!settings || !settings.asyncState) return '';
         const view = imageCgView(settings);
-        if (!view) return '<div class="igs-scene-empty">CG库不可用</div>';
+        if (!view) return '<div class="igs-scene-empty">CG 库不可用</div>';
         const s = view.state;
         const text = view.statusText();
         const line = `<div class="igs-scene-empty" data-image-cg-line${text ? '' : ' style="display:none"'}>${esc(text)}</div>`;
@@ -1326,7 +1330,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             const on = selected.has(entry.key);
             return `<article class="igs-image-cg-tile"><label class="igs-image-cg-check"><input type="checkbox" data-action="image-cg-toggle:${index}" ${on ? 'checked' : ''} aria-label="选择${esc(label)}"></label><button type="button" class="igs-image-cg-view" data-action="image-cg-view:${index}" aria-label="查看${esc(label)}大图"><span class="igs-image-cg-pic" data-image-cg-thumb="${esc(entry.key)}">${imageCgThumbHtml(view, entry)}</span><span>${esc(label)}</span></button><span class="igs-image-cg-ops"><button type="button" class="igs-image-cg-download" data-action="image-cg-download:${index}">下载</button><button type="button" class="igs-image-cg-delete" data-action="image-cg-delete:${index}">删除</button></span></article>`;
         }).join('');
-        const empty = s.phase === 'ready' && !s.entries.length ? '<div class="igs-scene-empty">还没有生成过CG</div>' : '';
+        const empty = s.phase === 'ready' && !s.entries.length ? '<div class="igs-scene-empty">还没有生成过 CG</div>' : '';
         return pager + line + (tiles || empty);
     }
 
@@ -1343,17 +1347,18 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             && !payload.virtualRegexChanged && !payload.virtualRegexError) {
             return '当前没有可测试的正文内容。';
         }
+        const sourceLabels = { tagged: '按保留标签提取', fallback: '未命中标签，回退全文', raw: '原文' };
         return [
-            `source=${payload.sourceKind}`,
-            `tagTextLength=${String(payload.tagText || '').trim().length}`,
-            `formattedTextLength=${payload.formattedText.length}`,
-            `changed=${payload.virtualRegexChanged === true}`,
-            payload.usedFallback ? 'fallback=true' : 'fallback=false',
-            ...(payload.virtualRegexError ? [`error=${payload.virtualRegexError}`] : []),
+            `读取来源：${sourceLabels[payload.sourceKind] || payload.sourceKind}`,
+            `提取字数：${String(payload.tagText || '').trim().length}`,
+            `替换后字数：${payload.formattedText.length}`,
+            `是否命中：${payload.virtualRegexChanged === true ? '是' : '否'}`,
+            `是否回退原文：${payload.usedFallback ? '是' : '否'}`,
+            ...(payload.virtualRegexError ? [`错误：${payload.virtualRegexError}`] : []),
             '',
             '最终正文：',
             payload.formattedText || (payload.virtualRegexError
-                ? '（正文为空）' : '（正文已被当前过滤／替换规则清空）'),
+                ? '（正文为空）' : '（正文已被当前过滤/替换规则清空）'),
         ].join('\n');
     }
 
@@ -1440,7 +1445,7 @@ function renderTtsApiFields(api, apiPath) {
     if (format === 'fish' || format === 'minimax') parts.push(checkbox(apiPath('sendSpeed'), api.sendSpeed, '发送语速'));
     if (format === 'fish' || format === 'minimax') parts.push(checkbox(apiPath('quality'), api.quality, '音质优先（更高码率，生成稍慢）'));
     if (format === 'minimax') parts.push(checkbox(apiPath('sendEmotion'), api.sendEmotion, '发送情绪（仅 MiniMax，按情绪选发音情感）'));
-    if (format === 'fish' || format === 'minimax') parts.push(checkbox(apiPath('audioTags'), api.audioTags, '音频标签（句首情绪、耳语与括号动作转标签）'));
+    if (format === 'fish' || format === 'minimax') parts.push(checkbox(apiPath('audioTags'), api.audioTags, '音频标签（将句首情绪、耳语和括号动作转为语音标签）'));
     if (format === 'custom') {
         parts.push(
             field(apiPath('customMethod'), '请求方法', selectInput(apiPath('customMethod'), api.customMethod, TTS_CUSTOM_METHODS)),
@@ -1532,7 +1537,7 @@ function renderTtsControls(tts, { bilingual = false, voicesMessage = '', narrato
         ttsInlineField('默认语速', selectInput(`${base}.rate`, tts.rate, rates)),
         `<div class="igs-tts-switches">${[
             checkbox(`${base}.narration`, tts.narration, '朗读旁白'),
-            checkbox(`${base}.nsfw`, tts.nsfw, 'NSFW场景也朗读'),
+            checkbox(`${base}.nsfw`, tts.nsfw, 'NSFW 场景也朗读'),
             checkbox(`${base}.sustain`, tts.sustain, '翻页不打断'),
             apiMode ? checkbox(apiPath('prefetch'), api.prefetch, '提前生成下一页') : '',
             apiMode ? checkbox(apiPath('prefetchFloor'), api.prefetchFloor, '新楼层预载全楼') : '',
@@ -1579,7 +1584,7 @@ function renderTtsControls(tts, { bilingual = false, voicesMessage = '', narrato
         apiMode ? checkbox(apiPath('chunk'), api.chunk, '长句分段先播') : '',
         apiMode || tts.narratorApi.enabled ? checkbox(`${base}.cleanup`, tts.cleanup, '人声净化（减弱底噪与混响拖尾）') : '',
         tts.narration && tts.narratorApi.enabled ? checkbox(`${base}.narratorApi.chunk`, tts.narratorApi.chunk, '旁白接口长句分段先播') : '',
-        styled ? checkbox(`${base}.moodStyle`, tts.moodStyle, '情绪写入风格描述（仅 OpenAI 兼容与自定义接口）') : '',
+        styled ? checkbox(`${base}.moodStyle`, tts.moodStyle, '将情绪写入风格描述（仅支持 OpenAI 兼容与自定义接口）') : '',
         field(`${base}.lexicon`, '读音替换', textareaInput(`${base}.lexicon`, tts.lexicon, '每行一条：原词=读法\n例：雫=shizuku\n例：Λ=兰姆达')),
     ].join('')}</details>`;
 

@@ -835,7 +835,7 @@ export function createRecordPanelController(doc, global, fillDraft, options = {}
             const badge = quantity && quantity !== '1';
             const selected = item.id === selectedId;
             const meta = heroInv ? heroOf(item) : null;
-            const unsellable = meta && unsellableOf(meta) ? '<small class="igs-record-slot-unsellable">(不可回收)</small>' : '';
+            const unsellable = meta && unsellableOf(meta) ? '<small class="igs-record-slot-unsellable">（不可回收）</small>' : '';
             return `<button type="button" data-record-act="select" data-record-id="${escapeHtml(item.id)}" aria-label="查看${escapeHtml(item.title)}${meta?.equipped ? '（已装备）' : ''}${unsellable ? '（不可回收）' : ''}" ${selected ? 'aria-current="true"' : ''}>${meta?.equipped ? '<small class="igs-record-slot-worn" aria-hidden="true">已装备</small>' : ''}<span class="igs-record-slot-icon" aria-hidden="true">${itemIcon(item.title)}</span><span class="igs-record-slot-name">${escapeHtml(item.title || '未命名')}${unsellable}</span>${badge ? `<small class="igs-record-slot-quantity">×${escapeHtml(quantity)}</small>` : ''}</button>`;
         }).join('');
     }
@@ -983,7 +983,7 @@ export function createRecordPanelController(doc, global, fillDraft, options = {}
             return `<span class="igs-record-relationship-label" style="left:${left}%;top:${top}%">${escapeHtml(labels.join('·') || '关系未标注')}</span>`;
         }).join('');
         const graphHtml = chosen ? `<div class="igs-record-relationship-graph" aria-label="${escapeHtml(chosen.name)}的局部关系图"><svg class="igs-record-relationship-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lineHtml}</svg>${labelHtml}${graphNodes.map(node =>
-            `<button type="button" class="igs-record-relationship-node${node.person.id === chosen.id ? ' is-current' : ''}" style="left:${node.x}%;top:${node.y}%" data-record-act="person" data-record-id="${escapeHtml(node.person.id)}" aria-label="查看${escapeHtml(node.person.name)}" ${node.person.id === relationshipPersonId ? 'aria-current="true"' : ''}><span class="igs-record-node-avatar" aria-hidden="true">${personAvatarInner(node.person.name)}</span><span class="igs-record-node-name">${escapeHtml(node.person.name)}</span></button>`).join('')}</div>` : '<p class="igs-record-relationship-empty">当前来源没有可识别的人物记录。</p>';
+            `<button type="button" class="igs-record-relationship-node${node.person.id === chosen.id ? ' is-current' : ''}" style="left:${node.x}%;top:${node.y}%" data-record-act="person" data-record-id="${escapeHtml(node.person.id)}" aria-label="查看${escapeHtml(node.person.name)}" ${node.person.id === relationshipPersonId ? 'aria-current="true"' : ''}><span class="igs-record-node-avatar" aria-hidden="true">${personAvatarInner(node.person.name)}</span><span class="igs-record-node-name">${escapeHtml(node.person.name)}</span></button>`).join('')}</div>` : '<p class="igs-record-relationship-empty">暂时还没有记录在案的人物。</p>';
         const { metrics, stages, sheet, attributes, attributesRelative, bio: generatedHeroBio } = chosen ? metricsOf(chosen.name) : { metrics: [], stages: [] };
         const stageLive = chosen ? relationLive.get(chosen.name) : null;
         // 数值系统的角色卡：主角展示擅长技能（未生成可一键按人设生成）；NPC 展示资历与擅长项（没有卡时给「生成数值」）。
@@ -1163,9 +1163,9 @@ export function createRecordPanelController(doc, global, fillDraft, options = {}
         const tabs = category === 'relationships' && model.tables.length > 1 ? `<nav class="igs-record-tabs" aria-label="选择资料来源">${model.tables.map(item =>
             `<button type="button" class="igs-rp-chip" data-record-act="table" data-record-id="${escapeHtml(item.uid)}" aria-pressed="${item.uid === activeUid ? 'true' : 'false'}" ${item.uid === activeUid ? 'aria-current="true"' : ''}>${escapeHtml(item.name)}</button>`).join('')}</nav>` : '';
         const error = model.status === 'read-error' ? `${labels[category]}读取失败：${model.reason}`
-            : model.status === 'no-selection' && !favorLive ? '状态栏还没有选择读取表格，请在「界面 › 状态栏」里选择含好感度的表'
-            : model.status === 'no-tables' ? `未找到匹配的${labels[category]}表`
-                : model.status === 'empty' ? (favorLive ? '数值系统还没有登记的角色' : '匹配表没有可阅读的记录') : '';
+            : model.status === 'no-selection' && !favorLive ? '状态栏还没有选择读取表格，请在「界面 › 背景状态 › 状态栏」里选择含好感度的表'
+            : model.status === 'no-tables' ? `暂时没有找到${labels[category]}表格`
+                : model.status === 'empty' ? (favorLive ? '数值系统里暂时还没有登记的角色' : '这张表里暂时没有内容') : '';
         const diagnostics = category === 'relationships'
             ? (current?.diagnostics || [])
             : (model.tables || []).flatMap(item => item.diagnostics || []);

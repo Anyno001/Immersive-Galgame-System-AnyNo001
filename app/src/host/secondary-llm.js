@@ -16,7 +16,7 @@ export function isRetryableSecondaryLlmError(error) {
     if (error.reason === 'secondary-llm-http-failed') return true;
     if (error.reason === 'secondary-llm-transport-failed' || error.reason === 'secondary-llm-backend-unreachable') return true;
     const msg = String(error.message || '');
-    if (/请先填写副 LLM 地址|副 LLM 地址无效|当前环境无法发起网络请求|无法获取酒馆请求头|当前酒馆不支持 generateRaw/.test(msg)) return false;
+    if (/请先填写(?:备用模型|副 LLM)地址|(?:备用模型|副 LLM)地址无效|当前环境无法发起网络请求|无法获取酒馆请求头|当前酒馆不支持 generateRaw/.test(msg)) return false;
     return true;
 }
 
@@ -38,11 +38,11 @@ function waitRetryDelay(ms, signal) {
 
 function apiBaseUrl(endpoint) {
     const base = String(endpoint || '').trim().replace(/\/+$/, '');
-    if (!base) throw new Error('请先填写副 LLM 地址');
+    if (!base) throw new Error('请先填写备用模型地址');
     let parsed;
-    try { parsed = new URL(base); } catch { throw new Error('副 LLM 地址无效，请填写 HTTP/HTTPS 接口地址'); }
+    try { parsed = new URL(base); } catch { throw new Error('备用模型地址无效，请填写 HTTP/HTTPS 接口地址'); }
     if (!['http:', 'https:'].includes(parsed.protocol) || parsed.search || parsed.hash) {
-        throw new Error('副 LLM 地址无效，请填写不含查询参数的 HTTP/HTTPS 接口地址');
+        throw new Error('备用模型地址无效，请填写不含查询参数的 HTTP/HTTPS 接口地址');
     }
     const root = base.replace(/\/(?:chat\/completions|models)$/i, '');
     return /\/v\d+$/i.test(root) ? root : `${root}/v1`;
@@ -52,7 +52,7 @@ function withTimeout(promise, ms, onTimeout = () => {}) {
     let timer = null;
     return Promise.race([
         promise,
-        new Promise((_, reject) => { timer = setTimeout(() => { reject(new Error('副 LLM 请求超时')); onTimeout(); }, ms); }),
+        new Promise((_, reject) => { timer = setTimeout(() => { reject(new Error('备用模型请求超时')); onTimeout(); }, ms); }),
     ]).finally(() => clearTimeout(timer));
 }
 
@@ -122,7 +122,7 @@ export function createSecondaryLlm(globalObject = globalThis, deps = {}) {
         }
         if (data == null) {
             if (route === 'generate' && /^\s*data:/.test(text)) return { choices: [{ message: { content: readSseContent(text) } }] };
-            throw new Error(`${label}：返回的不是 JSON${text ? `：${safeDetail(text, llm.apiKey)}` : ''}`);
+            throw new Error(`${label}：返回内容不是有效 JSON${text ? `：${safeDetail(text, llm.apiKey)}` : ''}`);
         }
         return data;
     }
@@ -140,11 +140,11 @@ export function createSecondaryLlm(globalObject = globalThis, deps = {}) {
         const ctx = getSillyTavernContext(globalObject);
         if (ctx && typeof ctx.generateRaw === 'function') {
             if (messages.length !== 2 || messages[0].role !== 'system' || messages[1].role !== 'user') {
-                const error = new Error('当前酒馆接口不支持有序多角色提示词，请启用酒馆助手或改用独立 API');
+                const error = new Error('当前酒馆接口不支持多段角色提示词，请启用酒馆助手或改用独立 API');
                 error.reason = 'ordered-messages-unsupported';
                 throw error;
             }
-            if (shouldStop()) throw Object.assign(new Error('副 LLM 任务已取消；上游可能仍在执行'), { reason: 'request-stale' });
+            if (shouldStop()) throw Object.assign(new Error('备用模型任务已取消；接口端可能仍在执行'), { reason: 'request-stale' });
             return String(await ctx.generateRaw({ systemPrompt: messages[0].content, prompt: messages[1].content }) || '');
         }
         throw new Error('当前酒馆不支持 generateRaw，请在设置中改用独立 API');
@@ -156,20 +156,20 @@ export function createSecondaryLlm(globalObject = globalThis, deps = {}) {
         if (typeof Service?.sendRequest === 'function') return requestCustomLlm(Service, messages, llm, `${base}/chat/completions`);
         const data = await postToTavern('generate', { ...customConnection(llm),
             model: llm.model, stream: false, use_sysprompt: true, messages,
-        }, llm, llm.signal, '副 LLM 请求失败');
+        }, llm, llm.signal, '备用模型请求失败');
         return secondaryLlmText(data?.choices?.[0]?.message?.content);
     }
 
     async function fetchModels(llm = {}) {
         const controller = createAbort();
         return withTimeout((async () => {
-            const data = await postToTavern('status', customConnection(llm), llm, controller.signal, '副 LLM 模型拉取失败');
+            const data = await postToTavern('status', customConnection(llm), llm, controller.signal, '备用模型列表拉取失败');
             const entries = Array.isArray(data && data.data) ? data.data : data && data.models;
             const models = [...new Set((Array.isArray(entries) ? entries : [])
                 .map((item) => typeof item === 'string' ? item : item && (item.id || item.name))
                 .filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim()))];
-            if (!models.length) throw new Error('副 LLM 接口未返回可用模型');
-            return { ok: true, models, message: `已拉取 ${models.length} 个副 LLM 模型` };
+            if (!models.length) throw new Error('备用模型接口未返回可用模型');
+            return { ok: true, models, message: `已拉取 ${models.length} 个备用模型` };
         })(), 30000, () => controller.abort());
     }
 
@@ -180,7 +180,7 @@ export function createSecondaryLlm(globalObject = globalThis, deps = {}) {
             const rawDelay = llm.retryDelayMs ?? deps.retryDelayMs ?? DEFAULT_SECONDARY_LLM_RETRY_DELAY_MS;
             const retryDelayMs = Number.isFinite(Number(rawDelay)) && Number(rawDelay) >= 0 ? Number(rawDelay) : DEFAULT_SECONDARY_LLM_RETRY_DELAY_MS;
             const messages = secondaryLlmMessages(request, llm);
-            const cancelled = () => Object.assign(new Error('副 LLM 任务已取消；上游可能仍在执行'), { reason: 'request-stale' });
+            const cancelled = () => Object.assign(new Error('备用模型任务已取消；接口端可能仍在执行'), { reason: 'request-stale' });
             const shouldStop = () => Boolean(llm.signal?.aborted || (typeof llm.shouldStart === 'function' && llm.shouldStart() === false));
 
             const runOnce = async () => {
@@ -216,8 +216,12 @@ export function createSecondaryLlm(globalObject = globalThis, deps = {}) {
                     if (attempt >= maxRetries || !isRetryableSecondaryLlmError(error)) {
                         if (attempt > 0 && error && typeof error === 'object') {
                             if (error.diagnostic && typeof error.diagnostic === 'object') error.diagnostic.retries = attempt;
-                            if (typeof error.message === 'string' && error.message.includes('未自动补发')) {
-                                error.message = error.message.replace('未自动补发', `已自动重试 ${attempt} 次仍失败`);
+                            if (typeof error.message === 'string') {
+                                if (error.message.includes('未自动补发')) {
+                                    error.message = error.message.replace('未自动补发', `已自动重试 ${attempt} 次仍失败`);
+                                } else if (!error.message.includes(`已自动重试 ${attempt} 次仍失败`)) {
+                                    error.message = `${error.message}（已自动重试 ${attempt} 次仍失败）`;
+                                }
                             }
                         }
                         throw error;

@@ -8,14 +8,14 @@ const encKey = (key) => encodeURIComponent(String(key));
 
 function poLabel(po) {
     if (!po) return '尚未登记';
-    if (po.kind === 'user') return 'User';
+    if (po.kind === 'user') return '玩家';
     if (po.kind === 'witness') return `围观路人${po.note ? `（${po.note}）` : ''}`;
     return po.key;
 }
 
 function poText(po) {
     if (!po) return '';
-    if (po.kind === 'user') return 'User';
+    if (po.kind === 'user') return '{{user}}';
     if (po.kind === 'witness') return po.note ? `路人:${po.note}` : '路人';
     return po.key;
 }
@@ -30,7 +30,7 @@ export function renderForumRegistryFields(data) {
     const blocks = threads.map((t, i) => {
         const keys = [...new Set([...(t.po && t.po.kind === 'char' ? [t.po.key] : []), ...Object.keys(t.alias || {}), ...Object.keys(t.names || {})])];
         const rows = keys.map((key) => {
-            const label = key === FORUM_USER_KEY ? 'User' : key;
+            const label = key === FORUM_USER_KEY ? '玩家' : key;
             const path = `forum.alias.${t.id}.${encKey(key)}`;
             const namesPath = `forum.names.${t.id}.${encKey(key)}`;
             const code = (t.alias || {})[key];
@@ -45,7 +45,7 @@ export function renderForumRegistryFields(data) {
         const title = titleAt(t, Infinity);
         const summary = [`帖子 ${i + 1}`, poLabel(t.po), title ? `《${title}》` : '', keys.length ? `${keys.length} 人` : ''].filter(Boolean).join(' · ');
         const addPath = `forum.add.${t.id}`;
-        const body = field(`forum.po.${t.id}`, '楼主', textInput(`forum.po.${t.id}`, poText(t.po), '角色名、User或「路人:身份」'))
+        const body = field(`forum.po.${t.id}`, '楼主', textInput(`forum.po.${t.id}`, poText(t.po), '角色名、{{user}} 或「路人:身份」'))
             + field(`forum.title.${t.id}`, '当前标题', textInput(`forum.title.${t.id}`, title, '留空由 AI 或自动生成'))
             + rows
             + field(addPath, '添加未出场角色', textInput(addPath, '', '填角色名，回车添加并生成代号'));

@@ -180,22 +180,22 @@ const TYPE_CN = Object.freeze({ attack: '攻击', skill: '技能', power: '能�
 function describeSimpleEffect(effect) {
     if (!effect || typeof effect !== 'object') return '';
     switch (effect.op) {
-        case 'damage': return effect.hits > 1 ? `造成${effect.amount}×${effect.hits}点伤害` : `造成${effect.amount}点伤害`;
-        case 'block': return `获得${effect.amount}点格挡`;
-        case 'heal': return `回复${effect.amount}点意志`;
-        case 'draw': return `抽${effect.amount}张牌`;
-        case 'energy': return `获得${effect.amount}点精力`;
+        case 'damage': return effect.hits > 1 ? `造成 ${effect.amount}×${effect.hits} 点伤害` : `造成 ${effect.amount} 点伤害`;
+        case 'block': return `获得 ${effect.amount} 点格挡`;
+        case 'heal': return `回复 ${effect.amount} 点意志`;
+        case 'draw': return `抽 ${effect.amount} 张牌`;
+        case 'energy': return `获得 ${effect.amount} 点精力`;
         case 'status':
         case 'apply-status': {
             const label = EFFECT_STATUS_CN[effect.status] || effect.status;
-            return effect.target === 'self' ? `自身获得${effect.stacks}层${label}` : `施加${effect.stacks}层${label}`;
+            return effect.target === 'self' ? `自身获得 ${effect.stacks} 层${label}` : `施加 ${effect.stacks} 层${label}`;
         }
         case 'exhaust-self': return '消耗';
-        case 'grow': return `每次打出伤害+${effect.amount}`;
+        case 'grow': return `每次打出伤害 +${effect.amount}`;
         case 'repeat-last': return '重复上一张牌效果';
-        case 'replay-next': return '下一张攻击牌多结算1次';
+        case 'replay-next': return '下一张攻击牌多结算 1 次';
         case 'cost-mod': return '降低手牌费用';
-        case 'discard': return `弃${effect.amount}张牌`;
+        case 'discard': return `弃 ${effect.amount} 张牌`;
         case 'discard-hand': return '重抽全部手牌';
         case 'each-turn': return `每回合${(effect.then || []).map(describeSimpleEffect).filter(Boolean).join('、')}`;
         case 'buff': return `数回合内触发${(effect.then || []).map(describeSimpleEffect).filter(Boolean).join('、')}`;

@@ -18,11 +18,11 @@ export function secondaryLlmHttpError(status, transport, data) {
             ? data.detail.flatMap(item => Array.isArray(item?.loc) ? item.loc : []).find(item => fields.has(item)) : undefined;
     const validStatus = Number.isInteger(status) && status >= 400 && status <= 599 ? status : null;
     return new SecondaryLlmError(validStatus ? 'secondary-llm-http-failed' : 'secondary-llm-transport-failed',
-        validStatus >= 500 ? `副 LLM 接口返回服务端错误（HTTP ${validStatus}），请求已到达该接口；未自动补发`
-            : validStatus ? `副 LLM 请求被拒绝（HTTP ${validStatus}${field ? `；字段 ${field}` : ''}）；未自动补发`
+        validStatus >= 500 ? `备用模型接口返回服务端错误（HTTP ${validStatus}），请求已到达该接口`
+            : validStatus ? `备用模型请求被拒绝（HTTP ${validStatus}${field ? `，参数 ${field}` : ''}）`
             : transport === 'direct'
-                ? '副 LLM 直连请求失败（网络不通或地址不允许浏览器跨域 CORS）；发送状态未知，未自动补发'
-                : '副 LLM 请求失败；发送状态未知，未自动补发',
+                ? '备用模型直连失败，可能是网络异常或接口不支持浏览器跨域访问'
+                : '备用模型请求失败，请检查网络或稍后重试',
         { transport, ...(validStatus && { status: validStatus }), ...(field && { field }) });
 }
 
@@ -35,7 +35,7 @@ const STATUS_TEXT = Object.freeze({ 'bad request': 400, unauthorized: 401, 'paym
 export function secondaryLlmBackendError(message, tavernStatus, data) {
     const text = String(message || '').trim();
     if (tavernStatus === 502 || UNREACHABLE.test(text)) return new SecondaryLlmError('secondary-llm-backend-unreachable',
-        `副 LLM 请求失败：${TAVERN_BACKEND_UNREACHABLE_HINT}；发送状态未知，未自动补发`, { transport: 'st-backend' });
+        `备用模型请求失败：${TAVERN_BACKEND_UNREACHABLE_HINT}`, { transport: 'st-backend' });
     const explicit = Number(tavernStatus);
     const match = text.match(/(?:HTTP|status(?:\s+code)?)\s*[:=(]?\s*([45]\d{2})\b/i);
     const code = explicit >= 400 && explicit <= 599 ? explicit : STATUS_TEXT[text.toLowerCase()] || Number(match?.[1]);
@@ -47,8 +47,8 @@ export function secondaryLlmFailure(error) {
         diagnostic: { ...error.diagnostic }, ...(error.status && { status: error.status }) };
     if (['request-stale', 'request-timeout'].includes(error?.reason)) return { ok: false,
         reason: error.reason, stopGeneration: true, error: error.reason === 'request-stale'
-            ? '副 LLM 任务已取消或目标失效；未继续绘图' : '副 LLM 请求超时；上游可能仍在执行，未继续绘图' };
-    return { ok: false, reason: 'template-write-failed', error: '副 LLM 动态写词失败，未增加请求或发送图片' };
+            ? '备用模型任务已取消，已停止继续生图' : '备用模型请求超时，模型可能仍在处理，已停止继续生图' };
+    return { ok: false, reason: 'template-write-failed', error: '备用模型生成提示词失败，未继续生图' };
 }
 
 export function secondaryLlmText(content) {

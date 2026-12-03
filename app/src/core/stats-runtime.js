@@ -321,7 +321,7 @@ export function createStatsRuntime({
         onSlow: job => {
             if (VISIBLE_BUSY_TASKS.has(job.key)) {
                 if (job.key === 'hero-skills' && notices.get('hero-skills')?.kind !== 'busy') return;
-                setNotice(job.key, { kind: 'busy', text: '仍在等待同一次模型请求，请勿重复提交', slow: true });
+                setNotice(job.key, { kind: 'busy', text: '模型仍在处理本次请求，请稍候，无需重复提交', slow: true });
             } else {
                 diag('stats-generation-slow', { key: job.key });
             }
@@ -837,7 +837,7 @@ export function createStatsRuntime({
             job.slow = slow;
             currencyProgress = { stage, reason: '', slow };
             const text = stage === 'request'
-                ? (slow ? '主角初始化仍在处理中，正在等待同一次请求' : '正在初始化主角数值与剧情货币')
+                ? (slow ? '主角初始化仍在处理中，请稍候，无需重复提交' : '正在初始化主角数值与剧情货币')
                 : stage === 'attributes' ? '正在保存主角六维'
                 : stage === 'recover' ? '正在恢复主角初始化'
                 : '正在确认剧情货币';
@@ -1688,7 +1688,7 @@ export function createStatsRuntime({
         }
         // 表里没有本聊天的记录：旧版整体快照（igs_stats）只在这里导入一次。
         if (read.raw) {
-            if (importFailure && importFailure.chatId === chatId) { unavailable = importFailure.reason; setNotice('import', { kind: 'info', text: `旧数值存档导入失败：${importFailure.reason}` }); return; }
+            if (importFailure && importFailure.chatId === chatId) { unavailable = importFailure.reason; setNotice('import', { kind: 'info', text: `旧数值存档导入失败：${describeStatsReason(importFailure.reason)}` }); return; }
             importLegacy(read.raw, t, !Array.isArray(rows.stats));
         }
     }
@@ -1756,10 +1756,44 @@ export function createStatsRuntime({
         importJob = job;
     }
 
+    const STATS_REASON_LABELS = Object.freeze({
+        'stats-generation-save-unverified': '保存结果暂未确认',
+        'stats-generation-save-pending': '尚有未完成的保存记录',
+        'stats-generation-conflict': '生成期间档案已变动',
+        'stats-generation-log-conflict': '保存记录与当前数据库不一致',
+        'stats-generation-record-conflict': '生成记录发生冲突',
+        'stats-log-read-failed': '数据库读取失败',
+        'stats-log-write-failed': '数据库写入失败',
+        'stats-log-write-threw': '数据库写入异常',
+        'stats-log-create-failed': '数据表创建失败',
+        'stats-import-write-failed': '旧存档写入失败',
+        'stats-import-readback-failed': '旧存档校验失败',
+        'stats-import-threw': '旧存档导入异常',
+        'stats-no-model': '尚未配置可用的备用模型',
+        'no-model': '尚未配置可用的备用模型',
+        'stats-sheet-context-failed': '角色资料读取失败',
+        'stats-sheet-request-failed': '备用模型请求失败',
+        'stats-hero-skills-request-failed': '备用模型请求失败',
+        'stats-hero-skills-unfinished': '生成意外中断',
+        'stats-npc-coc-unfinished': '生成意外中断',
+        'request-timeout': '请求超时',
+        'igs-layout-unconfirmed': '当前聊天数据表尚未就绪',
+        'combat-table-missing': '数据表暂不可用',
+        'combat-table-not-ready': '数据表暂不可用',
+        'stats-attribute-save-pending': '上次属性修改尚未确认',
+        'stats-attribute-conflict': '属性已被其他操作修改',
+    });
+    function describeStatsReason(reason) {
+        const raw = String(reason || '').trim();
+        if (!raw) return '请稍后重试';
+        if (Object.hasOwn(STATS_REASON_LABELS, raw)) return STATS_REASON_LABELS[raw];
+        return /^[a-z0-9_.:-]+$/i.test(raw) ? '请稍后重试' : raw;
+    }
+
     function writeFailed(result) {
         const reason = (result && (result.reason || (result.rejected && result.rejected[0] && result.rejected[0].reason))) || 'stats-log-write-failed';
         diag('stats-log-write-failed', { reason });
-        setNotice('save', { kind: 'info', text: `数值记录未写入数据库：${reason}` });
+        setNotice('save', { kind: 'info', text: `数值记录未能写入数据库：${describeStatsReason(reason)}` });
         // 失败后以表里实际内容为准，下次差分才不会漏记。
         const t = tables();
         const rows = t.ok ? t.read({ kinds: ['stats'] }) : null;
@@ -1909,8 +1943,8 @@ export function createStatsRuntime({
         if (held.reason === 'stats-attribute-save-pending') {
             const owner = generationIdentity();
             setNotice('attribute-save', { kind: 'recovery', chatId: chatIdOf(ctx()), generation: owner?.generation,
-                text: failure ? `属性尚未恢复：${failure}` : '上次属性修改尚未确认。',
-                actions: [['retry', '核对并恢复原修改']], operation: held.operation });
+                text: failure ? `属性修改尚未恢复：${describeStatsReason(failure)}` : '上次属性修改尚未确认，请点击恢复',
+                actions: [['retry', '核对并恢复修改']], operation: held.operation });
         } else if (notices.has('attribute-save')) setNotice('attribute-save', null);
     }
 
@@ -1920,9 +1954,9 @@ export function createStatsRuntime({
         const held = generationSave.pending();
         const retained = held.ok && Boolean(held.intent);
         setNotice('generation-save', result?.ok ? null : { kind: 'recovery',
-            text: result?.stage === 'read' ? `数值日志读取失败，已停止本次操作：${result.reason}`
-                : conflict ? `生成结果与当前档案冲突，已停止写入${retained ? '并保留原结果' : ''}：${result.reason}`
-                : `生成结果保存未完成：${result?.reason || 'stats-generation-save-unverified'}`,
+            text: result?.stage === 'read' ? `数值日志读取失败，已停止本次操作：${describeStatsReason(result.reason)}`
+                : conflict ? `生成结果与当前档案冲突，已停止写入${retained ? '并保留原结果' : ''}：${describeStatsReason(result.reason)}`
+                : `生成结果保存未完成：${describeStatsReason(result?.reason || 'stats-generation-save-unverified')}`,
             actions: retained
                 ? [['retry', conflict ? '重新核对原结果' : '重试保存'], ['discard', '放弃原结果']]
                 : [['dismiss', '知道了']] });
@@ -3786,7 +3820,7 @@ export function createStatsRuntime({
         if (!IS_COC(engineOf())) return Promise.resolve({ ok: false, reason: 'ruleset', created: [], skipped: [] });
         const request = requester();
         if (!request) {
-            setNotice('npc-coc', { kind: 'sheets', text: '生成调查员档需要可用的辅助模型（自动插图设置里的写词模型）', actions: [['dismiss', '知道了']] });
+            setNotice('npc-coc', { kind: 'sheets', text: '生成调查员档需要先在「API 配置 › 备用模型」配置好备用模型', actions: [['dismiss', '知道了']] });
             return Promise.resolve({ ok: false, reason: 'no-model', created: [], skipped: [] });
         }
         setNotice('npc-coc', { kind: 'busy', text: `正在${label}` });
@@ -3798,14 +3832,14 @@ export function createStatsRuntime({
             const fail = (reason) => {
                 failure = reason;
                 diag(reason);
-                setNotice('npc-coc', { kind: 'sheets', text: `${label}失败（${reason}），可重试`, actions: [['dismiss', '知道了']] });
+                setNotice('npc-coc', { kind: 'sheets', text: `${label}失败（${describeStatsReason(reason)}），可重试`, actions: [['dismiss', '知道了']] });
                 return { ok: false, reason, created, skipped };
             };
             job.onFinish(() => {
                 if (job.alive() && notices.get('npc-coc')?.kind === 'busy') {
                     const code = failure || 'stats-npc-coc-unfinished';
                     diag(code);
-                    setNotice('npc-coc', { kind: 'sheets', text: `${label}未完成（${code}），可重试`, actions: [['dismiss', '知道了']] });
+                    setNotice('npc-coc', { kind: 'sheets', text: `${label}未完成（${describeStatsReason(code)}），可重试`, actions: [['dismiss', '知道了']] });
                 }
             });
             try {
@@ -4103,7 +4137,7 @@ export function createStatsRuntime({
         if (!active()) return Promise.resolve({ ok: false, reason: 'stats-inactive' });
         const request = requester();
         if (!request) {
-            setNotice('sheets', { kind: 'sheets', text: '生成数值需要可用的辅助模型（自动插图设置里的写词模型）', actions: [['dismiss', '知道了']] });
+            setNotice('sheets', { kind: 'sheets', text: '生成数值需要先在「API 配置 › 备用模型」配置好备用模型', actions: [['dismiss', '知道了']] });
             return Promise.resolve({ ok: false, reason: 'stats-no-model' });
         }
         if (generating) {
@@ -4167,7 +4201,7 @@ export function createStatsRuntime({
             // 重新生成只取代发起时已确认的手改；之后保存的手改 ID 不同，不会被迟到结果撤掉。
             const replaced = supersede ? manualBaseIds(targets) : { ok: true, ids: {} };
             if (!replaced.ok) {
-                setNotice('sheets', { kind: 'sheets', text: `属性档读取失败（${replaced.reason || 'unknown'}），未发送请求，可重试`, actions: [['generate', '重试'], ['dismiss', '稍后']] });
+                setNotice('sheets', { kind: 'sheets', text: `属性档读取失败（${describeStatsReason(replaced.reason)}），未发送请求，可重试`, actions: [['generate', '重试'], ['dismiss', '稍后']] });
                 return replaced;
             }
             const protagonists = targets.filter(isHero);
@@ -4190,7 +4224,7 @@ export function createStatsRuntime({
                 if (!resolved || resolved.ok === false) {
                     const reason = resolved?.reason || 'stats-sheet-context-failed';
                     diag(reason);
-                    setNotice('sheets', { kind: 'sheets', text: `生成数值所需的上下文读取失败（${reason}），未发送请求，可重试`, actions: [['generate', '重试'], ['dismiss', '稍后']] });
+                    setNotice('sheets', { kind: 'sheets', text: `生成数值所需的角色资料读取失败（${describeStatsReason(reason)}），未发送请求，可重试`, actions: [['generate', '重试'], ['dismiss', '稍后']] });
                     return { ok: false, reason };
                 }
                 context = { ...context, ...resolved };
@@ -4215,7 +4249,7 @@ export function createStatsRuntime({
             if (!parsed || !parsed.ok) {
                 const reason = parsed ? parsed.reason : 'stats-sheet-request-failed';
                 diag(reason);
-                setNotice('sheets', { kind: 'sheets', text: `生成数值失败（${reason}），可重试`, actions: [['generate', '重试'], ['dismiss', '稍后']] });
+                setNotice('sheets', { kind: 'sheets', text: `生成数值失败（${describeStatsReason(reason)}），可重试`, actions: [['generate', '重试'], ['dismiss', '稍后']] });
                 return { ok: false, reason };
             }
             (parsed.diagnostics || []).forEach((d) => diag(d.code, d));
@@ -4374,7 +4408,7 @@ export function createStatsRuntime({
         if ((hasLearnedHeroSkill() || catalog.heroSkillsManual === true) && !overwrite) return Promise.resolve({ ok: false, reason: 'needs-confirm' });
         const request = requester();
         if (!request) {
-            setNotice('hero-skills', { kind: 'onboarding', order: 2, retry: true, text: '生成主角擅长技能需要可用的辅助模型（自动插图设置里的写词模型）', actions: [['later', '知道了']] });
+            setNotice('hero-skills', { kind: 'onboarding', order: 2, retry: true, text: '生成主角擅长技能需要先在「API 配置 › 备用模型」配置好备用模型', actions: [['later', '知道了']] });
             return Promise.resolve({ ok: false, reason: 'stats-no-model' });
         }
         const chatId = chatIdOf(ctx());
@@ -4412,7 +4446,7 @@ export function createStatsRuntime({
                     const code = failureReason || 'stats-hero-skills-unfinished';
                     diag(code);
                     try { console.warn('[IGS 数值] 主角擅长技能生成未完成：', code); } catch { /* */ }
-                    setNotice('hero-skills', { kind: 'onboarding', order: 2, retry: true, text: `主角擅长技能生成未完成（${code}），可重试`, actions: [['assign', '重试'], ['later', '稍后']] });
+                    setNotice('hero-skills', { kind: 'onboarding', order: 2, retry: true, text: `主角擅长技能生成未完成（${describeStatsReason(code)}），可重试`, actions: [['assign', '重试'], ['later', '稍后']] });
                 }
             });
             try {
@@ -4462,7 +4496,7 @@ export function createStatsRuntime({
                 const reason = parsed ? parsed.reason : 'stats-hero-skills-request-failed';
                 diag(reason);
                 try { console.warn('[IGS 数值] 主角擅长技能生成失败：', reason); } catch { /* */ }
-                setNotice('hero-skills', { kind: 'onboarding', order: 2, retry: true, text: `主角擅长技能生成失败（${reason}），可重试`, actions: [['assign', '重试'], ['later', '稍后']] });
+                setNotice('hero-skills', { kind: 'onboarding', order: 2, retry: true, text: `主角擅长技能生成失败（${describeStatsReason(reason)}），可重试`, actions: [['assign', '重试'], ['later', '稍后']] });
                 return { ok: false, reason };
             }
             const res = await stageGeneration(job, () => {

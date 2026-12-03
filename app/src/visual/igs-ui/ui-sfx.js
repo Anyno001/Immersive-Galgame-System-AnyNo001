@@ -85,6 +85,8 @@ export const COMM_MESSAGE_SFX = Object.freeze({
     adventure: Object.freeze([p('triangle', 440, 440, 0, 0.1, 0.45, { attack: 0.001 }), p('triangle', 659, 659, 0.08, 0.14, 0.4, { attack: 0.001 })]),
     ward: Object.freeze([p('sine', 1000, 1000, 0, 0.14, 0.3, { attack: 0.002 })]),
     monitor: Object.freeze([p('square', 880, 880, 0, 0.04, 0.1, { attack: 0.001 }), n(4000, 4000, 0.03, 0.04, 0.18, { filter: 'highpass', attack: 0.001 })]),
+    folio: Object.freeze([p('sine', 1175, 1175, 0, 0.12, 0.28, { attack: 0.003 }), p('sine', 1760, 1760, 0.045, 0.18, 0.22, { attack: 0.003 }), n(2400, 2400, 0, 0.02, 0.1, { filter: 'bandpass', q: 1.8, attack: 0.001 })]),
+    champagne: Object.freeze([p('sine', 1397, 1397, 0, 0.11, 0.24, { attack: 0.002 }), p('sine', 2093, 2093, 0.04, 0.16, 0.18, { attack: 0.002 })]),
 });
 
 const SKIN_FAMILIES = Object.freeze({
@@ -104,6 +106,8 @@ const SKIN_FAMILIES = Object.freeze({
     'elegant-european': 'glass',
     'magic-academy': 'glass',
     'mermaid-deep': 'glass',
+    'luminous-folio': 'glass',
+    'champagne-star': 'glass',
     'gradient-veil': 'glass',
     'horror-gore': 'dread',
     'horror-monitor': MONITOR_UI_SFX_PROFILE,

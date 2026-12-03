@@ -1,11 +1,11 @@
 // 浏览器本地存储（localStorage）占用，按 IGS 的几类数据分组：存满时告诉用户空间被谁占了。
 // 浏览器按 UTF-16 计，一个字符 2 字节；酒馆和各插件共用同一份额度（通常 5~10 MB）。
-const OTHERS = '酒馆和其它插件';
+const OTHERS = '酒馆和其他插件';
 const GROUPS = [
     ['素材预设', (key) => key === 'igs:scene-presets:v1'],
     ['IGS 设置', (key) => key === 'igs_bridge_config' || key.startsWith('igs-reader-settings-')],
     ['生图日志', (key) => key === 'igs_image_job_log'],
-    ['IGS 其它', (key) => /^igs[-_:]/i.test(key)],
+    ['IGS 其他', (key) => /^igs[-_:]/i.test(key)],
 ];
 
 export function measureLocalStorage(storage) {
@@ -46,11 +46,11 @@ export function describeMediaUsage(stats) {
     const mb = value => `${(Math.max(0, Number(value) || 0) / 1024 / 1024).toFixed(1)} MB`;
     const pending = (stats.records || []).reduce((sum, row) => sum + (row.dirty || 0), 0);
     const paused = (stats.records || []).some(row => row.retryPaused);
-    const disk = cache.persistent ? `IndexedDB ${cache.diskCount} 张 / ${mb(cache.diskBytes)}（上限 ${mb(cache.diskBudget)}）`
-        : cache.backend === 'memory-adapter' || cache.backend === 'custom' ? `临时存储 ${cache.diskCount} 张 / ${mb(cache.diskBytes)}（不跨会话保存）`
-        : `跨会话缓存未启用${cache.backend === 'unavailable' ? '（IndexedDB 不可用）' : '（仅使用中央内存）'}`;
+    const disk = cache.persistent ? `本地持久缓存 ${cache.diskCount} 张 / ${mb(cache.diskBytes)}（上限 ${mb(cache.diskBudget)}）`
+        : cache.backend === 'memory-adapter' || cache.backend === 'custom' ? `临时缓存 ${cache.diskCount} 张 / ${mb(cache.diskBytes)}（关闭页面后清除）`
+        : `本地持久缓存未启用${cache.backend === 'unavailable' ? '（当前浏览器不支持）' : '（仅使用内存缓存）'}`;
     const registry = cache.auxiliary || {}, auxiliary = registry.owners || [];
-    const metadata = auxiliary.map(row => `${row.purpose} ${row.count || 0}${row.maxEntries ? `/${row.maxEntries}` : `（${row.activeScopes || 0}/${row.maxScopes} 个范围）`} / ${mb(row.estimatedBytes)}（上限 ${mb(row.maxBytes)}）${row.error ? '，完整载入失败' : ''}`).join('、');
-    const rejected = registry.rejected ? `；超出预算 ${registry.rejected} 次` : '';
-    return `图片编码字节 ${cache.memoryCount} 张 / ${mb(cache.memoryBytes)}（上限 ${mb(cache.memoryBudget)}）；${disk}；正在加载 ${cache.pending} 张；辅助元数据估算 ${mb(registry.estimatedBytes)}（总预算 ${mb(registry.memoryBudget)}，${auxiliary.length} 个所有者）${metadata ? `：${metadata}` : ''}${rejected}；待备份 ${pending} 条${paused ? '（正在自动恢复）' : ''}；待回收 ${lifecycle.pendingDeletes || 0} 个文件（等待引用解除 ${lifecycle.protectedDeletes || 0}，失败 ${lifecycle.failedDeletes || 0}）`;
+    const metadata = auxiliary.map(row => `${row.purpose} ${row.count || 0}${row.maxEntries ? `/${row.maxEntries}` : `（${row.activeScopes || 0}/${row.maxScopes} 组）`} / ${mb(row.estimatedBytes)}（上限 ${mb(row.maxBytes)}）${row.error ? '，加载失败' : ''}`).join('、');
+    const rejected = registry.rejected ? `；超出容量上限 ${registry.rejected} 次` : '';
+    return `内存图片缓存 ${cache.memoryCount} 张 / ${mb(cache.memoryBytes)}（上限 ${mb(cache.memoryBudget)}）；${disk}；正在加载 ${cache.pending} 张；辅助缓存约 ${mb(registry.estimatedBytes)}（总上限 ${mb(registry.memoryBudget)}，${auxiliary.length} 项）${metadata ? `：${metadata}` : ''}${rejected}；待备份 ${pending} 条${paused ? '（正在自动恢复）' : ''}；待清理旧文件 ${lifecycle.pendingDeletes || 0} 个（仍在使用 ${lifecycle.protectedDeletes || 0}，清理失败 ${lifecycle.failedDeletes || 0}）`;
 }

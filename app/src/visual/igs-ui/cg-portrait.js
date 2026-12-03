@@ -155,8 +155,8 @@ export function enterCgPortraitEdit(overlay, ctx = {}) {
     const orig = { shift: drag.shift, shiftX: drag.shiftX, zoom: drag.zoom };
     const bar = overlay.ownerDocument.createElement('div');
     bar.id = 'igs-sprite-edit-bar';
-    bar.innerHTML = '<span class="igs-se-hint">拖动调整头像，滚轮/双指缩放</span>'
-        + '<button data-se="reset" type="button">还原</button>'
+    bar.innerHTML = '<span class="igs-se-hint">拖动调整位置，滚轮或双指缩放</span>'
+        + '<button data-se="reset" type="button">重置</button>'
         + '<button data-se="cancel" type="button">取消</button>'
         + '<button data-se="save" class="igs-se-save" type="button">保存</button>';
     const clickLayer = overlay.querySelector('#igs-click-layer');

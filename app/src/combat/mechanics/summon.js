@@ -159,7 +159,7 @@ registerMechanic({
             },
             apply(ctx, unit, e, aim, source, kit) { sourceSouls(ctx, unit, e.amount, false, kit); },
             value: e => e.amount * 6,
-            describe: e => `将 ${e.amount} 张魂（0 费，抽 2 张牌后消耗；升级抽 3 张）随机加入抽牌堆`,
+            describe: e => `将 ${e.amount} 张「魂」（0 费，抽 2 张牌，打出后消耗；升级后抽 3 张）随机洗入抽牌堆`,
             brief: e => `入堆魂${e.amount}`,
         },
         dirge: {
@@ -174,7 +174,7 @@ registerMechanic({
                 sourceSouls(ctx, unit, count, e.upgraded === true, kit);
             },
             value: e => 2 * (e.amount * 1.5 + (e.upgraded ? 10 : 6)),
-            describe: e => `按本次投入 X 点能量召唤 ${e.amount} 共 X 次，并将 X 张${e.upgraded ? '升级的' : ''}魂随机加入抽牌堆`,
+            describe: e => `按本次投入的 X 点能量，召唤 ${e.amount} 共 X 次，并将 X 张${e.upgraded ? '已升级的' : ''}「魂」（0 费，抽 ${e.upgraded ? 3 : 2} 张牌，打出后消耗）随机洗入抽牌堆`,
             brief: () => 'X召魂',
         },
         rattle: {
@@ -284,7 +284,7 @@ registerMechanic({
                 if (count) kit.emit(ctx, { type: 'soul', unitId: unit.id, count });
             },
             value: (e) => e.amount * 3,
-            describe: (e) => `把 ${e.amount} 张魂牌（0 费、抽 1 张、打出后消耗）加入手牌`,
+            describe: (e) => `将 ${e.amount} 张「魂」（0 费，抽 1 张牌，打出后消耗）加入手牌`,
             brief: (e) => `魂${e.amount}`,
         },
     },

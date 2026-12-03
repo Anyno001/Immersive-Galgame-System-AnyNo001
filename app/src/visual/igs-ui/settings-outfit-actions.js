@@ -226,7 +226,7 @@ async function collectMigrationPrompts(settingsState, options, rows) {
     const effectiveRows = rows.filter((row) => row.name);
     if (!service || typeof service.getImagePrompt !== 'function' || !effectiveRows.length) return;
     const characters = plain(draftEffectiveAssets(settingsState).characters) || {};
-    const progress = beginSettingsProgress(() => settingsHost(options.global || globalThis), '读取原装提示词');
+    const progress = beginSettingsProgress(() => settingsHost(options.global || globalThis), '读取旧版立绘提示词');
     try {
         for (const row of effectiveRows) {
             const base = plain(characters[row.character]) || {};
@@ -294,11 +294,11 @@ async function handleMigrateOutfit(command, segs, ctx) {
     const lines = [];
     for (const item of result.done) {
         const base = before.get(item.character);
-        const cleared = base && base.count ? `原装 ${base.count} 张已搬走` : '原装已清空';
-        lines.push(`${item.character} → 服装「${item.name}」：搬了 ${item.moods} 格，${cleared}${item.replacedCalm ? '（原装的「平和」已在，默认那张没搬）' : ''}`);
+        const cleared = base && base.count ? `旧版默认立绘 ${base.count} 张已迁出` : '旧版默认立绘已清空';
+        lines.push(`${item.character} → 服装「${item.name}」：迁移了 ${item.moods} 项表情立绘，${cleared}${item.replacedCalm ? '（原有的「平和」表情已存在，默认图未覆盖）' : ''}`);
     }
-    for (const item of result.skipped) lines.push(`${item.character}：没迁移——${item.reason}`);
-    lines.push('', '基础图与全部表情已分别保留；未指定过新默认时，这套衣装继续承担原装显示。');
+    for (const item of result.skipped) lines.push(`${item.character}：未迁移——${item.reason}`);
+    lines.push('', '基础图与全部表情已分别保留；未指定过新默认时，这套服装继续作为默认显示。');
     const dialogs = ctx.dialogs || createSettingsDialogs({ global: options.global || globalThis });
     if (typeof dialogs.view === 'function') await dialogs.view(lines.join('\n'));
     return rerenderSettings();
@@ -347,7 +347,7 @@ async function handleWardrobe(command, segs, ctx, { editLibrary, resolveEditLibr
         return true;
     };
     const conflict = () => ({ ok: false, reason: 'OUTFIT_ADOPTION_CONFLICT',
-        error: '本次服装文字或所属库已修改，原资料未覆盖' });
+        error: '本次服装文字或所属库已修改，原资料保持不变' });
     // 服装点名引用衣柜条目时，全局和本卡的服装都可能指着它，改名、删除两边一起跟上。
     const linkedOutfits = () => [plain(settingsState.draft.bridge.sceneAssets) || {}, draftAssetLibrary(settingsState)]
         .map((library) => library.characterOutfits);
@@ -409,7 +409,7 @@ async function handleWardrobe(command, segs, ctx, { editLibrary, resolveEditLibr
         }
         const field = command === 'wardrobe-half-prompt' ? 'promptHalfBody' : 'prompt';
         const current = String(wardrobe[name]?.[field] || '');
-        const edited = await dialogs.edit(editTitle || `「${name}」的${field === 'promptHalfBody' ? '半身服装 DNA' : '提示词'}`, current);
+        const edited = await dialogs.edit(editTitle || `「${name}」的${field === 'promptHalfBody' ? '半身装描述' : '提示词'}`, current);
         if (edited == null) return rerenderSettings();
         if (!unchanged()) return conflict();
         const value = String(edited).trim();
@@ -677,7 +677,7 @@ export async function inspectCurrentOutfitImages(ctx, sceneAssets, charName, out
         readStoredImage: options.generatedAssets?.readStoredImage?.bind(options.generatedAssets),
     });
     return isCurrent() ? { ok: true, availability, isCurrent }
-        : { ok: false, reason: 'OUTFIT_ADOPTION_CONFLICT', error: '正在自动续接衣装操作' };
+        : { ok: false, reason: 'OUTFIT_ADOPTION_CONFLICT', error: '正在自动续接服装操作' };
 }
 
 function repairDefaultOutfit(sceneAssets, charName, removedOutfit = '', candidate) {
@@ -733,7 +733,7 @@ async function runOutfitAction(match, ctx) {
         outfitTabs: { ...settingsState.asyncState.outfitTabs } });
     let checkpoint;
     const isDefault = () => readDefaultOutfit(sceneAssets, charName).outfitName === outfitName;
-    const conflict = () => ({ ok: false, reason: 'OUTFIT_ADOPTION_CONFLICT', error: '正在自动续接衣装操作' });
+    const conflict = () => ({ ok: false, reason: 'OUTFIT_ADOPTION_CONFLICT', error: '正在自动续接服装操作' });
     const leaseExpired = result => result.isCurrent && !result.isCurrent();
     const inspectCurrent = candidate => inspectCurrentOutfitImages(ctx, sceneAssets, charName, outfitName, candidate);
     const protectDefaultImages = candidate => guardDefaultOutfitImages(ctx, sceneAssets, charName, outfitName, candidate);
@@ -853,7 +853,7 @@ async function runOutfitAction(match, ctx) {
                 && settingsState.asyncState?.assetScopeKey === scope,
         }, { createMissing: !current, ...(!current && { editLibrary: sceneAssets,
             resolveEditLibrary: () => draftAssetLibrary(settingsState, { collections: CHARACTER_FIELDS, name: charName }) }),
-            editTitle: `编辑${half ? '半身服装 DNA' : '服装描述'} · ${charName} / ${outfitName}` });
+            editTitle: `编辑${half ? '半身装描述' : '服装描述'} · ${charName} / ${outfitName}` });
     }
     case 'scene-rename-outfit': {
         const isCurrent = captureOutfitTarget(ctx, sceneAssets, charName, outfitName, true);
@@ -902,7 +902,7 @@ async function runOutfitAction(match, ctx) {
     case 'scene-add-outfit-scene': {
         const scenes = plain(draftEffectiveAssets(settingsState).scenes) || {};
         const known = Object.keys(scenes);
-        if (!known.length) { warn(ctx, '尚未登记任何场景，请先在「场景背景」中添加。'); return rerenderSettings(); }
+        if (!known.length) { warn(ctx, '尚未登记任何场景，请先在「场景 › 背景」中添加。'); return rerenderSettings(); }
         const input = await ask(ctx, `服装「${outfitName}」适用的场景（填场景名或别名）：\n已登记：${known.slice(0, 12).join('、')}${known.length > 12 ? ' 等' : ''}`);
         if (!input) return rerenderSettings();
         const key = classifySceneKey(scenes, input).key;
@@ -957,10 +957,10 @@ async function runOutfitAction(match, ctx) {
         }
         if (oldMood === '默认') return rerenderSettings();
         const isCurrent = captureOutfitTarget(ctx, sceneAssets, charName, outfitName);
-        const mood = await ask(ctx, `重命名服装「${outfitName}」的「${oldMood}」槽为：`, oldMood);
+        const mood = await ask(ctx, `重命名服装「${outfitName}」的「${oldMood}」表情立绘为：`, oldMood);
         if (!mood || mood === oldMood || !validateSlotName(ctx, mood)) return rerenderSettings();
         if (!isCurrent()) return conflict();
-        if (hasOwn(entry.moods, mood)) { warn(ctx, `服装「${outfitName}」已有「${mood}」槽（同名），改名会覆盖，已阻止`); return rerenderSettings(); }
+        if (hasOwn(entry.moods, mood)) { warn(ctx, `服装「${outfitName}」已有「${mood}」表情立绘（同名），改名会覆盖，已阻止`); return rerenderSettings(); }
         checkpoint = before();
         entry.moods = reorderKey(entry.moods, oldMood, mood);
         migrateSpriteKeys(readerSettings, { character: charName, outfit: outfitName, mood: oldMood }, { mood });

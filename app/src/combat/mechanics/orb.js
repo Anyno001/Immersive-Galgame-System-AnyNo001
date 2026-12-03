@@ -160,7 +160,7 @@ registerMechanic({
                 if (index >= 0) orbs.list.splice(index, 1);
             },
             value: e => (2 + (e.bonus || 0)) * 7,
-            describe: e => `引发同一颗最右法珠 X${e.bonus ? '+1' : ''} 次，然后移除（X 为本次投入的能量）`,
+            describe: e => `引发最后一颗法珠 X${e.bonus ? '+1' : ''} 次，然后移除（X 为本次投入的能量）`,
             brief: () => 'X引发',
         },
         'orb-pulse': {

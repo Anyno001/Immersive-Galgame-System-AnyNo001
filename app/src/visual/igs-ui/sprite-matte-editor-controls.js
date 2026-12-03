@@ -36,7 +36,7 @@ export function mountEditControls({ doc, editor, el, btn, bar, msg, stage, close
         note.setAttribute('aria-label', 'AI 修复说明');
         bar.appendChild(note);
         const candidateImg = el('img', 'igs-matte-candidate');
-        candidateImg.alt = 'AI 修复候选';
+        candidateImg.alt = 'AI 修复预览';
         stage.appendChild(candidateImg);
         let acceptAi = null;
         let discardAi = null;
@@ -55,13 +55,13 @@ export function mountEditControls({ doc, editor, el, btn, bar, msg, stage, close
             runAi.disabled = false;
             if (r && r.ok) {
                 showCandidate(r.candidateDataUrl);
-                msg.textContent = 'AI 候选已生成（生成式重建，不是恢复原始像素）。接受前不会修改素材。';
+                msg.textContent = 'AI 修复预览已生成（为 AI 重新绘制，非原图还原）。采用前不会修改素材。';
             } else {
                 showCandidate('');
                 msg.textContent = (r && r.message) || 'AI 局部重绘失败，素材未改动。';
             }
         });
-        acceptAi = btn('接受 AI 结果', async () => {
+        acceptAi = btn('采用 AI 结果', async () => {
             acceptAi.disabled = true;
             let r = null;
             try { r = await editor.acceptAi(); } catch (error) { r = null; }
@@ -69,7 +69,7 @@ export function mountEditControls({ doc, editor, el, btn, bar, msg, stage, close
             msg.textContent = (r && r.message) || 'AI 结果未保存，素材未改动。';
             if (r?.reason === 'no-candidate') showCandidate(''); else acceptAi.disabled = false;
         });
-        discardAi = btn('放弃 AI 结果', () => { editor.cancelAi(); showCandidate(''); msg.textContent = '已放弃 AI 候选，素材未改动。'; });
+        discardAi = btn('放弃 AI 结果', () => { editor.cancelAi(); showCandidate(''); msg.textContent = '已放弃 AI 修复预览，素材未改动。'; });
         showCandidate('');
     } else if (editor.aiUnavailableReason) {
         const off = btn('AI 修复选区', () => {});

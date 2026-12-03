@@ -24,16 +24,16 @@ export const WAIT_STAGE_FALLBACK_LINES = Object.freeze([
     '故事还在路上…',
     '正在把这一幕写完…',
     '再等一下，就快写到了…',
-    '情节正往前挪…',
+    '故事正徐徐展开…',
     '正写得入神，别急…',
 ]);
 
 export const WAIT_STAGE_FAILURES = Object.freeze({
-    empty: { title: '正在恢复故事回复', text: '正在继续取得可阅读的正文，原输入已保留。' },
-    failed: { title: '正在恢复故事回复', text: '正在续接本次回复，已取得的正文和原输入已保留。' },
-    stopped: { title: '回复已停止', text: '这次生成被中止了，尚未切换到下一楼。' },
-    read: { title: '正在恢复回复读取', text: '正在继续读取本次回复，当前楼和已有正文已保留。' },
-    send: { title: '正在恢复消息发送', text: '正在续接原消息，输入内容已保留。' },
+    empty: { title: '正在重新获取回复', text: '正在尝试获取回复正文，你的输入已保留。' },
+    failed: { title: '正在重新获取回复', text: '正在重新连接本次回复，已读内容与你的输入均已保留。' },
+    stopped: { title: '回复已停止', text: '本次生成已中止，当前仍停留在这一楼。' },
+    read: { title: '正在重新读取回复', text: '正在重新读取本次回复，当前楼层与已有正文均已保留。' },
+    send: { title: '正在重新发送消息', text: '正在重新发送原消息，你的输入内容已保留。' },
 });
 
 function shuffle(list, random) {

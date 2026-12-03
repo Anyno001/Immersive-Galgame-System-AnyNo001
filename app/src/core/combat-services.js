@@ -598,7 +598,7 @@ export function createCombatServices(options = {}) {
             if (!character) return { ok: false, reason: 'combat-character-missing' };
             const gear = equip ? (character.gear?.bag || []).find((entry) => entry.gearId === gearId) : equippedGear(character.gear?.slots).find((slot) => slot?.gearId === gearId);
             return gear
-                ? withNote(`（${character.name || ''}${equip ? '装上了' : '卸下了'}${gear.name}）`, () => context.ledgerImpl.setGear(characterId, gearId, equip === true, slotIndex))
+                ? withNote(`（${character.name || ''}${equip ? '装备了' : '卸下了'}${gear.name}）`, () => context.ledgerImpl.setGear(characterId, gearId, equip === true, slotIndex))
                 : { ok: false, reason: 'combat-gear-missing' };
         });
     }

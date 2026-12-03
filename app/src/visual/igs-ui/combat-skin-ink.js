@@ -119,7 +119,7 @@ function foeHtml(u, i, f, n, L, v, pick) {
     const ring = ringVars(i, f, n, L);
     const it = u.intent;
     const intent = skinIntentHtml(it);
-    const chips = `${u.block ? `<i class="sc">甲<b>${esc(u.block)}</b></i>` : ''}${u.statuses.map((s) => `<i class="sc"${statusChipAttrs(s)}>${esc(s.label)}<b>${esc(s.stacks)}</b></i>`).join('')}`;
+    const chips = `${u.block ? `<i class="sc">盾<b>${esc(u.block)}</b></i>` : ''}${u.statuses.map((s) => `<i class="sc"${statusChipAttrs(s)}>${esc(s.label)}<b>${esc(s.stacks)}</b></i>`).join('')}`;
     const ok = pick.pickable(u);
     return `<div class="foe${ring.front ? ' front' : ''}${ring.rear ? ' rear' : ''} ${unitCls(u, ok)}"${unitData(u)} style="${ring.style};--atop:${enemyArtTopOf(arts[u.name])}"${unitAct(u, ok)}>`
         + `<div class="art">${foeArt(pics[u.name], arts[u.name], u.name)}</div>`
@@ -190,8 +190,8 @@ export function inkBattleHtml(v, orient) {
     const top = `<div class="topbar">${titleHtml(v.encounter)}${live ? `<span class="round">第 ${esc(b.turn)} 回合</span>` : ''}<div class="tools${tools.length > 3 ? ' many' : ''}">${tools.join('')}</div></div>`;
     // 待选提示：待选阶段写「弃掉 k/N」，选中道具写用法；其余时候不出。
     const sel = pick.item ? pick.picked : null;
-    const pendingText = choice ? `选择${esc(CHOICE_VERB[choice.kind] || '')} <b>${picks.length}</b>/${esc(choice.count)}`
-        : sel ? `<b>${esc(sel.name)}</b> ${sel.targets?.length ? '选择目标' : '点击承受方使用'}` : '';
+    const pendingText = choice ? `${esc(CHOICE_VERB[choice.kind] || '选择')} <b>${picks.length}</b>/${esc(choice.count)}`
+        : sel ? `<b>${esc(sel.name)}</b> ${sel.targets?.length ? '选择目标' : '点击目标使用'}` : '';
     const pending = pendingText && !ended ? `<div class="pending"><span>${pendingText}</span></div>` : '';
     const per = Math.max(Number(b.energyPerTurn) || 0, Number(b.energy) || 0);
     const energy = `<div class="energy" role="img" aria-label="${esc(`能量 ${b.energy}/${b.energyPerTurn}`)}"><div class="v">${esc(b.energy)}<small>/${esc(b.energyPerTurn)}</small></div>`

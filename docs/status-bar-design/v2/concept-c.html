@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缘线状态栏</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="concept-c.css">
+</head>
+<body>
+  <header class="pg-head">
+    <h1>概念 C · 缘线</h1>
+    <p>每位角色牵一根线，系到右侧主角的那枚结上。好感每 10 在线上穿一粒珠；负值时线断续褪色、系不到结上，珠换成菱形扣。展开后名字下垂三缕流苏：信任、了解、芥蒂。收起时众人穿成一串手串，末端的结就是开关。</p>
+  </header>
+  <nav class="pg-ctl" id="skins"></nav>
+  <main id="board"></main>
+
+  <script src="skins.js"></script>
+  <script src="data.js"></script>
+  <!-- 本地私人预览头像：文件存在才生效，缺失时静默退回楷体首字 -->
+  <script src="avatars.local.js" onerror="void 0"></script>
+  <script src="shell.js"></script>
+  <script src="concept-c.js"></script>
+  <script>IGSShell.mount(IGSConcept);</script>
+</body>
+</html>

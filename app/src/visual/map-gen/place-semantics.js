@@ -17,6 +17,10 @@ export const MAP_PLACE_RULES = Object.freeze([
 
 export const MAP_WATER_CATEGORIES = Object.freeze(['sea', 'lake', 'river']);
 
+const SHORE_WORDS = /沙滩|海滩|海岸|海边|海滨|港|码头|渡口|灯塔|河堤|堤岸|河岸|河畔|湖岸|湖畔|浜/;
+const BRIDGE_WORDS = /大桥|铁桥|石桥|木桥|天桥|栈桥|跨海桥|桥/;
+const LAND_SUFFIX_WORDS = /(?:家|宅|寓|公寓|宿舍|别墅|小区|屋|房|府|院|楼|馆|店|铺|厅|室|城|校|园|寺|庙|观|堂|塔|广场|医院|诊所|银行|警局|公司|大厦|中心|车站|站)$/;
+
 const INTERIOR_WORDS = Object.freeze(['楼', '层', '室', '房间', '厅', '走廊', '楼道', '阁楼', '地下室', '玄关', '厨房', '浴室', '卫生间', '阳台', '天台', '屋顶', '储藏', '卧']);
 const INTERIOR_PARENT_WORDS = Object.freeze(['楼', '层', '家', '宅', '公寓', '宿舍', '别墅', '屋', '店', '馆', '大厦', '房']);
 
@@ -43,7 +47,29 @@ function bestMatch(text) {
 }
 
 export function classifyMapPlace(name, description = '') {
-    return bestMatch(String(name ?? '').trim()) || bestMatch(String(description ?? '').trim()) || 'generic';
+    const title = String(name ?? '').trim();
+    const matched = bestMatch(title);
+    if (matched) {
+        // 类似“海边小屋”“河畔公寓”以建筑词结尾时属于陆上地点，避免被前缀水词归为水域。
+        if (MAP_WATER_CATEGORIES.includes(matched) && LAND_SUFFIX_WORDS.test(title)) {
+            const landOnly = bestMatch(title.replace(SHORE_WORDS, ''));
+            if (landOnly && !MAP_WATER_CATEGORIES.includes(landOnly)) return landOnly;
+            return 'residential';
+        }
+        return matched;
+    }
+    const descMatched = bestMatch(String(description ?? '').trim());
+    if (descMatched && MAP_WATER_CATEGORIES.includes(descMatched) && LAND_SUFFIX_WORDS.test(title)) return 'residential';
+    return descMatched || 'generic';
+}
+
+// 决定地点与水系的合法落位关系：普通建筑一律强制在干地，岸线/桥梁分别吸附岸边与桥面。
+export function resolvePlaceWaterRole(name, category) {
+    const title = String(name ?? '').trim();
+    if (BRIDGE_WORDS.test(title)) return 'bridge';
+    if (SHORE_WORDS.test(title)) return 'shore';
+    if (MAP_WATER_CATEGORIES.includes(category)) return 'water';
+    return 'land';
 }
 
 // 本层尺度：多数子地点像楼层/房间，或上级本身是建筑时判为室内，不生成城市底图。

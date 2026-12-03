@@ -1,0 +1,67 @@
+/* 概念 C · 缘线 */
+.c-root { padding: 12px 16px 10px; }
+.c-root svg { display: block; overflow: visible; }
+.c-root .sb-label, .c-root .sb-stage, .c-root .sb-name { white-space: nowrap; }
+.c-root .c-ava { border-radius: 50%; }
+
+/* —— 线、珠、结的配色 —— */
+.c-root .c-thread { fill: none; stroke: var(--c-thread); stroke-width: 1.1; stroke-linecap: round; }
+.c-root .is-neg .c-thread { stroke: var(--sb-neg); stroke-dasharray: 2.4 3.6; }
+.c-root .c-bd.is-on { fill: var(--sb-pos); }
+.c-root .c-bd.is-new { fill: var(--sb-new); }
+.c-root .c-bd.is-neg-on { fill: var(--sb-neg); }
+.c-root .is-neg .c-bd.is-new { fill: var(--sb-neg-new); }
+.c-root .c-bd.is-ink { fill: var(--sb-ink); }
+.c-root .c-bd.is-off { fill: var(--sb-empty); }
+.c-root .c-tsl-line { stroke: var(--sb-line); stroke-width: 1; }
+.c-root .c-tsl-end { fill: var(--sb-line); }
+.c-root { --c-thread: var(--sb-pos); }
+.c-root.is-anim .c-threads .c-thread { stroke-dasharray: 600; stroke-dashoffset: 600; animation: c-draw calc(var(--sb-dur) * 1.6) var(--sb-ease) forwards; }
+.c-root.is-anim .c-threads .is-neg .c-thread { animation: none; stroke-dasharray: 2.4 3.6; stroke-dashoffset: 0; }
+@keyframes c-draw { to { stroke-dashoffset: 0; } }
+
+/* —— 结（开关） —— */
+.c-knot { width: 30px; height: 34px; border-radius: 15px; }
+.c-knot .c-k-body { fill: var(--sb-pos); }
+.c-knot .c-k-eye { fill: var(--sb-bg); }
+.c-knot .c-k-neck, .c-knot .c-k-fringe { fill: var(--sb-pos); }
+/* 收起时穗收短；展开时穗放长并轻轻一摆 */
+.c-knot .c-k-tsl { transform-origin: 11px 13px; transform: scaleY(.62); }
+.c-knot[aria-expanded="true"] .c-k-tsl { transform: rotate(-6deg) scaleY(1); }
+
+/* —— 收起：手串 —— */
+.c-strip { position: relative; display: inline-flex; max-width: 100%; align-items: center; gap: 14px; min-height: 34px; }
+.c-strip::before { content: ""; position: absolute; left: 13px; right: 15px; top: 50%; height: 1px; background: var(--c-thread); }
+.c-seg { position: relative; display: inline-flex; align-items: center; gap: 5px; }
+.c-seg > * { position: relative; }
+.c-seg-name, .c-seg .sb-num { background: var(--sb-bg); padding: 0 3px; line-height: 1.2; }
+.c-seg-name { font-size: var(--sb-fs-2); color: var(--sb-fg-2); }
+.c-strip .c-knot { margin-left: -4px; }
+@container sb (max-width: 420px) { .c-seg-name { display: none; } }
+
+/* —— 展开：左列角色，右侧一枚结，线从数字后牵向结 —— */
+.c-wrap { position: relative; display: grid; grid-template-columns: 1fr 30px; grid-template-areas: "list knot" "hero hero"; }
+.c-threads { position: absolute; left: 0; top: 0; pointer-events: none; }
+.c-list { grid-area: list; display: grid; gap: 14px; }
+.c-row { display: grid; grid-template-columns: auto 4.4em 3.6em 1fr; column-gap: 8px; align-items: center; }
+.c-row > .c-ava { margin-right: 2px; }
+.c-id { display: flex; flex-direction: column; line-height: 1.3; }
+.c-val { text-align: right; white-space: nowrap; }
+.c-anchor { align-self: stretch; }
+.c-side { grid-area: knot; align-self: center; display: grid; place-items: center; }
+.c-side .c-knot { margin-left: 0; }
+.c-hero { grid-area: hero; justify-self: end; display: flex; gap: 18px; margin-top: 14px; padding-right: 4px; }
+.c-h { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.c-unit { font-family: inherit; font-size: var(--sb-fs-2); color: var(--sb-fg-3); margin-left: 2px; }
+.c-root .sb-num.is-warn { color: var(--sb-up); }
+
+/* 流苏：三缕并排垂在名字下 */
+.c-tassels { grid-column: 2 / 4; display: flex; gap: 12px; margin-top: 6px; justify-content: start; }
+.c-t { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 2.6em; }
+.c-t-val { white-space: nowrap; line-height: 1.3; }
+
+/* 宽：线限长，结后竖排主角三项 */
+.c-root[data-wide="true"] .c-wrap { grid-template-columns: auto 30px auto; grid-template-areas: "list knot hero"; justify-content: start; column-gap: 0; }
+.c-root[data-wide="true"] .c-row { grid-template-columns: auto 6.5em 4em 300px; column-gap: 10px; }
+.c-root[data-wide="true"] .c-hero { flex-direction: column; gap: 4px; align-self: center; justify-self: start; margin: 0 0 0 22px; }
+.c-root[data-wide="true"] .c-tassels { gap: 16px; }

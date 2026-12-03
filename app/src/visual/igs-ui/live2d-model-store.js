@@ -42,7 +42,7 @@ export function describeModel(definition) {
     return { cubism: refs?.Moc ? '3/4' : '2', expressions: (refs?.Expressions || definition.expressions || []).map(e => e.Name || e.name).filter(Boolean), motions: Object.fromEntries(Object.entries(refs?.Motions || definition.motions || {}).map(([group, entries]) => [group, entries.map((m, index) => ({ index, file: m.File || m.file || '' }))])) };
 }
 function checkSize(size, total, count) {
-    if (count > LIVE2D_LIMITS.files || size > LIVE2D_LIMITS.fileBytes || total > LIVE2D_LIMITS.totalBytes) throw new Error('模型包过大：最多 5000 文件、单文件 128MB、解压后共 512MB');
+    if (count > LIVE2D_LIMITS.files || size > LIVE2D_LIMITS.fileBytes || total > LIVE2D_LIMITS.totalBytes) throw new Error('模型包过大：最多 5000 个文件、单文件不超过 128 MB、解压后不超过 512 MB');
 }
 function isBackupPath(path) { return path === BACKUP || path.endsWith('/' + BACKUP); }
 function inspectModelBackups(files, manifests) {
@@ -51,7 +51,7 @@ function inspectModelBackups(files, manifests) {
         if (!isBackupPath(path)) continue;
         if (bytes.byteLength > 1024 * 1024) throw new Error('差分绑定配置过大：' + path);
         let raw;
-        try { raw = JSON.parse(decoder.decode(bytes)); } catch { throw new Error('差分绑定配置不是有效 JSON：' + path); }
+        try { raw = JSON.parse(decoder.decode(bytes)); } catch { throw new Error('差分绑定配置文件格式无效：' + path); }
         if (!raw || raw.format !== 'igs-live2d' || raw.version !== 1) throw new Error('不支持的成品绑定配置格式或版本：' + path);
         if (typeof raw.entry !== 'string' || !raw.entry.trim()) throw new Error('成品绑定配置缺少模型入口：' + path);
         const prefix = path.slice(0, -BACKUP.length);
@@ -60,11 +60,11 @@ function inspectModelBackups(files, manifests) {
         if (seen.has(entry)) throw new Error('同一模型存在重复差分绑定配置：' + entry);
         seen.add(entry);
         for (const key of ['moods', 'layout']) {
-            if (raw[key] !== undefined && (!raw[key] || typeof raw[key] !== 'object' || Array.isArray(raw[key]))) throw new Error('差分绑定配置的 ' + key + ' 必须是对象：' + path);
+            if (raw[key] !== undefined && (!raw[key] || typeof raw[key] !== 'object' || Array.isArray(raw[key]))) throw new Error('差分绑定配置的「' + (key === 'moods' ? '差分映射' : '舞台位置') + '」格式无效：' + path);
         }
         for (const [mood, action] of Object.entries(raw.moods || {})) {
             if (!mood.trim() || !action || typeof action !== 'object' || Array.isArray(action)) throw new Error('无效的差分绑定：' + mood);
-            for (const key of ['expression', 'motion']) if (action[key] !== undefined && typeof action[key] !== 'string') throw new Error('差分 ' + mood + ' 的 ' + key + ' 必须是名称字符串');
+            for (const key of ['expression', 'motion']) if (action[key] !== undefined && typeof action[key] !== 'string') throw new Error('差分「' + mood + '」的' + (key === 'expression' ? '表情' : '动作') + '名称格式无效');
         }
         const binding = normalizeLive2dConfig({ bindings: { imported: { modelId: 'import-validation', moods: raw.moods || {}, layout: raw.layout || {} } } }).bindings.imported;
         // 只接受声明式绑定，不导入运行库地址或包内脚本。
@@ -89,12 +89,12 @@ export function inspectModelFiles(entries) {
         if (!/\.(json|asset)$/i.test(name) || bytes.length > 8 * 1024 * 1024 || isBackupPath(name)) continue;
         try { const d = JSON.parse(decoder.decode(bytes)); if (d?.FileReferences?.Moc || typeof d?.model === 'string') manifests.push(name); } catch { /* 非模型 json 不作为入口 */ }
     }
-    if (!manifests.length) throw new Error('没有找到 model.json / model3.json / buildData.asset。请导入完整模型 ZIP 或文件夹，不是单独一张纹理。');
+    if (!manifests.length) throw new Error('未找到模型配置文件（model.json / model3.json / buildData.asset），请导入完整模型 ZIP 或文件夹，而非单张贴图');
     const backups = inspectModelBackups(files, manifests);
     return { files, manifests: manifests.sort(), total, backup: backups[0] || null, backups };
 }
 export function importModelZip(bytes) {
-    if (bytes.byteLength > LIVE2D_LIMITS.zipBytes) throw new Error('ZIP 文件不能超过 256MB');
+    if (bytes.byteLength > LIVE2D_LIMITS.zipBytes) throw new Error('ZIP 文件不能超过 256 MB');
     let total = 0, count = 0; const seen = new Set();
     const files = unzipSync(bytes, { filter(entry) {
         const name = safeModelPath(entry.name); total += entry.originalSize; checkSize(entry.originalSize, total, ++count);
@@ -132,7 +132,7 @@ function modelDb(win) {
         if (!win?.indexedDB) return reject(new Error('当前浏览器无法使用模型存储（IndexedDB）'));
         const request = win.indexedDB.open('igs-live2d-models', 1);
         request.onupgradeneeded = () => request.result.createObjectStore('models', { keyPath: 'id' });
-        request.onerror = () => reject(request.error); request.onblocked = () => reject(new Error('模型存储升级被其他页面阻塞，请关闭旧标签页后重试'));
+        request.onerror = () => reject(request.error); request.onblocked = () => reject(new Error('模型存储正在被其他标签页占用，请关闭旧标签页后重试'));
         request.onsuccess = () => resolve(request.result);
     });
 }

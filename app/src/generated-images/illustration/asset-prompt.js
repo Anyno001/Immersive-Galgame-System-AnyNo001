@@ -1,7 +1,7 @@
 // 素材补全（缺失背景 / 无名角色立绘）的 LLM 提示词与 NAI slot 组装。
 // 副 LLM 只写「内容」tag（地点陈设、外貌服装）；构图、底色、禁止项走可编辑模板，
 // 保证背景图里没有人、立绘始终是单人 3/4 身 + 可抠除的浅灰纯色底。
-import { FICTION_FRAME, TAG_WRITING_RULES, SOFT_MODE_NOTE, DEFAULT_ASSET_TEMPLATES, NSFW_NEGATIVE_GUARD, applyTemplate, dropMatteTagsWhenTransparent, dropGroundNegative, resolveMatteGround, matteGroundTags, buildDictionaryBackgroundTags } from './prompt-kit.js';
+import { NEUTRAL_FRAME, TAG_WRITING_RULES, SOFT_MODE_NOTE, DEFAULT_ASSET_TEMPLATES, NSFW_NEGATIVE_GUARD, applyTemplate, dropMatteTagsWhenTransparent, dropGroundNegative, resolveMatteGround, matteGroundTags, buildDictionaryBackgroundTags } from './prompt-kit.js';
 import { composeSpritePromptParts, spriteExpressionTags } from '../sprite-prompt-composition.js';
 import { schemeTemplates, schemeTemplateDefaults, performanceTags } from '../prompt-scheme.js';
 import { buildCreatureAssetSlot } from '../creature-sprite.js';
@@ -36,8 +36,8 @@ const ASSET_TASK = [
     `${TAG_WRITING_RULES.length + 1}. 清单里的每一项都必须输出，不要增减项目。`,
 ];
 
-export const ASSET_PLANNER_SYSTEM_PROMPT = [...FICTION_FRAME, ...ASSET_TASK].join('\n');
-export const ASSET_PLANNER_SOFT_SYSTEM_PROMPT = [...FICTION_FRAME, ...ASSET_TASK, '', ...SOFT_MODE_NOTE].join('\n');
+export const ASSET_PLANNER_SYSTEM_PROMPT = [...NEUTRAL_FRAME, ...ASSET_TASK].join('\n');
+export const ASSET_PLANNER_SOFT_SYSTEM_PROMPT = [...NEUTRAL_FRAME, ...ASSET_TASK, '', ...SOFT_MODE_NOTE].join('\n');
 
 export function describeAssetNeed(need, index) {
     if (need.type === 'background') {
@@ -105,7 +105,7 @@ export function parseAssetPlan(text, needs = []) {
     const usable = items.filter(Boolean);
     return usable.length
         ? { ok: true, items: usable }
-        : { ok: false, items: [], error: '副 LLM 输出中没有可用的素材字段' };
+        : { ok: false, items: [], error: '备用模型输出中没有可用的素材描述' };
 }
 
 // LLM 整体失败时的兜底：背景按内置词典拼 tag；立绘不兜底（外貌猜错比没有立绘更糟）。

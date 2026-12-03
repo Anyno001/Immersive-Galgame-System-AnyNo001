@@ -33,6 +33,8 @@ export const LOG_READER_THEMES = Object.freeze({
     'black-white-manga': { tone: 'light', veil: '#ffffff', ink: '#231f1c', narr: '#2f2925', thought: '#5e5750', sub: '#8a847e', line: '#dedad6', plate: '#eeebe8' },
     'cute-pink': { tone: 'light', veil: '#fff0f5', ink: '#5d3a4a', narr: '#7d6070', thought: '#c65f86', sub: '#c47f98', line: '#f5cddc', plate: '#ffd9e6' },
     'yume-kawaii': { tone: 'light', veil: '#eef3fa', ink: '#3f4b62', narr: '#5f6f88', thought: '#6f88ad', sub: '#8a9bb6', line: '#d4dfec', plate: '#dfe8f4' },
+    'luminous-folio': { tone: 'light', veil: '#e6e3df', ink: '#1b202a', narr: '#464e61', thought: '#3b5a94', sub: '#687185', line: '#cfc9c2', plate: '#dad6d0' },
+    'champagne-star': { tone: 'dark', veil: '#0d0e11', ink: '#f5f6f8', narr: '#c4c8d2', thought: '#ece0c7', sub: '#8c91a0', line: '#262832', plate: '#191a21' },
     'horror-psych': { tone: 'light', veil: '#fdf3f8', ink: '#6b4a5c', narr: '#8f7a86', thought: '#8c72c4', sub: '#a8939f', line: '#efdde6', plate: '#f4e4ec' },
 });
 

@@ -153,7 +153,7 @@ export async function recoverOperation(execute, { signal, isActive = () => true,
     let failed = false;
     const exhausted = (result, cause, condition) => {
         failed = true;
-        const error = `自动处理共尝试 ${executions} 次，仍未完成：${recoveryFailureText(result)}`;
+        const error = `已自动重试 ${executions} 次仍未完成：${recoveryFailureText(result)}`;
         const failure = { ...(result || {}), ok: false, reason: 'recovery-exhausted', recoveryStopped: true, error,
             diagnostic: { ...result?.diagnostic, attempts: executions, failureReason: result?.reason } };
         notice.update({ ...condition, phase: 'failed', message: error });
@@ -203,11 +203,11 @@ export async function recoverOperation(execute, { signal, isActive = () => true,
             || result?.saveError?.name === 'QuotaExceededError' || /quota|存储.*满|空间不足/i.test(recoveryFailureText(result)));
         const condition = (typeof waitFor === 'function' ? waitFor(result, cause) : waitFor)
             || (quota
-                ? { message: `保存尚未完成：${recoveryFailureText(result)}。请在备份中清理缓存或无用素材；释放空间后自动续存原结果。`,
+                ? { message: `保存尚未完成：${recoveryFailureText(result)}。请在「备份与缓存」清理缓存或无用素材，释放空间后会自动继续保存。`,
                     page: 'data', actionLabel: '打开备份与缓存' } : null);
         if (executions >= limit && quota) {
             const detail = { ...condition, phase: 'waiting-condition', result,
-                message: `存储空间不足，${executions} 次保存仍未完成，已停止重复写入。原结果保留；在备份中清理缓存后自动续存。` };
+                message: `存储空间不足，已尝试 ${executions} 次仍无法保存，已暂停重试。数据已暂存，在「备份与缓存」清理缓存后会自动继续保存。` };
             notice.update(detail);
             try { onRecover?.(detail); } catch {}
             let observed = recoverySignalFor(global).revision;
@@ -231,8 +231,8 @@ export async function recoverOperation(execute, { signal, isActive = () => true,
         let observed = recoverySignalFor(global).revision;
         const detail = { attempt, result, phase: retry ? 'repairing' : 'waiting-condition',
             ...(condition || {}),
-            message: retry ? `正在恢复：${recoveryFailureText(result)}`
-                : condition?.message || `${repeatable === 'save' ? '保存' : '读取'}尚未完成：${recoveryFailureText(result)}。正在自动${repeatable === 'save' ? '续存原结果' : '重新读取'}，成功后自动继续。` };
+            message: retry ? `正在自动恢复：${recoveryFailureText(result)}`
+                : condition?.message || `${repeatable === 'save' ? '保存' : '读取'}尚未完成：${recoveryFailureText(result)}。正在自动${repeatable === 'save' ? '重试保存' : '重新读取'}，完成后会自动继续。` };
         notice.update(detail);
         try { onRecover?.(detail); } catch { /* 展示不可阻止恢复。 */ }
         if (!retry) {

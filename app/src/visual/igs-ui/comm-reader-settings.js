@@ -14,6 +14,8 @@ export const COMM_SKIN_LIST = Object.freeze([
     ['adventure', '冒险旅途'],
     ['ward', '无影灯'],
     ['monitor', '断帧监控'],
+    ['folio', '浮光画笺'],
+    ['champagne', '香槟星昼'],
 ]);
 // 基底皮肤只是搭建时的中性底，不给用户选；存档里的 base 按全息投影处理。
 export const COMM_SKIN_CHOICES = Object.freeze(COMM_SKIN_LIST.filter((x) => x[0] !== 'base'));

@@ -112,6 +112,20 @@ const SPECS = {
         scene: { line: 'fade', c: '#27456f', m: { svg: M.pearl('#c8dcf6'), w: 9, h: 9 } },
         chip: { r: 99, bg: '#1b3558', ink: '#b6cdf4' },
     },
+    'luminous-folio': {
+        ring: 'inset 0 0 0 1px #3861ad',
+        r: 2,
+        row: { line: 'fade', c: '#9aa8c2', m: { svg: M.diamond('#3861ad'), w: 9, h: 9 }, gap: 8 },
+        scene: { line: 'fade', c: '#9aa8c2', m: { svg: M.diamond('#3861ad'), w: 10, h: 10 } },
+        chip: { r: 2, bg: '#d6e2f5', ink: '#1c3870' },
+    },
+    'champagne-star': {
+        ring: 'inset 0 0 0 1px rgba(241,229,205,.55)',
+        r: 4,
+        row: { line: 'fade', c: '#2b2d38', m: { svg: M.diamond('#f1e5cd'), w: 8, h: 8 }, gap: 8 },
+        scene: { line: 'fade', c: '#383a47', m: { svg: M.diamond('#f1e5cd'), w: 9, h: 9 } },
+        chip: { r: 99, bg: '#f7f4ee', ink: '#17181d' },
+    },
 };
 Object.assign(SPECS, {
     'retro-japanese': {

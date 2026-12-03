@@ -48,11 +48,11 @@ export function pickAudioFile(doc) {
 // 返回 { ok, path, name } 或 { ok: false, reason }；reason 供设置页直接提示。
 export async function uploadTavernAudio(globalObject, file) {
     const ext = extensionOf(file);
-    if (!ext) return { ok: false, reason: '只支持 mp3、ogg、m4a、wav、flac 等音频文件。' };
-    if (!(file.size > 0) || file.size > BGM_UPLOAD_MAX_BYTES) return { ok: false, reason: '音频文件需小于 30MB。' };
+    if (!ext) return { ok: false, reason: '仅支持 mp3、ogg、m4a、wav、flac 等常见音频格式。' };
+    if (!(file.size > 0) || file.size > BGM_UPLOAD_MAX_BYTES) return { ok: false, reason: '音频文件不能超过 30 MB。' };
     const ctx = getSillyTavernContext(globalObject);
     const headers = ctx && typeof ctx.getRequestHeaders === 'function' ? ctx.getRequestHeaders() : null;
-    if (!headers || typeof globalObject.fetch !== 'function') return { ok: false, reason: '没连上酒馆，无法上传；可以改用音频直链。' };
+    if (!headers || typeof globalObject.fetch !== 'function') return { ok: false, reason: '尚未连接到酒馆，无法上传文件；你可以改用音频直链。' };
     try {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const stamp = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
@@ -61,12 +61,12 @@ export async function uploadTavernAudio(globalObject, file) {
             headers,
             body: JSON.stringify({ name: `igs-bgm-${stamp}.${ext}`, data: base64Of(bytes) }),
         });
-        if (!res || !res.ok) return { ok: false, reason: '酒馆拒绝了这次上传。' };
+        if (!res || !res.ok) return { ok: false, reason: '酒馆拒绝了本次音频上传。' };
         const path = String(((await res.json().catch(() => null)) || {}).path || '').replace(/\\/g, '/');
-        if (!isTavernAudioPath(path)) return { ok: false, reason: '酒馆没有返回文件路径。' };
+        if (!isTavernAudioPath(path)) return { ok: false, reason: '酒馆未返回有效的文件路径。' };
         return { ok: true, path: path.startsWith('/') ? path : `/${path}`, name: String(file.name || '').replace(/\.[^.]+$/, '') };
     } catch {
-        return { ok: false, reason: '上传失败，请稍后再试。' };
+        return { ok: false, reason: '音频上传失败，请稍后重试。' };
     }
 }
 

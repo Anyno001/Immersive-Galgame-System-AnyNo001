@@ -125,10 +125,10 @@ function build(overlay, list, view, revealing, d, sig) {
     const hint = d.el(doc, 'span', 'igs-fm-anke-hint');
     const dice = d.el(doc, 'span', 'igs-fm-anke-dice');
     dice.hidden = true;
-    if (kind === 'pick') { hint.textContent = '直接选择↑'; ops.append(hint, mkLink('is-roll', '不，我要随机ROLL点！'), mkLink('is-free', '自由安价'), dice); }
+    if (kind === 'pick') { hint.textContent = '直接选择↑'; ops.append(hint, mkLink('is-roll', '随机掷骰'), mkLink('is-free', '自由安价'), dice); }
     else if (kind === 'vote') { hint.textContent = '点选项投一票↑'; ops.append(hint, mkLink('is-free', '自由安价')); }
     else if (kind === 'anchor') { hint.textContent = '直接点一楼↓'; ops.append(hint, mkLink('is-roll', `ROLL楼层 1D${n}`), mkLink('is-free', '自由安价'), dice); }
-    else if (kind === 'collect') { hint.textContent = '直接点一楼↓'; ops.append(hint, mkLink('is-roll', '不，我要随机ROLL点！'), mkLink('is-free', '自己写一楼'), dice); }
+    else if (kind === 'collect') { hint.textContent = '直接点一楼↓'; ops.append(hint, mkLink('is-roll', '随机掷骰'), mkLink('is-free', '自己写一楼'), dice); }
     else if (kind === 'coc') { hint.textContent = '≤5 大成功 · 100 大失败'; ops.append(mkLink('is-roll', `掷骰！1D${CHECK_SIDES}`), hint, dice); }
     else { hint.textContent = '≤5 大成功 · ≥96 大失败'; ops.append(mkLink('is-roll', `掷骰！1D${CHECK_SIDES}`), hint, dice); }
     body.append(ops);
@@ -187,9 +187,10 @@ function build(overlay, list, view, revealing, d, sig) {
     const showCoc = (lock) => {
         const play = ankeCocPlay({ die: lock.die, value: ankeCocValueOf(anke, lock), level: anke.level });
         const big = play.tier === '大成功' || play.tier === '大失败';
+        const resText = play.ok || big || play.tier === '失败' ? play.tier : `${play.tier}，没达到${anke.level}难度`;
         ops.innerHTML = `<span class="igs-fm-anke-dice">${ankeDiceSvg(lock.die)}<span>1D${CHECK_SIDES} = ${lock.die}</span></span>`
             + (big ? '' : `<span class="igs-fm-anke-calc"><b>${lock.die}</b> ${lock.die <= play.need ? '≤' : '>'} ${play.need}</span>`)
-            + `<b class="igs-fm-anke-res">${d.esc(play.ok || big ? play.tier : `${play.tier}，没达到${anke.level}`)}</b>`;
+            + `<b class="igs-fm-anke-res">${d.esc(resText)}</b>`;
     };
     const showCheck = (lock) => {
         const bonus = lock.total - lock.die;
@@ -239,13 +240,13 @@ function build(overlay, list, view, revealing, d, sig) {
     const undoable = (lock) => !anke.readonly && !lock.roll && kind !== 'check' && kind !== 'coc' && (kind !== 'vote' || lock.pick < 0);
     const showAfter = (lock) => {
         const row = d.el(doc, 'div', 'igs-fm-anke-after');
-        const resend = mkLink('is-resend', '重新发送结果');
+        const resend = mkLink('is-resend', '重新填入结果');
         resend.addEventListener('click', (event) => {
             event.stopPropagation();
             const text = lineOf(lock);
             fill(text, s.ankeLine && s.ankeLine[anke.key] || text).then((r) => {
                 resend.textContent = r.ok === false ? '输入框不可用' : '已填入输入框';
-                win.setTimeout(() => { resend.textContent = '重新发送结果'; }, 1500);
+                win.setTimeout(() => { resend.textContent = '重新填入结果'; }, 1500);
             });
         });
         row.append(resend);

@@ -24,10 +24,11 @@ const REPORT_ID_PATTERN = /^r[0-9a-z]{1,13}$/;
 const sanitize = (value) => String(value ?? '').replace(/["<>\[\]|\n]/g, '').trim();
 
 function processSentences(outcome, willRatio, byLimit) {
-    if (outcome === '放弃') return ['中途选择了退出', '这件事就此搁下'];
+    if (outcome === '放弃') return ['中途选择退出，此事暂且搁下'];
     const first = willRatio >= 0.6 ? '全程应对从容' : willRatio >= 0.3 ? '中途几次被逼得应接不暇' : '多次被逼到极限';
-    if (byLimit) return [first, outcome === '勉强' ? '时限将至，总算勉强过关' : '时限已到，事情没有着落'];
-    return [first, { 圆满: '最终顺利完成', 勉强: '最后靠平时的积累渡过了难关', 失败: '终究没能坚持到底' }[outcome]];
+    if (byLimit) return [`${first}，${outcome === '勉强' ? '时限将至前总算稳住局面' : '时限已到，事情仍无着落'}`];
+    const tail = { 圆满: '，发挥稳定', 勉强: '，靠平时的积累惊险过关', 失败: '，终究没能坚持到底' }[outcome] || '';
+    return [`${first}${tail}`];
 }
 
 function costSentence(outcome, stake, prize) {
@@ -42,10 +43,14 @@ export function buildChallengeReport({ combatId, event = '', result, outcome, wi
     if (!combatId || !Object.hasOwn(RESULT_OF, word)) return { ok: false, reason: 'challenge-report-invalid' };
     const reportId = reportIdFor(combatId);
     const helpers = (Array.isArray(allies) ? allies : []).map(sanitize).filter(Boolean);
-    const parts = [`挑战：${sanitize(event) || '这次挑战'}`, `结果：${OUTCOME_WORDS[word]}`];
+    const parts = [`挑战：${sanitize(event) || '这次挑战'}；结果：${OUTCOME_WORDS[word]}`];
     if (detail !== CHALLENGE_REPORT_DETAIL.brief) {
-        if (helpers.length) parts.push(`${helpers.join(NAME_LIST_SEPARATOR)}在一旁相助`);
-        parts.push(...processSentences(word, Number(willRatio) || 0, byLimit === true), costSentence(word, stake, challengeHarvest(foe, word, costTier).prize));
+        const details = [];
+        if (helpers.length) details.push(`${helpers.join(NAME_LIST_SEPARATOR)}在一旁相助`);
+        details.push(...processSentences(word, Number(willRatio) || 0, byLimit === true));
+        const cost = costSentence(word, stake, challengeHarvest(foe, word, costTier).prize);
+        if (cost) details.push(cost);
+        parts.push(details.filter(Boolean).join('；'));
     }
     const head = `<igs-challenge-report id="${reportId}" result="${RESULT_OF[word]}" outcome="${word}" tier="${sanitize(tier)}" cost="${sanitize(costTier)}" stake="${sanitize(stake)}" domain="${sanitize(domain)}" foe="${sanitize(foe)}" counterpart="${sanitize(counterpart)}" allies="${helpers.join(NAME_LIST_SEPARATOR)}">`;
     return { ok: true, text: `${head}\n（${parts.filter(Boolean).join('。')}。）\n</igs-challenge-report>`, result: RESULT_OF[word], reportId };

@@ -11,19 +11,19 @@ const validId = id => typeof id === 'string' && id.trim() === id && id.length > 
 const nameKey = name => name.trim().toLocaleLowerCase();
 
 function rowsToEntries(rows, requireId = false, allowDuplicates = false) {
-    if (!Array.isArray(rows) || rows.length > 500) return fail('画师库必须是最多 500 条的数组');
+    if (!Array.isArray(rows) || rows.length > 500) return fail('画师库最多支持 500 条记录');
     const entries = [], ids = new Set(), names = new Set();
     for (const row of rows) {
         if (!plain(row) || typeof row.name !== 'string' || !row.name.trim() || row.name.length > 120)
             return fail('画师条目缺少有效名称（最多 120 字）');
         const name = row.name.trim();
         const id = row.id === undefined && !requireId ? `artist-${name}` : row.id;
-        if (!validId(id)) return fail('画师条目 ID 无效');
+        if (!validId(id)) return fail('画师条目编号无效');
         if (typeof row.positivePrompt !== 'string' || typeof row.negativePrompt !== 'string'
             || row.positivePrompt.length > 20000 || row.negativePrompt.length > 20000)
-            return fail('画师正负向必须是文本，且各不超过 20000 字');
+            return fail('画师正负向提示词必须为文本，且各不超过 20000 字');
         if (!allowDuplicates && (ids.has(id) || names.has(nameKey(name))))
-            return fail('画师 ID 或名称重复，整批未导入');
+            return fail('画师编号或名称重复，本次未导入');
         ids.add(id); names.add(nameKey(name));
         entries.push({ id, name, positivePrompt: row.positivePrompt, negativePrompt: row.negativePrompt });
     }
@@ -47,11 +47,11 @@ export function importArtistLibrary(raw, library, { overwrite = false } = {}) {
     if (!current.ok) return current;
     let payload;
     try { payload = parsePromptImportJson(raw); }
-    catch { return fail('JSON 无效或包含重复字段，整批未导入'); }
+    catch { return fail('导入文件格式无效或包含重复项，本次未导入'); }
     // 不复制外部对象或图像；危险键整批拒绝，未知普通字段不进入配置。
     const unsafe = value => value && typeof value === 'object'
         && Object.keys(value).some(key => reserved.has(key) || unsafe(value[key]));
-    if (unsafe(payload)) return fail('JSON 包含危险字段，整批未导入');
+    if (unsafe(payload)) return fail('导入文件包含不安全字段，本次未导入');
     let rows;
     if (Array.isArray(payload)) rows = payload;
     else if (plain(payload) && payload.version === 1) rows = payload.entries;
@@ -60,12 +60,12 @@ export function importArtistLibrary(raw, library, { overwrite = false } = {}) {
         for (const [name, preset] of Object.entries(payload.presets)) {
             if (!plain(preset) || ['fixedPrompt', 'fixedPrompt_end', 'negativePrompt']
                 .some(key => preset[key] !== undefined && typeof preset[key] !== 'string'))
-                return fail('presets 中的画师正负向必须是文本');
+                return fail('画师预设中的正负向提示词必须为文本');
             rows.push({ name, positivePrompt: [preset.fixedPrompt, preset.fixedPrompt_end]
                 .filter(value => value !== undefined && value !== '').join(', '),
             negativePrompt: preset.negativePrompt || '' });
         }
-    } else return fail('不支持的画师 JSON 格式');
+    } else return fail('不支持该画师文件格式');
     const imported = rowsToEntries(rows, false, true);
     if (!imported.ok) return imported;
     if (!imported.value.length) return fail('文件中没有画师条目');
@@ -98,7 +98,7 @@ export function saveArtistEntry(library, entry, { create = false } = {}) {
     if (!current.ok) return current;
     if (!plain(entry)) return fail('画师条目无效');
     const found = current.value.some(row => row.id === entry.id);
-    if (create ? found : !found) return fail(create ? '画师 ID 已存在' : '所选画师条目不存在');
+    if (create ? found : !found) return fail(create ? '该画师条目已存在' : '所选画师条目不存在');
     const rows = create ? [...current.value, entry]
         : current.value.map(row => row.id === entry.id ? entry : row);
     const checked = rowsToEntries(rows, true);

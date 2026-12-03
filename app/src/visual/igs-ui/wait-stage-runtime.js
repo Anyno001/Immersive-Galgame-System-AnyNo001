@@ -389,10 +389,10 @@ export function createWaitStageRuntime(options = {}) {
             nextButton.textContent = '加载下一楼';
         }
         const note = status === 'failed'
-            ? '下一楼 · CG 没画成'
+            ? '下一楼 · CG 生成失败'
             : status === 'done'
                 ? '下一楼 · CG 已生成'
-                : '下一楼已经写好，点「加载下一楼」再进去。';
+                : '下一楼已就绪，点「加载下一楼」继续阅读';
         setNote(note);
         showNextFloorAction();
     }
@@ -524,7 +524,7 @@ export function createWaitStageRuntime(options = {}) {
             if (!settings.games) setNote('小游戏已关闭。');
             else if (!pack) setNote('小游戏暂不可用。');
             else if (!model) setNote('正在摆桌…');
-            else setNote(list.length ? '' : '最近几楼里还凑不齐小游戏要的角色和台词，多读几楼再来。');
+            else setNote(list.length ? '' : '最近几楼里的角色和台词还不够多，多读几楼再来吧。');
         }
         if (!list.length) {
             gamesRow.hidden = true;
@@ -737,7 +737,7 @@ export function createWaitStageRuntime(options = {}) {
         },
         showSlow() {
             if (!root || play || phase !== 'wait' || replyReady) return;
-            setNote('等待较久，尚未确认回复写完。请求可能仍在进行，可返回酒馆检查。');
+            setNote('等待时间较长，回复可能仍在生成中，也可返回聊天检查。');
             actions.hidden = false;
             notifyHost();
         },

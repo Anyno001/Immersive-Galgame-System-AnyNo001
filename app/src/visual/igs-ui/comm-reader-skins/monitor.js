@@ -20,7 +20,7 @@ export const css = `/* ========== 断帧监控：每条对方消息是一块「�
   --lh:1.8;--ls:.04em;--fs:15px;--fs-s:13px;--fs-sys:11px;--col-w:580px;--edge:16px;
   --cast-line:rgba(140,155,165,.3);--cast-ink:#dcdad2;
   --scene-sky:linear-gradient(180deg,#12171c,#0c1014);--scene-tower:#07090b;--scene-glow:#9fb4c4;--scene-op:.62;
-  --opt-radius:0;--opt-h:44px;--opt-gap:8px;--opt-pad:10px 18px 10px 58px;--opt-clip:none;
+  --opt-radius:0;--opt-h:44px;--opt-gap:8px;--opt-pad:10px 58px;--opt-clip:none;
 }
 :root[data-skin="monitor"] .stage{background:radial-gradient(70% 42% at 40% 62%,var(--bg-glow),transparent 72%)}
 /* 全屏淡扫描线 + 暗角，静态 */
@@ -97,7 +97,7 @@ export const css = `/* ========== 断帧监控：每条对方消息是一块「�
 
 :root[data-skin="monitor"] .recall{letter-spacing:.14em;font-family:var(--font-sys)}
 /* 杂音：「— 画面丢失 —」 */
-:root[data-skin="monitor"] .noise button{letter-spacing:.2em}
+:root[data-skin="monitor"] .noise>button{letter-spacing:.2em}
 :root[data-skin="monitor"] .hes button{border-radius:0}
 :root[data-skin="monitor"] .hes button:hover{background:#101315}
 :root[data-skin="monitor"] .gear,:root[data-skin="monitor"] .send{border-radius:0}
@@ -130,9 +130,9 @@ export const css = `/* ========== 断帧监控：每条对方消息是一块「�
 :root[data-skin="monitor"] .cast p{color:var(--cast-ink);text-shadow:-.5px 0 rgba(211,48,58,.34),.5px 0 rgba(150,210,255,.26);font-weight:400}
 
 /* ===== 选项：录像机 OSD 菜单，编号 + 选中反白 ===== */
-:root[data-skin="monitor"] .choices{flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;counter-reset:mc;gap:var(--opt-gap)}
-:root[data-skin="monitor"] .choices::before{content:"MENU ▸ 选择回复";font:600 10.5px/1 var(--font-sys);letter-spacing:.16em;color:#9fb0b8;padding:0 2px 2px}
-:root[data-skin="monitor"] .opt{position:relative;text-align:left;border:0;background:#14181b;counter-increment:mc;font-family:var(--font);text-shadow:none}
+:root[data-skin="monitor"] .choices{flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:center;counter-reset:mc;gap:var(--opt-gap)}
+:root[data-skin="monitor"] .choices::before{content:"MENU ▸ 选择回复";text-align:center;font:600 10.5px/1 var(--font-sys);letter-spacing:.16em;color:#9fb0b8;padding:0 2px 2px}
+:root[data-skin="monitor"] .opt{position:relative;text-align:center;border:0;background:#14181b;counter-increment:mc;font-family:var(--font);text-shadow:none}
 :root[data-skin="monitor"] .opt::before{content:"0" counter(mc);position:absolute;left:18px;top:50%;transform:translateY(-50%);font:600 11.5px var(--font-sys);letter-spacing:.1em;color:#9fb0b8}
 :root[data-skin="monitor"] .choices.live .opt:hover{color:#fff;background:#1f262b}
 :root[data-skin="monitor"] .choices.live .opt:hover::before{color:#dfe3e0}
@@ -146,9 +146,9 @@ export const css = `/* ========== 断帧监控：每条对方消息是一块「�
 :root[data-skin="monitor"] .foot{border-top:0;background:#0d1013}
 :root[data-skin="monitor"] .input div{background:#171c20}
 /* 折叠键：录像机按键语言，收起「▶ 回放」，展开「■ 停止」；浅反白小底，不描边 */
-:root[data-skin="monitor"] .noise button svg{display:none}
-:root[data-skin="monitor"] .noise button::after{content:"▶ 回放";margin-left:4px;padding:4px 8px;background:rgba(236,232,222,.14);color:#dfe3e0;font:600 10px/1 var(--font-sys);letter-spacing:.12em}
-:root[data-skin="monitor"] .noise.open button::after{content:"■ 停止"}
+:root[data-skin="monitor"] .noise>button svg{display:none}
+:root[data-skin="monitor"] .noise>button::after{content:"▶ 回放";margin-left:4px;padding:4px 8px;background:rgba(236,232,222,.14);color:#dfe3e0;font:600 10px/1 var(--font-sys);letter-spacing:.12em}
+:root[data-skin="monitor"] .noise.open>button::after{content:"■ 停止"}
 /* ===== v5 克制精修：保留取景框、CAM 02、时间码与轻断帧特色，连发合框、正文去重影、柔和扫描线 ===== */
 :root[data-skin="monitor"]{--card-pad:32px 20px 16px 26px;--gap:12px}
 :root[data-skin="monitor"] .stage::before{
@@ -207,16 +207,19 @@ export const css = `/* ========== 断帧监控：每条对方消息是一块「�
   color:#e2ebf2!important;
 }
 :root[data-skin="monitor"] .card.me:not(.busy)::before{content:"MIC 01"!important;background:none!important;padding-left:0!important;color:#82a0b2!important}
-:root[data-skin="monitor"] .noise button span{text-shadow:-.6px 0 rgba(211,48,58,.45),.6px 0 rgba(150,210,255,.35)}
+:root[data-skin="monitor"] .noise>button span{text-shadow:-.6px 0 rgba(211,48,58,.45),.6px 0 rgba(150,210,255,.35)}
 `;
 
 /* 断帧监控：专属文案 + 给每条对方消息标上 OSD 时间码（只写 data 属性，样式全在 monitor.css）。
    时间码计数：从 03:33:17 起每条加 11 秒；第 4 条（data-jump）会在 css 里偶尔错跳一次，全页仅此一处低频异常。 */
   export const text = {
-    scene:'— 监控回放 —',
-    busy:()=>'信号中断',
-    time:t=>/后/.test(t)?'— '+t+' · 快进 ▸▸ —':'— '+t+' · 回放 ▸ —',
-    noise1:'— 画面丢失 —',noise2:'— 画面丢失 —',draft:'信号帧归于空白'
+    scene: '— 监控回放 —',
+    busy: (t) => { const s = String(t || '').trim(); return s ? `信号中断 · ${s}` : '信号中断'; },
+    time: (t) => (/后/.test(t) ? '— ' + t + ' · 快进 ▸▸ —' : '— ' + t + ' · 回放 ▸ —'),
+    noise1: '— 画面丢失 —',
+    noise2: '— 画面丢失 —',
+    draft: '信号帧归于空白',
+    recall: '— 该段记录已被抹除 —'
   };
   const p2=n=>String(n).padStart(2,'0');
   const tcOf=i=>{const s=3*3600+33*60+17+i*11;return p2(Math.floor(s/3600)%24)+':'+p2(Math.floor(s/60)%60)+':'+p2(s%60)};

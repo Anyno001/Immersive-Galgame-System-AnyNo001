@@ -1,0 +1,65 @@
+/* 概念 B · 环绕 */
+.b-root { padding: 12px 16px 10px; }
+.b-root svg { display: block; overflow: visible; }
+.b-root .sb-label, .b-root .sb-stage, .b-root .sb-name { white-space: nowrap; }
+
+/* —— 徽章：花瓣环 + 圆形头像叠在正中 —— */
+.b-med { display: inline-grid; place-items: center; flex: none; }
+.b-med > * { grid-area: 1 / 1; }
+.b-root .b-ava { border-radius: 50%; }
+.b-root .b-pt.is-on { fill: var(--sb-pos); }
+.b-root .b-pt.is-new { fill: var(--sb-new); }
+.b-root .b-pt.is-neg-on { fill: var(--sb-neg); }
+.b-root .is-neg .b-pt.is-new { fill: var(--sb-neg-new); }
+.b-root .b-pt.is-ink { fill: var(--sb-ink); }
+.b-root .b-pt.is-off { fill: var(--sb-empty); }
+.b-root .b-num { font-family: var(--sb-ff-num); font-size: var(--sb-fs-2); fill: var(--sb-fg-2); font-variant-numeric: oldstyle-nums; }
+.b-root .b-num.is-neg { fill: var(--sb-neg); }
+.b-root .b-dt { font-size: var(--sb-fs-3); font-style: italic; }
+.b-root .b-dt.is-up { fill: var(--sb-up); }
+.b-root .b-dt.is-down { fill: var(--sb-down); }
+.b-root.is-anim .b-ring .b-pt { animation: b-open var(--sb-dur) var(--sb-ease) both; transform-box: view-box; }
+@keyframes b-open { from { opacity: 0; } }
+
+/* —— 收起：一排小徽章，名字落在下方 —— */
+.b-strip { display: flex; align-items: flex-start; gap: 14px; }
+.b-mini { display: inline-flex; flex-direction: column; align-items: center; gap: 0; }
+.b-mini .b-num { font-size: var(--sb-fs-3); }
+.b-mini-name { font-size: var(--sb-fs-2); color: var(--sb-fg-2); line-height: 1.2; margin-top: -2px; }
+.b-strip .b-toggle { margin-left: auto; align-self: center; }
+
+/* —— 展开：每位角色一列，徽章居中，名字、阶段、三项次级维度依次往下 —— */
+.b-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 16px 6px; }
+.b-root[data-wide="true"] .b-grid { grid-template-columns: repeat(auto-fill, 200px); gap: 18px 24px; justify-content: start; }
+.b-col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.b-id { display: flex; flex-direction: column; align-items: center; margin-top: 0; }
+.b-dims { display: grid; gap: 3px; margin-top: 10px; }
+.b-dim { display: grid; grid-template-columns: auto auto 2.6em; align-items: center; column-gap: 5px; }
+.b-val { text-align: right; white-space: nowrap; }
+.b-root[data-wide="true"] .b-dim { column-gap: 8px; grid-template-columns: auto auto 3.4em; }
+
+/* 窄屏：次级维度不再画小瓣，只留名与数，三行在列内右对齐 */
+@container sb (max-width: 420px) {
+  .b-dim { grid-template-columns: auto 1fr; column-gap: 10px; }
+  .b-dim .b-seeds { display: none; }
+  .b-dims { width: 82px; }
+}
+
+/* —— 主角：一行居中于徽章区下方，靠留白分组 —— */
+/* 展开时开关居中落在最下方，像一枚收拢的花扣 */
+.b-foot { display: flex; flex-direction: column; align-items: stretch; margin-top: 14px; gap: 4px; }
+.b-root[data-wide="true"] .b-foot { align-items: flex-start; }
+/* 主角三项收成居中的一行，不对齐到角色列，免得被读成某位角色的数值 */
+.b-hero { display: flex; justify-content: center; gap: 22px; }
+.b-root[data-wide="true"] .b-hero { width: 648px; }
+.b-h { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.b-h .b-unit { margin-left: -4px; }
+.b-root .sb-num.is-warn { color: var(--sb-up); }
+.b-foot .b-toggle { align-self: center; }
+.b-root[data-wide="true"] .b-foot .b-toggle { align-self: flex-start; margin-left: calc(648px / 2 - 14px); }   /* 三列总宽的正中 */
+
+/* —— 开关：六粒小瓣，收起聚成苞，展开散成环 —— */
+.b-toggle .b-tg-p { fill: var(--sb-pos); transform-origin: 11px 11px; transform: rotate(var(--a)) translateY(-2.2px) scale(.9); }
+.b-toggle .b-tg-core { fill: var(--sb-fg-2); transform-origin: 11px 11px; transform: scale(0); }
+.b-toggle[aria-expanded="true"] .b-tg-p { transform: rotate(calc(var(--a) + 30deg)) translateY(-6.4px) scale(.82); }
+.b-toggle[aria-expanded="true"] .b-tg-core { transform: scale(1); }

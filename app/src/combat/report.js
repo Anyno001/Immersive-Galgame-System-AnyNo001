@@ -92,7 +92,7 @@ export function attachCardUpgrade(text, upgrade) {
     const copyId = String(upgrade?.copyId || '');
     if (!/^[A-Za-z0-9_:.-]{1,200}$/.test(copyId) || hasCardUpgrade(body) || !body.includes('</igs-combat-report>')) return body;
     const character = sanitize(upgrade.character);
-    const line = `升级：${character}把卡组里的「${sanitize(upgrade.name)}」升级了。`;
+    const line = `升级：${character}升级了卡组中的「${sanitize(upgrade.name)}」。`;
     return `${body.replace('</igs-combat-report>', `${line}\n</igs-combat-report>`)}\n[igs-combat:card-upgrade|${character}|${upgrade.reportId}|${copyId}]`;
 }
 
@@ -116,7 +116,7 @@ function describeAction(action, units) {
         else if (effect.hpLoss >= maxHp * 0.25) parts.push(`重创${who}`);
         else if (effect.hpLoss > 0) parts.push(`击中${who}`);
         else if (effect.blocked > 0) parts.push(`被${who}挡下`);
-        if (effect.heal) parts.push(isSelf ? '恢复了体力' : `为${who}疗伤`);
+        if (effect.heal) parts.push(isSelf ? '恢复了生命' : `为${who}疗伤`);
         if (effect.block && isSelf) parts.push('摆出守势');
         else if (effect.block) parts.push(`护住${who}`);
         for (const status of effect.statuses) {
@@ -302,10 +302,7 @@ function actionScore(action, firstAction, finalAction) {
 }
 
 function describeIgnoredEffects(turns, units) {
-    return turns.flatMap(turn => (turn.ignoredEffects || []).map(effect => {
-        const reason = effect.reason === 'unit-kind' ? '不适用于该单位类型' : '未知算子';
-        return `${sanitize(units[effect.unitId]?.name || effect.unitId)}的「${sanitize(effect.name)}」效果未结算（${sanitize(effect.op)}：${reason}）`;
-    }));
+    return turns.flatMap(turn => (turn.ignoredEffects || []).map(effect => `${sanitize(units[effect.unitId]?.name || effect.unitId)}的「${sanitize(effect.name)}」未能生效`));
 }
 
 function describeRandomizedCosts(turns, units) {
@@ -313,7 +310,7 @@ function describeRandomizedCosts(turns, units) {
     for (const turn of turns) for (const event of turn.randomizedCosts || []) {
         counts.set(event.unitId, (counts.get(event.unitId) || 0) + 1);
     }
-    return [...counts].map(([id, count]) => `${sanitize(units[id]?.name || id)}因混乱随机了${count}张抽牌的费用`);
+    return [...counts].map(([id, count]) => `${sanitize(units[id]?.name || id)}因混乱使 ${count} 张抽牌费用错乱`);
 }
 
 // 一回合的文字：觉醒、挑出重要度最高的若干出手（保持原顺序）、倒下者、撤离。
@@ -335,7 +332,10 @@ function describeTurn(turn, units, maxActions, firstAction, finalAction) {
     lines.push(...(turn.powers || []).map(power => describeAction(power, units)));
     lines.push(...describeIgnoredEffects([turn], units));
     for (const id of turn.fallen || []) lines.push(`${sanitize(units[id]?.name || id)} 力竭倒下`);
-    if (turn.escape) lines.push(`${sanitize(units[turn.escape]?.name || turn.escape)} 带领众人撤离`);
+    if (turn.escape) {
+        const allyCount = Object.values(units).filter((u) => u?.side === 'ally').length;
+        lines.push(`${sanitize(units[turn.escape]?.name || turn.escape)} ${allyCount > 1 ? '带领众人撤离' : '撤离战场'}`);
+    }
     return lines.length ? `第${turn.index}回合：${lines.join('；')}。` : '';
 }
 

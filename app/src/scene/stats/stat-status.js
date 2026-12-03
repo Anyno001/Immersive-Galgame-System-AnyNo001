@@ -96,7 +96,7 @@ export function applyStatusChange(cat, name, key, opts = {}) {
     if (current && current.manualLock && src !== 'manual') return refuse(cat, 'locked');
     if (opts.on === false) {
         if (!current) return refuse(cat, 'absent');
-        return { catalog: setEntry(cat, name, key, null), changes: [statusChange(name, key, 1, 0, '摘下', [{ label: '来源', value: srcLabel[src] }, { label: '结果', value: '摘下' }])] };
+        return { catalog: setEntry(cat, name, key, null), changes: [statusChange(name, key, 1, 0, '移除', [{ label: '来源', value: srcLabel[src] }, { label: '结果', value: '移除' }])] };
     }
     let next = cat;
     const changes = [];
@@ -107,7 +107,7 @@ export function applyStatusChange(cat, name, key, opts = {}) {
         if (!(def.exclusive.includes(other) || (od && od.exclusive.includes(key)))) continue;
         if (own[other].manualLock && src !== 'manual') return refuse(cat, 'locked');
         next = setEntry(next, name, other, null);
-        changes.push(statusChange(name, other, 1, 0, `被「${key}」顶替`, [{ label: '互斥', value: key }, { label: '结果', value: '摘下' }]));
+        changes.push(statusChange(name, other, 1, 0, `被「${key}」顶替`, [{ label: '互斥', value: key }, { label: '结果', value: '移除' }]));
     }
     // 周期状态没有周期记录时，标签挂上按该周期的默认持续天数到期。
     const cycleDef = def.kind === 'cycle' ? CYCLE_DEFS.find((c) => c.status === key) : null;
@@ -124,8 +124,8 @@ export function applyStatusChange(cat, name, key, opts = {}) {
     if (current && current.inject === false) entry.inject = false;
     if (src === 'manual' || (current && current.manualLock)) entry.manualLock = true;
     next = setEntry(next, name, key, entry);
-    const calc = [{ label: '来源', value: srcLabel[entry.src] }, ...(days ? [{ label: '持续天数', value: days }, { label: '到期日', value: entry.until }] : []), { label: '结果', value: current ? '刷新' : '挂上' }];
-    changes.push(statusChange(name, key, current ? 1 : 0, 1, current ? '刷新' : '挂上', calc));
+    const calc = [{ label: '来源', value: srcLabel[entry.src] }, ...(days ? [{ label: '持续天数', value: days }, { label: '到期日', value: entry.until }] : []), { label: '结果', value: current ? '刷新' : '获得' }];
+    changes.push(statusChange(name, key, current ? 1 : 0, 1, current ? '刷新' : '获得', calc));
     return { catalog: next, changes };
 }
 
@@ -157,10 +157,10 @@ export function syncCycles(cat, day) {
             const current = statusesOf(next, name)[def.status];
             if (s.active && !current) {
                 next = setEntry(next, name, def.status, { src: 'cycle', kind: 'cycle', since: s.start, until: s.start + s.length, floor: null });
-                changes.push(statusChange(name, def.status, 0, 1, '周期开始', cycleCalc(s, day, '挂上')));
+                changes.push(statusChange(name, def.status, 0, 1, '周期开始', cycleCalc(s, day, '获得')));
             } else if (!s.active && current && !current.manualLock && entry.on !== false && current.src === 'cycle') {
                 next = setEntry(next, name, def.status, null);
-                changes.push(statusChange(name, def.status, 1, 0, '周期结束', [{ label: '当前日', value: day }, { label: '结果', value: '摘下' }]));
+                changes.push(statusChange(name, def.status, 1, 0, '周期结束', [{ label: '当前日', value: day }, { label: '结果', value: '解除' }]));
             }
         }
     }
@@ -185,7 +185,7 @@ export function startCycleToday(cat, name, id, day, { floor = null } = {}) {
     const s = cycleStateAt(withCycle.cycles[name][id], day);
     if (statusesOf(withCycle, name)[def.status]) return { catalog: withCycle, changes: [] };
     const next = setEntry(withCycle, name, def.status, { src: 'cycle', kind: 'cycle', since: day, until: day + s.length, floor: num(floor, 0, DAY_MAX) });
-    return { catalog: next, changes: [statusChange(name, def.status, 0, 1, '今天开始', cycleCalc(s, day, '挂上'))] };
+    return { catalog: next, changes: [statusChange(name, def.status, 0, 1, '今天开始', cycleCalc(s, day, '获得'))] };
 }
 
 // 正文标签「来了」校准：该状态对应的周期记录存在时，把上次开始日改为当前日。
@@ -223,8 +223,8 @@ export function advanceStatuses(cat, day, days = 1, opts = {}) {
             const until = Number(e.until);
             if (!jump && !(Number.isFinite(until) && until <= day)) continue;
             next = setEntry(next, name, key, null);
-            const calc = [{ label: '到期日', value: Number.isFinite(until) ? until : '无' }, { label: '当前日', value: day }, ...(jump ? [{ label: '跳过天数', value: days }] : []), { label: '结果', value: '摘下' }];
-            changes.push(statusChange(name, key, 1, 0, jump ? `跳过${days}天，到期摘下` : '到期摘下', calc));
+            const calc = [{ label: '到期日', value: Number.isFinite(until) ? until : '无' }, { label: '当前日', value: day }, ...(jump ? [{ label: '跳过天数', value: days }] : []), { label: '结果', value: '解除' }];
+            changes.push(statusChange(name, key, 1, 0, jump ? `跳过 ${days} 天，到期解除` : '到期解除', calc));
         }
     }
     if (opts && opts.cycles) {
@@ -242,7 +242,7 @@ export function clearRecoverStatuses(cat, name) {
     for (const [key, e] of Object.entries(statusesOf(cat, name))) {
         if (!e || e.kind !== 'recover' || e.manualLock) continue;
         next = setEntry(next, name, key, null);
-        changes.push(statusChange(name, key, 1, 0, '伤势痊愈，摘下', [{ label: '结果', value: '摘下' }]));
+        changes.push(statusChange(name, key, 1, 0, '伤势痊愈，已解除', [{ label: '结果', value: '解除' }]));
     }
     return { catalog: next, changes };
 }

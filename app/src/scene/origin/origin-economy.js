@@ -3,12 +3,15 @@ import { validOriginEconomy } from './origin-economy-schema.js';
 
 export const ORIGIN_ECONOMY_VERSION = 1;
 const CREDIT_REASONS = {
-    'origin-no-anchor': '无有效AI楼', 'origin-credit-limit': '单笔上限',
-    'origin-source-limit': '来源额度', 'origin-floor-limit': '本楼额度', 'origin-window-limit': '连续10楼额度',
+    'origin-no-anchor': '暂无有效剧情楼层', 'origin-credit-limit': '单笔上限',
+    'origin-source-limit': '单次来源上限', 'origin-floor-limit': '本楼上限', 'origin-window-limit': '近期积分上限',
 };
 export function originCreditText({ approved, amount, refund = 0, reason = '' }) {
-    const limits = reason.split(',').filter(Boolean).map(key => CREDIT_REASONS[key] || key).join('、');
-    return `积分核准${approved}，实发${amount}${refund ? `（本金返还${refund}）` : ''}${limits ? `（${limits}）` : ''}`;
+    const limits = reason.split(',').filter(Boolean).map(key => CREDIT_REASONS[key] || '额度限制').join('、');
+    const detail = [refund ? `返还 ${refund}` : '', limits].filter(Boolean).join('，');
+    return amount < approved
+        ? `本次获得 ${amount} 积分（原定 ${approved}${detail ? `，${detail}` : ''}）`
+        : `本次获得 ${amount} 积分${detail ? `（${detail}）` : ''}`;
 }
 const clone = value => JSON.parse(JSON.stringify(value));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

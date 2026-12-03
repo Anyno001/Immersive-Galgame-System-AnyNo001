@@ -1845,7 +1845,7 @@ function openMahjongTable(ctx, seats, revived, options = {}) {
             for (const item of replies.filter((entry) => rank(entry) > 0)) {
                 box.appendChild(view.actButton(item.verb || item.label, item.reply.hule ? 'is-win' : 'is-misc', null, () => send(item.reply)));
             }
-            if (offer.pass) box.appendChild(view.actButton('跳过', 'is-skip', null, () => send({})));
+            if (offer.pass) box.appendChild(view.actButton('过', 'is-skip', null, () => send({})));
         }, Boolean(offer && offer.replies && offer.replies.length));
         for (const node of actions.querySelectorAll('button')) node.disabled = !canPlay();
     }
@@ -2320,7 +2320,7 @@ function openMahjongPicker(ctx, cast, rematch, rounds) {
         const writing = picked.some((person) => person && personas.busy(person.name));
         if (rewriting && !stripped.size) status.textContent = '正在按世界书重新生成打法和台词…';
         else if (waiting && !stripped.size) status.textContent = '正在按角色卡世界书给对手配打法…';
-        else if (writing && !stripped.size) status.textContent = '正在按世界书给对手写台词，可以先开局，写好了牌桌上就换成她们自己的话。';
+        else if (writing && !stripped.size) status.textContent = '正在根据世界书生成对手专属台词，可先开局，生成后会自动切换。';
         else status.textContent = idleStatus;
         for (const { person, item } of items) {
             const seat = picked.findIndex((entry) => entry && entry.name === person.name);
@@ -2343,11 +2343,11 @@ function openMahjongPicker(ctx, cast, rematch, rounds) {
         const chip = button(doc, `igs-mj-style is-${state}`, CHIP_TEXT[state] || style.label);
         // 打法名长了就折行，不截断；「· 手选」整块换到下一行。
         if (!CHIP_TEXT[state] && STATE_TAG[state]) chip.appendChild(el(doc, 'span', 'igs-mj-style-tag', STATE_TAG[state]));
-        chip.title = [style.blurb, persona.summary, personas.note(name), '点一下换打法，转一圈回到世界书配的'].filter(Boolean).join('\n');
+        chip.title = [style.blurb, persona.summary, personas.note(name), '点击切换打法，循环一轮后恢复为世界书推荐打法'].filter(Boolean).join('\n');
         chip.disabled = state === 'pending' || state === 'rewrite';
         chip.addEventListener('click', () => personas.setStyle(name, nextStyle(personas, name)));
         const rewrite = button(doc, 'igs-mj-rewrite', '重写');
-        rewrite.title = '按世界书重新生成打法和当前这套台词。手选的打法会被换掉，另一套牌桌的台词留着。';
+        rewrite.title = '根据世界书重新生成打法与当前规则的台词（会覆盖手选打法，另一套规则的台词不受影响）。';
         rewrite.disabled = state === 'pending' || state === 'rewrite' || personas.busy(name);
         rewrite.addEventListener('click', () => {
             const names = picked.filter(Boolean).map((person) => person.name);

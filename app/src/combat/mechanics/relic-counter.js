@@ -9,8 +9,8 @@ import { registerMechanic } from './registry.js';
 export const COUNTER_MODES = Object.freeze(['every', 'turn-every', 'turn-first', 'battle-first']);
 const PER_MODES = new Set(['every', 'turn-every']);
 const COUNTER_TEXT = Object.freeze({
-    every: (e) => `每第 ${e.per} 次`,
-    'turn-every': (e) => `每回合每第 ${e.per} 次`,
+    every: (e) => `每累计 ${e.per} 次`,
+    'turn-every': (e) => `每回合每累计 ${e.per} 次`,
     'turn-first': () => '每回合第一次',
     'battle-first': () => '每场第一次',
 });

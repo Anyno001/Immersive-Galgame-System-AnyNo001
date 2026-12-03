@@ -189,8 +189,8 @@ function leadHtml(hero, v, pick) {
 
 function mateHtml(u, v, pick) {
     const ok = pick.pickable(u);
-    // 头像右下角只放一枚记号：有格挡写「护」，否则取第一个状态的首字。
-    const first = u.block ? { text: `护${u.block}`, p: 'good' } : u.statuses[0] ? { text: `${u.statuses[0].label.slice(0, 1)}${u.statuses[0].stacks}`, p: pol(u.statuses[0]) } : null;
+    // 头像右下角只放一枚记号：有格挡写「盾」，否则取第一个状态的首字。
+    const first = u.block ? { text: `盾${u.block}`, p: 'good' } : u.statuses[0] ? { text: `${u.statuses[0].label.slice(0, 1)}${u.statuses[0].stacks}`, p: pol(u.statuses[0]) } : null;
     return `<div class="mate ${unitCls(u, ok)}"${unitData(u)}${unitAct(u, ok)}><div class="mface">${face((v.portraits || {})[u.name], u.name)}${first ? `<u class="mb ${first.p}">${esc(first.text)}</u>` : ''}</div>`
         + `<div class="mn">${esc(u.name)}</div><div class="mbar cx-hp" style="--igs-combat-hp:${pctOf(u)}%"><i></i></div>${powerBadgesHtml(u, { compact: true })}</div>`;
 }
@@ -236,7 +236,7 @@ export function darkBattleHtml(v, orient, key) {
     // .piles 现在装「技能 + 道具」这一组按钮；抽弃牌数单独成 .pcnt。
     const traitsList = (Array.isArray(b.traits) ? b.traits : b.heroSkill ? [{ ...b.heroSkill, kind: 'active', innate: true }] : []).filter((t) => t.kind === 'active');
     const piles = `<div class="piles">${skillsHtml(traitsList, v)}${itemBtn}</div><div class="pcnt"><span class="pl" title="抽牌堆"><em>抽牌</em><b>${esc(b.piles.draw)}</b></span><span class="pl" title="弃牌堆"><em>弃牌</em><b>${esc(b.piles.discard)}</b></span></div>`;
-    const td = selItem ? `<b>${esc(selItem.name)}</b>${esc(selItem.text)}<u>${selItem.targets?.length ? '点选目标' : '点击承受方使用'}</u>` : '';
+    const td = selItem ? `<b>${esc(selItem.name)}</b>${esc(selItem.text)}<u>${selItem.targets?.length ? '点选目标' : '点击目标使用'}</u>` : '';
     const tray = `<div class="tray" role="menu" aria-label="道具">${items.map((i) => `<button type="button" role="menuitem" class="ti${i.usable ? '' : ' off'}${v.selected === `item:${i.itemId}` ? ' sel' : ''}" data-combat-act="item" data-combat-id="${esc(i.itemId)}"${i.usable ? '' : ' aria-disabled="true"'}`
         + ` aria-label="${esc(`道具 ${i.name} 剩余 ${i.count} 个 ${i.text}，不消耗能量，每回合一次`)}" title="${esc(`${i.name} ×${i.count}：${i.text}`)}">${i.imageUrl ? `<img src="${esc(i.imageUrl)}" alt="" decoding="async">` : ICON.potion}<span class="tn">${esc(i.name)}</span><b>×${esc(i.count)}</b></button>`).join('')}<p class="td">${td}</p></div>`;
     const end = `<button type="button" class="end" data-combat-act="end-turn"${b.canEndTurn ? '' : ' aria-disabled="true"'}>${V.endHtml}</button>`;

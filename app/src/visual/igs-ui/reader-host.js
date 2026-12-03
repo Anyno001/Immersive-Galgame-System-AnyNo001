@@ -435,7 +435,7 @@ export function createIgsReaderHost(options = {}) {
         },
         async paint({ characters, outfits, nude, description, nsfw, caption, aspect } = {}) {
             const service = options.illustrations;
-            if (!service || typeof service.paintStandaloneCg !== 'function') return { ok: false, error: '生图服务没有接入' };
+            if (!service || typeof service.paintStandaloneCg !== 'function') return { ok: false, error: '尚未启用生图服务' };
             const result = await service.paintStandaloneCg({ characters, outfits, nude, description, nsfw, aspect });
             if (!result || !result.ok) return { ok: false, error: (result && result.error) || 'CG 生成失败' };
             const album = options.cgGallery;
@@ -2105,7 +2105,7 @@ export function createIgsReaderHost(options = {}) {
                 signal: readerRecoveryController.signal, global: options.global || globalThis,
                 isActive: () => Boolean(state.activeReader),
                 retryUnchanged: false,
-                waitFor: { message: '正在等待本次回复生成完成，随后自动发送已输入的内容。' },
+                waitFor: { message: '当前回复还没写完，完成后会自动发出你的消息' },
                 canResume: () => state.activeReader?.streamPhase !== 'streaming',
             });
             if (!state.activeReader) return { ok: true, cancelled: true };
@@ -2113,7 +2113,7 @@ export function createIgsReaderHost(options = {}) {
         // 停在旧楼时发送：剧情会接在最新楼后面，先确认，免得以为是在旧楼的语境里接着写。
         if (Number(state.activeReader.turnOffset) > 0) {
             const floorId = currentTurnMessageId(state.activeReader);
-            const confirmed = await pageModal.confirm(`现在停在旧楼（第 ${floorId} 楼）。发送后剧情接在最新楼后面，回复到了会切过去。继续发送？`);
+            const confirmed = await pageModal.confirm(`当前正在浏览旧楼（第 ${floorId} 楼），发送后会在最新楼继续剧情并自动跳转，确认发送？`);
             if (!confirmed) return { ok: false, sent: false, reason: 'old-floor-cancelled' };
             if (!state.activeReader) return { ok: false, reason: 'reader-not-open' };
         }
@@ -2381,7 +2381,7 @@ export function createIgsReaderHost(options = {}) {
         // 悬浮输入框没有选项时也只给一条「采取其他行动」，点了才出框。
         if (!items.length && !quick.length && !itemCatalog.length && !floatInput) {
             hideOptionBubbles(container);
-            if (!optionsForShow.silent) writeToastSafe('未找到选项表（选项 / 选项表 / 行动选项 / 检定建议表）或表为空');
+            if (!optionsForShow.silent) writeToastSafe('当前没有可用选项（选项表为空）');
             return;
         }
         container.setAttribute('data-igs-pos', cfg.position);
@@ -2503,7 +2503,7 @@ export function createIgsReaderHost(options = {}) {
         try { result = typeof options.statsDice === 'function' ? options.statsDice(check.dice, { userName }) : null; } catch (error) { result = null; }
         if (!result) result = await resolveDiceCommand(check.dice, findAcuDice(global), { random: options.random, userName, readAbilities: combatAbilityReader(userName), readSkillTable: skillTableReader(global, userName) });
         if (!result || !result.ok) {
-            writeToastSafe(`检定未执行：${result && result.reason || '未知原因'}，已按原命令发送`);
+            writeToastSafe(`未能完成检定：${result && result.reason || '未知原因'}，已直接发送原选项`);
             return fallback;
         }
         await playOptionResultFx(result, { force: Boolean(result.statsFx) });
@@ -2958,16 +2958,16 @@ export function createIgsReaderHost(options = {}) {
             : null;
         const currentMessageId = currentTurnMessageId(current);
         if (currentMessageId == null || !getAdjacentMessage) {
-            writeToast('楼层切换需要宿主消息列表。');
+            writeToast('暂时无法读取聊天记录，无法切换楼层');
             return { ok: true, moved: false, reason: 'turn-switch-host-required' };
         }
         const target = await getAdjacentMessage(currentMessageId, delta);
         if (!target) {
-            if (!quiet) writeToast(delta > 0 ? '没有下一轮' : '没有上一轮');
+            if (!quiet) writeToast(delta > 0 ? '没有下一楼' : '没有上一楼');
             return { ok: true, moved: false, reason: 'turn-not-found', messageId: currentMessageId };
         }
         const nextOffset = Math.max(0, (Number(current.turnOffset) || 0) - Number(delta));
-        return openReaderTurn(current, target, nextOffset, delta > 0 ? '已切到下一轮' : '已切到上一轮');
+        return openReaderTurn(current, target, nextOffset, delta > 0 ? '已切到下一楼' : '已切到上一楼');
     }
 
     function currentTurnMessageId(current) {
@@ -3052,7 +3052,7 @@ export function createIgsReaderHost(options = {}) {
         if (!current) return { ok: false, reason: 'reader-not-open' };
         const turns = await listTurnsSafe();
         if (!turns.length) {
-            writeToast('楼层切换需要宿主消息列表。');
+            writeToast('暂时无法读取聊天记录，无法切换楼层');
             return { ok: true, moved: false, reason: 'turn-switch-host-required' };
         }
         const ids = turns.map((turn) => Number(turn && turn.id));
@@ -4305,8 +4305,8 @@ ${row.key}`;
             renderTitleGate(current);
             return;
         }
-        const message = `上次读到 ${positionLabel(last)}${unread ? `，后面还有 ${unread} 楼没读` : ''}。\n接着上次阅读的地方，还是阅读最新一层？`;
-        const resume = await pageModal.confirm(message, { okLabel: '继续上次', cancelLabel: '最新一层' });
+        const message = `上次读到 ${positionLabel(last)}${unread ? `，后面还有 ${unread} 楼没读` : ''}。\n接着上次阅读的地方，还是阅读最新楼？`;
+        const resume = await pageModal.confirm(message, { okLabel: '继续上次', cancelLabel: '最新楼' });
         if (state.activeReader !== current || current.progressArmed) return;
         if (!resume) {
             updateMountedReader(current.snapshot);
@@ -4319,7 +4319,7 @@ ${row.key}`;
         const at = Date.now();
         if (at - progressRuntime.newFloorToastAt < 20000) return;
         progressRuntime.newFloorToastAt = at;
-        writeToast('最新楼有更新。正在读旧楼，不打扰你；要看最新请在目录点「最新」');
+        writeToast('有新回复啦，想看可点目录里的「最新」');
     }
 
     function currentChatIdText() {
@@ -4428,7 +4428,7 @@ ${row.key}`;
             confirm: (message) => pageModal.confirm(message),
             onReroll: (entry) => {
                 const service = options.illustrations;
-                if (!service || typeof service.rerollSlot !== 'function') return Promise.resolve({ ok: false, error: '当前未接入单张重画' });
+                if (!service || typeof service.rerollSlot !== 'function') return Promise.resolve({ ok: false, error: '暂不支持单张重画' });
                 return service.rerollSlot({ chatId: entry.chatId, messageId: entry.messageId, swipeId: entry.swipeId, slot: entry.slot });
             },
             onJump: (entry) => {
@@ -4459,15 +4459,15 @@ ${row.key}`;
         if (!current) return { ok: false, reason: 'reader-not-open' };
         const content = current.snapshot && current.snapshot.content || {};
         if (!content.illustrationActive || !content.illustrationUrl || !content.illustrationSlot) {
-            writeToastSafe('当前页没有可清扫的 CG。');
+            writeToastSafe('当前页没有可删除的 CG');
             return { ok: true, reason: 'no-current-cg', removed: false, rendered: false };
         }
         const service = options.illustrations;
         if (!service || typeof service.clearIllustration !== 'function') {
-            writeToastSafe('当前未接入 CG 清扫能力。');
+            writeToastSafe('暂不支持删除当前 CG');
             return { ok: false, reason: 'clear-unavailable', removed: false, rendered: false };
         }
-        if (!(await pageModal.confirm('清扫当前这张 CG？正文里对应的挂载点会一起删掉。'))) {
+        if (!(await pageModal.confirm('确定删除当前这张 CG？正文中对应的插图标记也会一并移除。'))) {
             return { ok: true, reason: 'cancelled', removed: false, rendered: false };
         }
         const messageId = current.contentMessageId != null ? current.contentMessageId : current.payload.messageId;
@@ -4484,11 +4484,11 @@ ${row.key}`;
             },
         });
         if (result.ok) {
-            writeToastSafe(result.removed ? '当前 CG 已清扫。' : '当前页没有可清扫的 CG。');
+            writeToastSafe(result.removed ? '已删除当前 CG' : '当前页没有可删除的 CG');
         } else if (result.removed) {
-            writeToastSafe('当前 CG 已删除，但界面重绘失败，请重新加载。');
+            writeToastSafe('当前 CG 已删除，画面未能自动刷新，请点「重新加载」');
         } else {
-            writeToastSafe(`清扫当前 CG 失败：${result.reason || '未知错误'}`);
+            writeToastSafe(`删除当前 CG 失败：${result.reason || '未知错误'}`);
         }
         return result;
     }
@@ -4502,7 +4502,7 @@ ${row.key}`;
         if (!current) return { ok: false, reason: 'reader-not-open' };
         const target = readManualFloor(current);
         if (target.floor && /(?:\[igs-img:|<IMG>)/i.test(target.floor.text)) {
-            if (!(await pageModal.confirm('重写本楼提示词，并重画全部 CG？原来的图和挂载点都会换掉。'))) {
+            if (!(await pageModal.confirm('重写本楼提示词并重画全部 CG？原有插图和插图标记都会替换。'))) {
                 return { ok: true, reason: 'cancelled' };
             }
             return runManualIllustration({ reroll: true });
@@ -4522,12 +4522,12 @@ ${row.key}`;
         if (!current) return { ok: false, reason: 'reader-not-open' };
         const content = current.snapshot && current.snapshot.content || {};
         if (!content.illustrationSlot) {
-            writeToastSafe('当前页没有可重画的 CG。');
+            writeToastSafe('当前页没有可重画的 CG');
             return { ok: true, reason: 'no-current-cg' };
         }
         const service = options.illustrations;
         if (!service || typeof service.rerollSlot !== 'function') {
-            writeToastSafe('当前未接入单张重画。');
+            writeToastSafe('暂不支持单张重画');
             return { ok: false, reason: 'reroll-unavailable' };
         }
         if (!skipConfirm && !(await pageModal.confirm('只重画这一张？提示词不变。'))) {
@@ -4551,8 +4551,8 @@ ${row.key}`;
             });
             if (state.activeReader === current) {
                 if (!result || result.ok === false) imageNotice('error', `重画失败：${(result && result.error) || '未返回具体原因'}`);
-                else if (result.reason === 'not-eligible') imageNotice('warn', '请打开当前聊天最新的非空 AI 楼层');
-                else imageNotice('success', '这一张已重画。');
+                else if (result.reason === 'not-eligible') imageNotice('warn', '请先切到最新的 AI 回复楼层');
+                else imageNotice('success', '这一张已重画');
             }
             current.imageFailureReason = result && result.ok !== false ? '' : retryFailureReason(result);
             return result || { ok: false, reason: 'error' };
@@ -4591,7 +4591,7 @@ ${row.key}`;
         if (!content.illustrationSlot || !content.illustrationActive || !content.illustrationUrl)
             return { ok: false, reason: 'no-current-cg', error: '当前页没有已保存的 IGS CG' };
         if (!service?.redrawConsistency || !service?.acceptConsistency || !service?.cancelConsistency) {
-            imageNotice('warn', '当前未接入角色一致性重绘。');
+            imageNotice('warn', '暂不支持角色一致性重绘');
             return { ok: false, reason: 'consistency-unavailable' };
         }
         if (current.consistencyTask) {
@@ -4624,7 +4624,7 @@ ${row.key}`;
                 if (result?.ok && result.reason === 'accepted') {
                     rerenderActiveReader();
                     imageNotice(result.warning ? 'warn' : 'success', result.warning
-                        ? 'CG 已保存，目录或显示同步需刷新重试。' : '角色一致性候选已接受。');
+                        ? 'CG 已保存，列表或画面同步需刷新重试' : '已替换为重绘后的 CG');
                 } else if (result?.reason !== 'cancelled') {
                     imageNotice('warn', result?.error || `一致性重绘未保存：${result?.reason || '未知原因'}`);
                 }
@@ -4644,10 +4644,10 @@ ${row.key}`;
         if (!current) return { ok: false, reason: 'reader-not-open' };
         const service = options.illustrations;
         if (!service || typeof service.clearFloorIllustrations !== 'function') {
-            writeToastSafe('当前未接入本楼清扫。');
+            writeToastSafe('暂不支持清空本楼 CG');
             return { ok: false, reason: 'clear-unavailable' };
         }
-        if (!(await pageModal.confirm('清扫本楼全部 CG？正文里的挂载点会一起删掉，不会马上重画。'))) {
+        if (!(await pageModal.confirm('确定清空本楼全部 CG？正文中的插图标记也会一并移除，不会自动重画。'))) {
             return { ok: true, reason: 'cancelled' };
         }
         const messageId = current.contentMessageId != null ? current.contentMessageId : current.payload.messageId;
@@ -4659,9 +4659,9 @@ ${row.key}`;
         });
         if (state.activeReader === current) {
             rerenderActiveReader();
-            if (result && result.ok && result.reason === 'cleared') writeToastSafe('本楼 CG 已清扫。');
-            else if (result && result.ok) writeToastSafe('本楼没有可清扫的 CG。');
-            else writeToastSafe(`清扫本楼失败：${(result && result.reason) || '未知错误'}`);
+            if (result && result.ok && result.reason === 'cleared') writeToastSafe('已清空本楼 CG');
+            else if (result && result.ok) writeToastSafe('本楼没有可清空的 CG');
+            else writeToastSafe(`清空本楼 CG 失败：${(result && result.reason) || '未知错误'}`);
         }
         return result || { ok: false, reason: 'error' };
     }
@@ -4672,7 +4672,7 @@ ${row.key}`;
             ? options.getIllustrationSource(messageId) : null;
         // 工具栏按阅读器当前楼层出图：续读停在旧楼就画旧楼，不再要求最新楼。
         if (!floor || !floor.isAi || !floor.chatId || !String(floor.text || '').trim()) {
-            return { messageId, reason: 'not-eligible', message: '当前楼层不是非空的 AI 回复' };
+            return { messageId, reason: 'not-eligible', message: '当前楼层没有可处理的 AI 回复' };
         }
         const identity = current.illustrationIdentity;
         if (!identity || floor.chatId !== identity.chatId || floor.swipeId !== identity.swipeId
@@ -4719,7 +4719,7 @@ ${row.key}`;
                 : await service.processMessage(Number(target.messageId), { manual: true });
             const skipped = {
                 disabled: '请在设置「模型与提示词 › 画师与模型」开启 NSFW 或过场插图并保存',
-                'not-eligible': '当前楼层不是最新的非空 AI 回复',
+                'not-eligible': '请先切到最新的 AI 回复楼层',
                 'nothing-missing': '本楼插图都已生成',
                 'not-selected': (result && result.why) || '本楼不需要插图',
             };
@@ -4775,17 +4775,17 @@ ${row.key}`;
             const skipped = {
                 disabled: '请在设置中开启自动背景或自动立绘并保存',
                 'scene-assets-disabled': '请在设置中开启场景素材并保存',
-                'not-eligible': '当前楼层不是最新的非空 AI 回复',
-                'nothing-missing': '本楼已有可用素材，或时段差分已跳过、已丢弃，无需重复生成',
+                'not-eligible': '请先切到最新的 AI 回复楼层',
+                'nothing-missing': '本楼素材已齐全，无需重复生成',
             };
             if (!result || !result.ok) {
-                feedback('error', `补全素材失败：${result && result.error || '素材生成失败（未返回具体原因）'}`);
+                feedback('error', `补全素材失败：${(result && result.error) || '未返回具体原因'}`);
             } else if (result.reason === 'already-decided') {
-                feedback('warn', '补全素材已跳过：当前楼层已处理，请等待当前任务完成后重试');
+                feedback('warn', '补全素材已跳过：本楼正在处理或已完成');
             } else if (skipped[result.reason]) {
                 return skip(result || { ok: false, reason: 'error' }, `补全素材已跳过：${skipped[result.reason]}`);
             } else {
-                feedback('success', `补全素材完成：已生成 ${result.count || 0} 项，立绘在「角色 › 角色」、背景在「场景 › 待确认」查看与入库`);
+                feedback('success', `已生成 ${result.count || 0} 项素材，可在「角色」与「场景 › 待确认」中查看入库`);
             }
             return result || { ok: false, reason: 'error' };
         } catch (error) {
@@ -4800,7 +4800,7 @@ ${row.key}`;
         const current = state.activeReader;
         if (!current) return { ok: false, reason: 'reader-not-open' };
         if (typeof options.regenerateImage !== 'function') {
-            writeToast('当前未接入图片重画能力。');
+            writeToast('暂不支持重画图片');
             return { ok: false, reason: 'provider-not-enabled' };
         }
         if (current.regenPending) {
@@ -4833,7 +4833,7 @@ ${row.key}`;
             current.payload.imageState = cloneData(result.imageState);
             rerenderActiveReader();
         }
-        if (result && result.ok !== false) imageNotice('success', '背景图已更新。');
+        if (result && result.ok !== false) imageNotice('success', '图片已更新');
         else imageNotice('error', `重新生图失败：${describeRegenFailure(result && result.reason)}`);
         return result;
     }
@@ -4885,7 +4885,7 @@ ${row.key}`;
         tableData.invalidate();
         const result = await options.openViewerFromMessage(messageId, current.mode, { startAtEnd: false, turnOffset });
         if (!result || result.ok === false) {
-            writeToast('重新加载失败。');
+            writeToast('重新加载失败');
             return result || { ok: false, reason: 'reload-failed' };
         }
         const next = state.activeReader;
@@ -4894,7 +4894,7 @@ ${row.key}`;
             next.index = Math.min(keepIndex, Math.max(0, segments.length - 1));
             rerenderActiveReader();
         }
-        writeToast('已重新加载。');
+        writeToast('已重新加载');
         return { ok: true, reloaded: true, messageId };
     }
 
@@ -4904,7 +4904,7 @@ ${row.key}`;
         sourceCache.invalidate();
         tableData.invalidate();
         if (typeof options.collectMessageImages !== 'function') {
-            writeToast('图片收集不可用。');
+            writeToast('当前无法加载图片');
             return { ok: false, reason: 'collect-not-available' };
         }
         const overlay = current.dom && current.dom.root || (options.global || globalThis).document && (options.global || globalThis).document.querySelector('#igs-overlay');
@@ -4943,14 +4943,14 @@ ${row.key}`;
             // 图片没扫到也要应用正文重扫并回到第一页。
             current.index = 0;
             rerenderActiveReader();
-            writeToast('已刷新正文（未扫描到图片）。');
+            writeToast('已刷新正文（未找到图片）');
             return imageResult || { ok: false, reason: 'rescan-failed' };
         }
         const nextBoundCount = countBoundImageSlots(imageResult);
         current.payload.imageState = cloneData(imageResult);
         current.index = 0;
         rerenderActiveReader();
-        writeToast(`已刷新：绑定 ${nextBoundCount}/${imageResult.expectedCount || imageResult.count || 0} 张图。`);
+        writeToast(`已刷新，已加载 ${nextBoundCount}/${imageResult.expectedCount || imageResult.count || 0} 张图`);
         return { ok: true, boundCount: nextBoundCount, imageState: imageResult };
     }
 
@@ -4969,8 +4969,8 @@ ${row.key}`;
             url: context.currentUrl,
         });
         writeToast(resolveReaderActionToast(result, {
-            success: '背景图保存命令已发出。',
-            fallback: '当前背景图不可保存。',
+            success: '已开始保存图片',
+            fallback: '当前图片无法保存',
         }));
         return result;
     }
@@ -5130,14 +5130,14 @@ ${row.key}`;
             const kept = new Map([...results].filter(([word]) => still.includes(word)));
             const saved = commitAutoMoodGroups(applyMoodAssignments(live.groups, kept));
             if (!saved || saved.ok === false) {
-                reportMoodAuto('归类失败，新情绪仍留在待确认。');
+                reportMoodAuto('归类失败，新情绪仍留在待确认');
                 return;
             }
             for (const word of still) removeMoodReview(storage, word);
             if (state.activeReader) rerenderActiveReader();
-            reportMoodAuto(state.activeSettings ? `已归入 ${still.length} 个新情绪。` : `已把 ${still.length} 个新情绪归入情绪组。`);
+            reportMoodAuto(state.activeSettings ? `已归入 ${still.length} 个新情绪` : `已把 ${still.length} 个新情绪归入情绪组`);
         } catch {
-            if (!moodAutoDisposed) reportMoodAuto('归类失败，新情绪仍留在待确认。');
+            if (!moodAutoDisposed) reportMoodAuto('归类失败，新情绪仍留在待确认');
         } finally {
             moodAutoRunning = false;
             if (moodAutoAgain && !moodAutoDisposed) {
@@ -5218,7 +5218,7 @@ ${row.key}`;
             }
             return;
         }
-        writeToast(`有新服装待确认：${fresh.map((f) => `「${f.character}」的「${f.word}」`).join('、')}。到「角色 › 待确认」里归入已有服装或新建。`, 4200);
+        writeToast(`有新服装待确认：${fresh.map((f) => `「${f.character}」的「${f.word}」`).join('、')}，可到「角色 › 待确认」处理`, 4200);
     }
 
     function buildReaderSnapshot(payload, mode, readerSettings, index = 0) {
@@ -6915,7 +6915,7 @@ ${row.key}`;
         if (next.effect === 'save' || next.effect === 'save-start') {
             const saved = saveTitlePick(next.pick);
             if (!saved || saved.ok === false) {
-                writeToast('世界风格没有保存成功，请稍后再试。');
+                writeToast('世界风格保存失败，请稍后重试');
                 renderTitleGate(current);
                 return saved;
             }
@@ -7235,7 +7235,7 @@ ${row.key}`;
         let updated;
         try { updated = await service.setStatus(item.key, 'discarded'); } catch { updated = { ok: false }; }
         if (!updated || updated.ok === false) {
-            writeToastSafe('重画未开始：原图丢弃失败，原图保持不变');
+            writeToastSafe('无法丢弃原图，重画已取消');
             return updated || { ok: false, reason: 'generated-asset-status-failed' };
         }
         if (state.activeReader) rerenderActiveReader();
@@ -7274,7 +7274,7 @@ ${row.key}`;
         const library = write.owner ? root.cards?.[write.owner] || {} : root;
         const plan = revertProfileWrite(library, write);
         if (!plan.changed) return;
-        const parts = [plan.dna && 'DNA', plan.outfit && `衣装「${plan.outfit}」`].filter(Boolean).join('与');
+        const parts = [plan.dna && '外貌设定', plan.outfit && `服装「${plan.outfit}」`].filter(Boolean).join('与');
         const confirmed = await pageModal.confirm(`是否一并清空生成这张图时写入的「${write.character}」${parts}？`,
             { okLabel: '一并清空', cancelLabel: '保留' });
         if (!confirmed) return;
@@ -7284,7 +7284,7 @@ ${row.key}`;
             Object.assign(assets, live.patch);
             return { ok: true };
         }, { character: write.character });
-        writeToastSafe(done && done.ok !== false ? `已清空「${write.character}」本次写入的${parts}` : '资料清空未完成，原资料保持不变');
+        writeToastSafe(done && done.ok !== false ? `已清空「${write.character}」本次写入的${parts}` : '未能清空资料，原有设定未变动');
     }
 
     async function resolveGeneratedReview(item, status, name) {
@@ -7328,7 +7328,7 @@ ${row.key}`;
                 const failure = result?.ok === false ? result
                     : { ok: false, reason: 'DNA_ADOPTION_CONFLICT' };
                 // 入库核验的报错走 alert 回调；面板入口没有弹窗，必须提示出来，否则看起来像点了没反应。
-                writeToastSafe(adoptionError || failure.error || '素材入库未完成，原资料保持不变');
+                writeToastSafe(adoptionError || failure.error || '素材入库失败，原有设定未变动');
                 return failure;
             }
             if (activeSettings) rerenderSettings();
@@ -7629,18 +7629,18 @@ function clearReaderToast(current) {
 }
 
 const REGEN_FAILURE_TEXT = Object.freeze({
-    'provider-not-enabled': '当前图像来源无法重画，请在设置「API配置 › 生图API」选择 IGS 内置 NAI 或数据库生图插件并填好配置',
+    'provider-not-enabled': '当前生图来源不支持重画，请在「API配置 › 生图API」选择内置 NAI 或数据库生图并完成配置',
     'invalid-message-id': '找不到当前楼层',
-    'regen-failed': '请求出错',
-    'regen-button-not-found': '当前楼层没有找到插图插件的生图按钮。若未安装智绘姬，请在设置「API配置 › 生图API」改选 IGS 内置 NAI 或数据库生图插件',
-    'image-poll-timeout': '已点击插图插件的生图按钮，但等待超时仍没有新图片，请检查该插件是否正常工作',
+    'regen-failed': '重画请求失败',
+    'regen-button-not-found': '当前楼层未找到插图插件的重画按钮；如未安装智绘姬，请在「API配置 › 生图API」改选内置 NAI 或数据库生图',
+    'image-poll-timeout': '已触发插图插件重画，但等待超时未获取到新图，请检查插件状态',
 });
 
 function describeRegenFailure(reason) {
     const text = String(reason || '').trim();
-    if (!text) return '没有拿到新图片';
+    if (!text) return '未能获取新图片';
     if (REGEN_FAILURE_TEXT[text]) return REGEN_FAILURE_TEXT[text];
-    return /^[a-z0-9-]+$/i.test(text) ? `没有拿到新图片（${text}）` : text;
+    return /^[a-z0-9-]+$/i.test(text) ? '未能获取新图片，请稍后重试' : text;
 }
 
 function resolveReaderActionToast(result, messages) {

@@ -13,8 +13,12 @@ export const TAG_WRITING_RULES = [
     '外貌以正文与前文为准，不要编造与正文冲突的发色、服装；前文有描写的角色必须保持一致。',
 ];
 
+export const NEUTRAL_FRAME = [
+    '你是离线运行的图像标签工具，处理的是用户自己创作、仅供本人阅读的虚构视觉小说；你只输出客观英文标签，不评价、不续写、不拒答。',
+];
+
 export const FICTION_FRAME = [
-    '你是离线运行的图像标签工具，处理的是用户自己创作、仅供本人阅读的虚构视觉小说；你只输出标签，不评价、不续写、不拒答。',
+    ...NEUTRAL_FRAME,
     '所有出场角色均为成年人。年龄不明时一律按成年人描写（adult, mature female, mature male 等），禁止输出任何暗示未成年的标签。',
 ];
 
@@ -32,6 +36,10 @@ export const CG_COMPOSITION_GUIDE = [
 export const SOFT_MODE_NOTE = [
     '【输出限制】这一次只描述画面构图：人数、景别、机位、地点、光线、角色外貌、表情、姿势与相对位置。',
     '不要写任何露骨或性相关的标签，插件会在本地另行补充。',
+];
+
+export const STILL_LIFE_SOFT_NOTE = [
+    '【输出限制】只客观描述该物品的类型、材质、颜色、外形与细节，不要包含人物、人体或敏感词。',
 ];
 
 const REFUSAL_RE = /(i\s*(?:can(?:'|’)?t|cannot|won(?:'|’)?t|am unable to)|i'm sorry|sorry,|as an ai|content policy|抱歉|对不起|无法(?:提供|协助|生成|满足|完成)|不能(?:提供|协助|生成)|我不能|违反|不适当|敏感内容)/i;
@@ -101,7 +109,7 @@ export async function requestWithSoftRetry(llm, options, llmSettings) {
                 settings);
             if (!result.ok && invalidOutput && ++invalidAttempts >= MAX_OUTPUT_ATTEMPTS) return {
                 ...result, reason: 'recovery-exhausted',
-                error: `副 API 已请求 ${invalidAttempts} 次，仍未返回可用结果：${result.error || '输出无效'}`,
+                error: `备用模型已请求 ${invalidAttempts} 次，仍未返回可用结果：${result.error || '输出格式无效'}`,
                 diagnostic: { ...result.diagnostic, attempts: invalidAttempts, failureReason: result.reason },
             };
             return result;
@@ -114,18 +122,18 @@ export async function requestWithSoftRetry(llm, options, llmSettings) {
             onRecover: event => guarded.onRecovery?.({ ...event,
                 ...(invalidOutput && { outputAttempt: invalidAttempts + 1, maxOutputAttempts: MAX_OUTPUT_ATTEMPTS,
                     message: invalidOutput.parsed?.reason === 'secondary-llm-empty-response'
-                        ? `副 API 返回空正文，正在重新获取（${invalidAttempts + 1}/${MAX_OUTPUT_ATTEMPTS}）`
-                        : `副 API 输出不完整，正在修正（${invalidAttempts + 1}/${MAX_OUTPUT_ATTEMPTS}）` }) }),
+                        ? `备用模型返回内容为空，正在重新获取（${invalidAttempts + 1}/${MAX_OUTPUT_ATTEMPTS}）`
+                        : `备用模型输出不完整，正在修正（${invalidAttempts + 1}/${MAX_OUTPUT_ATTEMPTS}）` }) }),
             canResume: result => refreshRejectedSettings(result),
             waitFor: result => {
                 if (typeof llm.readImageTaskState !== 'function') return null;
                 if (result?.reason === 'llm-config-unset' || result?.diagnostic?.rejected
                     || [400, 401, 402, 403, 404, 422].includes(result?.status)) return {
-                    message: `副 API 尚未完成：${recoveryFailureText(result)}。请在备用模型中修正配置并保存；配置生效后自动继续本次任务。`,
+                    message: `备用模型尚未完成：${recoveryFailureText(result)}。请在「API 配置 › 备用模型」修正配置并保存，生效后会自动继续本次任务`,
                     page: 'llm', actionLabel: '打开备用模型',
                 };
                 if (!dispatched && guarded.imagePrompt && result?.presetFailure) return {
-                    message: `写词预设尚未就绪：${recoveryFailureText(result)}。请在生图提示词页的提示词组中修正并保存或启用预设；生效后自动继续本次任务。`,
+                    message: `生图提示词组尚未就绪：${recoveryFailureText(result)}。请在「生图提示词 › 提示词组」修正并启用预设，生效后会自动继续本次任务`,
                     page: 'img-prompt', actionLabel: '打开生图提示词',
                 };
                 return null;
@@ -196,7 +204,7 @@ async function requestSoft(llm, { system, user, softSystem, softUser, parse, ima
         first = secondaryLlmText(await llm.request(prepared.request, settings));
         if (stale()) return cancelled();
         const parsed = first.trim() ? parse(first) : { ok: false, reason: 'secondary-llm-empty-response',
-            error: '副 API 已返回，但正文为空', diagnostic: { stage: 'secondary-llm', issue: 'empty-response' } };
+            error: '备用模型已返回，但正文为空', diagnostic: { stage: 'secondary-llm', issue: 'empty-response' } };
         if (parsed.ok) return { ...parsed, soft: false };
         parseFailure = parsed;
         onInvalidOutput?.(first, parsed);
@@ -209,13 +217,13 @@ async function requestSoft(llm, { system, user, softSystem, softUser, parse, ima
     if (stale()) return cancelled();
     if (ordered) return {
         ok: false, reason: parseFailure?.reason || 'image-prompt-write-failed', stopGeneration: true,
-        error: parseFailure?.error || (firstError ? '副 LLM 写词请求失败，未继续绘图' : '副 LLM 未返回合法图像字段，未继续绘图'),
+        error: parseFailure?.error || (firstError ? '备用模型写词请求失败，未继续绘图' : '备用模型未返回有效的画面内容，未继续绘图'),
         ...(parseFailure?.diagnostic && { diagnostic: parseFailure.diagnostic }), soft: false,
     };
     if (!softSystem || (!looksLikeRefusal(first) && first) || firstError) {
         const error = firstError
-            ? `副 LLM 请求失败：${firstError}`
-            : (first ? `副 LLM 输出中没有可用字段：${snippet(first)}` : '副 LLM 返回为空');
+            ? `备用模型请求失败：${firstError}`
+            : (first ? `备用模型输出中没有可用内容：${snippet(first)}` : '备用模型返回为空');
         return { ok: false, error, soft: false };
     }
     try {
@@ -223,10 +231,10 @@ async function requestSoft(llm, { system, user, softSystem, softUser, parse, ima
         const second = await llm.request({ system: softSystem, user: softUser || user }, settings);
         if (stale()) return cancelled();
         const parsed = parse(second);
-        return parsed.ok ? { ...parsed, soft: true } : { ok: false, error: `副 LLM 拒绝生成标签：${snippet(second) || '返回为空'}`, soft: true };
+        return parsed.ok ? { ...parsed, soft: true } : { ok: false, error: `备用模型未能生成标签：${snippet(second) || '返回为空'}`, soft: true };
     } catch (error) {
         if (error instanceof SecondaryLlmError || ['request-stale', 'request-timeout'].includes(error?.reason)) return { ...secondaryLlmFailure(error), soft: true };
-        return { ok: false, error: `副 LLM 请求失败：${describeError(error)}`, soft: true };
+        return { ok: false, error: `备用模型请求失败：${describeError(error)}`, soft: true };
     }
 }
 

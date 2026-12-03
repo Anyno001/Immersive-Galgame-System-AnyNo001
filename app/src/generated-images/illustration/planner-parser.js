@@ -70,5 +70,5 @@ export function parseIllustrationPlan(text, { maxSlots = 1, paragraphCount = 1 }
     });
     const deduped = usable.filter((s, i, arr) => arr.findIndex((o) => o.at === s.at) === i).sort((a, b) => a.at - b.at);
     deduped.forEach((s, i) => { s.slot = i + 1; });
-    return deduped.length ? { ok: true, slots: deduped } : { ok: false, slots: [], error: '副 LLM 输出中没有可用的插图字段' };
+    return deduped.length ? { ok: true, slots: deduped } : { ok: false, slots: [], error: '备用模型输出中没有可用的插图描述' };
 }

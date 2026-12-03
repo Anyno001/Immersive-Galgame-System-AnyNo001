@@ -2,14 +2,14 @@
 // 只服务显示；提示词正文、数据结构与校验语义不在此处。
 
 export const TASK_LABELS = Object.freeze({
-    sprite: '默认立绘', dna: '外貌资料', expression: '表情差分', avatar: 'Q版头像', wardrobe: '衣柜服装',
-    outfit: '换装差分', background: '背景', item: '物品图标', cg: '剧情CG', consistency: 'CG局部重绘',
+    sprite: '默认立绘', dna: '外貌资料', expression: '表情差分', avatar: 'Q 版头像', wardrobe: '衣柜服装',
+    outfit: '换装差分', background: '背景', item: '物品图标', cg: '剧情 CG', consistency: 'CG 局部重绘',
     creature: '非人角色立绘',
 });
 // 输出格式在界面上叫「场合」：对应规则仅在该场合与主规则一并发送。
 export const FORMAT_LABELS = Object.freeze({
     'sprite-data': '登记角色资料时', 'expression-fragments': '编写表情差分时', 'dna-template': '按角色模板出图时',
-    'caption-slots': '直接撰写画面提示词时', 'asset-plan': '规划素材清单时', 'cg-plan': '规划剧情CG时',
+    'caption-slots': '直接撰写画面提示词时', 'asset-plan': '规划素材清单时', 'cg-plan': '规划剧情 CG 时',
 });
 export const DATA_FIELD_LABELS = Object.freeze({
     description: '任务说明', promptTask: '任务参数', characterContext: '角色资料', outfitCatalog: '衣柜清单',
@@ -50,39 +50,39 @@ export function blockTitle(data, block) {
 }
 
 const REASONS = Object.freeze({
-    'unsupported-version': '预设版本不受支持', 'invalid-revision': '预设版本号无效', 'missing-blocks': '缺少通用规则',
+    'unsupported-version': '不支持该预设版本', 'invalid-revision': '预设版本号无效', 'missing-blocks': '缺少通用规则',
     'missing-id': '缺少标识', 'duplicate-id': '标识重复', 'invalid-role': '发送身份无效',
     'invalid-content': '正文不能为空', 'invalid-boolean': '启用设置无效', 'missing-order': '缺少发送顺序',
-    'dangling-order': '发送顺序引用了不存在的段', 'duplicate-order': '发送顺序中重复出现同一段',
+    'dangling-order': '发送顺序包含不存在的段落', 'duplicate-order': '发送顺序中重复出现同一段',
     'not-imagegen': '不是生图提示词组', 'unmapped-block': '段落用途未识别',
     'unsupported-injection': '含有暂不支持的插入设置', 'unknown-execution-field': '含有暂不支持的设置项',
     'invalid-slot-content': '插入位置的内容被改动', 'unknown-task': '任务无法识别',
     'module-role-mismatch': '发送身份与任务规则插入位置不一致', 'invalid-data-fields': '资料范围无效',
     'invalid-required-fields': '必填资料必须在允许范围内', 'invalid-format-content': '场合附加规则不能为空',
-    'unsupported-variable': '正文含有不受支持的变量', 'missing-task-map': '缺少任务对应关系',
+    'unsupported-variable': '正文含有不支持的变量', 'missing-task-map': '缺少任务对应关系',
     'module-task-mismatch': '所选版本不可用', 'missing-task-module': '该任务没有可用规则',
     'unmapped-format': '所选场合没有对应规则', 'required': '缺少必填资料',
 });
 const FAILURES = Object.freeze({
-    'preset-store-unreadable': '预设存储无法读取', 'prompt-not-activatable': '内容未填完整，暂不能生效',
+    'preset-store-unreadable': '无法读取预设数据', 'prompt-not-activatable': '内容未填完整，暂不能生效',
     'invalid-prompt-preset': '预设内容无效', 'preset-id-conflict': '已存在同名标识的预设',
     'prompt-editor-busy': '上一项操作尚未完成', 'prompt-editor-stale': '界面已更新，请重试',
     'missing-image-prompt-preset': '尚未选择预设', 'prompt-block-not-found': '找不到对应的规则',
     'invalid-or-duplicate-id': '规则标识无效或重复', 'prompt-save-before-restore': '当前内容未填完整，需先补全再恢复默认',
     'prompt-default-baseline-unknown': '此预设没有内置默认可恢复', 'prompt-restore-block-not-found': '此规则没有对应的内置默认',
     'prompt-default-backup-not-found': '找不到对应的备份', 'invalid-prompt-restore': '恢复请求无效',
-    'invalid-prompt-fields': '有内容格式不正确', 'invalid-json': '文件不是有效的JSON',
+    'invalid-prompt-fields': '有内容格式不正确', 'invalid-json': '文件不是有效的 JSON',
     'duplicate-json-field': '文件中存在重复字段', 'no-imagegen-presets': '文件中没有可导入的生图提示词组',
     'invalid-prompt-import': '导入内容校验未通过', 'invalid-import-preview': '导入预览已失效',
-    'prompt-import-preview-stale': '当前有未保存的修改，请重新导入', 'unsupported-prompt-format': '文件格式不受支持',
+    'prompt-import-preview-stale': '当前有未保存的修改，请重新导入', 'unsupported-prompt-format': '不支持该文件格式',
     'recall-not-executed': '回忆类条目不会导入', 'not-imagegen': '不是生图提示词组',
     'invalid-prompt-field': '字段无效', 'invalid-prompt-action': '操作无效',
-    'prompt-editor-unavailable': '编辑器不可用', 'nai-settings-source-required': '需先在生图来源中选择NovelAI',
+    'prompt-editor-unavailable': '编辑器不可用', 'nai-settings-source-required': '需先在生图来源中选择 NovelAI',
     'prompt-file-picker-unavailable': '无法打开文件选择', 'prompt-file-read-unavailable': '无法读取文件',
     'prompt-file-read-failed': '读取文件失败', 'prompt-download-unavailable': '无法导出文件',
     'prompt-download-failed': '导出文件失败', 'unknown-image-prompt-task': '任务无法识别',
     'invalid-prompt-data': '示例资料无效', 'missing-prompt-data': '示例资料缺少必填项',
-    'invalid-prompt-draft': '草稿无效', 'invalid-preset-snapshot': '预设存储校验未通过',
+    'invalid-prompt-draft': '草稿无效', 'invalid-preset-snapshot': '预设数据校验未通过',
     'prompt-default-not-found': '找不到内置默认', 'module-in-use': '该版本正在使用，需先改选其他版本', 'prompt-block-not-ordered': '该规则不在发送顺序中',
 });
 
@@ -105,8 +105,8 @@ function locate(field, data) {
 export function describeIssue(issue, data) {
     const field = String(issue?.field ?? ''), reason = issue?.reason;
     if (reason === 'slot-count') {
-        if (Object.hasOwn(SLOT_LABELS, field)) return `「${SLOT_LABELS[field]}」必须恰好启用一处`;
-        return `正文中的「{{${field}}}」必须恰好出现一次`;
+        if (Object.hasOwn(SLOT_LABELS, field)) return `「${SLOT_LABELS[field]}」必须且只能启用一处`;
+        return `正文中的「{{${field}}}」必须且只能出现一次`;
     }
     if (reason === 'required' || (reason === 'missing-prompt-data')) return `缺少必填资料「${dataFieldLabel(field)}」`;
     const where = locate(field, data);

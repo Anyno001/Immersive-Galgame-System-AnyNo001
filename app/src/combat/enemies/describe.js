@@ -60,7 +60,7 @@ export function describeEnemy(profile) {
     if (skills.some((s) => skillDamage(s) >= tier.damageCap * 0.75)) add('出手沉重');
     if (effects.some((e) => e?.op === 'self-destruct')) add('会自爆');
     if (effects.some((e) => e?.op === 'constrict')) add('缠绕至施加者倒下');
-    if (effects.some((e) => e?.op === 'seize-might')) add('夺取力量');
+    if (effects.some((e) => e?.op === 'seize-might')) add('夺取攻击力');
     if (effects.some((e) => e?.op === 'steal-gold')) add('偷取金币');
     if (effects.some((e) => isStatus(e) && !onFoe(e) && e.status === 'flee')) add('得手即逃');
     if (effects.some((e) => e?.op === 'offer-curse')) add('逼人二选一诅咒');
@@ -69,7 +69,7 @@ export function describeEnemy(profile) {
     if (effects.some((e) => isStatus(e) && !onFoe(e) && e.status === 'shifting')) add('受击暂降攻击');
     if (effects.some((e) => isStatus(e) && !onFoe(e) && e.status === 'slow')) add('出牌越多受击越重');
     if (effects.some((e) => isStatus(e) && !onFoe(e) && e.status === 'stabs')) add('命中塞伤口');
-    if (effects.some((e) => isStatus(e) && !onFoe(e) && e.status === 'slippery')) add('受击限损1血');
+    if (effects.some((e) => isStatus(e) && !onFoe(e) && e.status === 'slippery')) add('受击限损 1 血');
     if (effects.some((e) => isStatus(e) && !onFoe(e) && e.status === 'sandpit')) add('流沙倒计时');
     if (effects.some((e) => isStatus(e) && !onFoe(e) && e.status === 'curiosity')) add('出能力牌会变强');
     if (effects.some((e) => isStatus(e) && !onFoe(e) && e.status === 'regenerate')) add('每回合回血');

@@ -21,7 +21,7 @@ export const DEFAULT_SHOP = [
     { name: '魅力之种', price: 160, desc: '使用后 魅力+10（永久）', effect: '魅力+10' },
     { name: '心意催化', price: 120, desc: '【干涉】指定对象对你好感+20', effect: '好感+20' },
     { name: '回溯券', price: 240, desc: '【特权】回溯本回合，重来一次', effect: '' },
-    { name: '问天签', price: 60, desc: '随机抽取一次（抽奖·第3期开放）', effect: '' },
+    { name: '问天签', price: 60, desc: '使用后可免费抽奖一次', effect: '' },
 ];
 export const LEGACY_GACHA = [
     { name: '普通物资', tier: 'N', weight: 50, desc: '一点日常用度', effect: '积分+50' },
@@ -36,7 +36,7 @@ export const LEGACY_SHOP = [
     { name: '魅力之种', price: 800, desc: '使用后 魅力+10（永久）', effect: '魅力+10' },
     { name: '心意催化', price: 600, desc: '【干涉】指定对象对你好感+20', effect: '好感+20' },
     { name: '回溯券', price: 1200, desc: '【特权】回溯本回合，重来一次', effect: '' },
-    { name: '问天签', price: 300, desc: '随机抽取一次（抽奖·第3期开放）', effect: '' },
+    { name: '问天签', price: 300, desc: '使用后可免费抽奖一次', effect: '' },
 ];
 export const PERSONA = {
     '冷澈': '冷静、克制、公事公办，偶尔一针见血。',

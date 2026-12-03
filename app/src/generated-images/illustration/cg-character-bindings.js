@@ -18,32 +18,39 @@ export function cgPromptTask(context, { outfitSelection } = {}) {
             token: `r${index.toString(36)}`, kind: 'named' })) } };
 }
 
+const FRAMING_LABELS = Object.freeze({
+    full_body: '全身',
+    half_body: '半身',
+    portrait: '头像',
+    partial: '局部',
+});
+
 // 预检只校验绑定与可用身份来源，不展开或改写正文；展开仍在发送准备入口。
 export function preflightCgCaption(entry, task, context) {
     const checkedTask = checkPromptTask(task, context);
     if (!checkedTask.ok) return checkedTask;
     if (checkedTask.value && checkedTask.value.purpose !== 'cg') return {
-        ok: false, reason: 'PROMPT_MODE_CONFLICT', error: 'CG 缺少只读身份任务，已停止该图',
+        ok: false, reason: 'PROMPT_MODE_CONFLICT', error: '当前 CG 缺少角色外貌绑定任务，已停止该图',
     };
     const meta = checkCharacterMeta(entry.characterMeta, entry.caption, context.map((c) => c.characterKey));
     if (!meta.ok) return meta;
     const output = checkPromptOutput({ ...entry, characterMeta: meta.value }, checkedTask.value, context);
     if (!output.ok) return output;
     if (!checkedTask.value && !isSceneOnlyPromptOutput(entry) && !output.value.promptRecipe) return {
-        ok: false, reason: 'PROMPT_MODE_CONFLICT', error: '人物 CG 缺少只读身份任务，已停止该图',
+        ok: false, reason: 'PROMPT_MODE_CONFLICT', error: '人物 CG 缺少角色外貌绑定任务，已停止该图',
     };
     if (!output.value.promptRecipe) return { ok: true, caption: structuredClone(entry.caption) };
     if (!checkedTask.value && output.value.promptRecipe.bindings.some((b) => ['named', 'reference'].includes(b.kind))) return {
-        ok: false, reason: 'PROMPT_MODE_CONFLICT', error: '人物 CG 缺少只读身份任务，已停止该图',
+        ok: false, reason: 'PROMPT_MODE_CONFLICT', error: '人物 CG 缺少角色外貌绑定任务，已停止该图',
     };
     for (const binding of output.value.promptRecipe.bindings.filter((b) => b.kind === 'named')) {
         const sources = context.filter((c) => c.characterKey === binding.characterKey);
-        if (sources.length !== 1) return { ok: false, reason: 'DNA_TEMPLATE_BINDING', error: 'CG 角色资料无法唯一绑定' };
+        if (sources.length !== 1) return { ok: false, reason: 'DNA_TEMPLATE_BINDING', error: 'CG 角色外貌设定无法唯一匹配' };
         const metadata = meta.value.characters.find((c) => c.characterKey === binding.characterKey
             && c.captionIndex === binding.captionIndex);
         const view = readCaptionIdentity(sources[0].dna, binding.framing, 'cg', metadata);
         if (!view.ok) return { ...view, characterKey: binding.characterKey, framing: binding.framing,
-            error: `「${binding.characterKey}」缺少可用的 ${binding.framing} 保存资料或当次身份描述；该 CG 未发送` };
+            error: `「${binding.characterKey}」缺少可用的${FRAMING_LABELS[binding.framing] || '对应景别'}外貌设定或当次外貌描述，该 CG 未发送` };
     }
     return { ok: true, caption: structuredClone(entry.caption), characterMeta: meta.value,
         promptRecipe: output.value.promptRecipe,
@@ -84,7 +91,7 @@ export function cgPaintRequests(slots, assets) {
                 if (checked.ok) delete request.promptTask;
             }
         } catch {
-            request.preflightFailure = { reason: 'DNA_TEMPLATE_BINDING', error: 'CG 模板或角色绑定无效，未发送该图' };
+            request.preflightFailure = { reason: 'DNA_TEMPLATE_BINDING', error: 'CG 提示词模板或角色绑定无效，未发送该图' };
         }
         return request;
     });

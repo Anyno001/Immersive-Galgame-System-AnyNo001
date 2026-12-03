@@ -21,7 +21,7 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
   --font-sys:"Source Han Sans CN","Microsoft YaHei",sans-serif;
   --radius:0;--radius-pill:0;--card-pad:9px 14px 9px var(--cx);--card-bd:0px;--gap:0px;--gap-block:0px;--time-gap:0px;
   --lh:1.75;--ls:.03em;--fs:15px;--fs-s:13.5px;--fs-sys:11px;--col-w:560px;--edge:16px;
-  --opt-radius:0;--opt-h:40px;--opt-gap:3px;--opt-pad:9px 14px 9px 36px;--opt-clip:none;
+  --opt-radius:0;--opt-h:40px;--opt-gap:3px;--opt-pad:9px 36px;--opt-clip:none;
   /* 记录表自用 */
   --sheet:#e4e9e9;--rule:#c5ced1;--rule-hard:#14191c;--tcol:44px;--cx:54px;--ice:#3fe0f2;--ice-line:#0a8ea0;--ice-ink:#006d7a;--red:#8a1c20;
 }
@@ -44,7 +44,7 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
   box-shadow:0 0 0 1px #000}
 /* 表头只出现一次：标题行 + 栏目行（::after 用 order 提到最上面） */
 :root[data-skin="ward"] .list::before,:root[data-skin="ward"] .list::after{display:flex;align-items:baseline;background:var(--sheet);font-family:var(--font-sys)}
-:root[data-skin="ward"] .list::before{content:"护理观察记录\\2003\\2003 413床 · 夜班";order:-2;white-space:pre;
+:root[data-skin="ward"] .list::before{content:"护理观察记录\\2003\\2003 值班记录";order:-2;white-space:pre;
   padding:14px 56px 10px 7px;font-size:14px;font-weight:500;letter-spacing:.2em;color:#101416}
 :root[data-skin="ward"] .list::after{content:"时刻\\9记录";order:-1;white-space:pre;tab-size:47px;
   padding:5px 14px 5px 7px;font-size:10.5px;letter-spacing:.3em;color:#55636a;
@@ -120,7 +120,7 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
 :root[data-skin="ward"] .list>.noise{padding:4px 14px 4px var(--cx)}
 :root[data-skin="ward"] .list>.noise::before{content:"";position:absolute;left:7px;top:14px;width:30px;height:12px;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 12'%3E%3Cpath d='M0 6h5l1.5-4 1.5 8 1.5-6 1.5 5 1.5-7 1.5 6 1.5-3 1.5 2H32' fill='none' stroke='%2355636a' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
-:root[data-skin="ward"] .noise button{font-size:11px;letter-spacing:.2em;color:#55636a}
+:root[data-skin="ward"] .noise>button{font-size:11px;letter-spacing:.2em;color:#55636a}
 :root[data-skin="ward"] .noise .raw{padding:0 0 6px;text-wrap:balance;font-size:var(--fs-s);color:#3e4a50}
 /* 原文旁白 */
 :root[data-skin="ward"] .list>.narr{padding:8px 14px 8px var(--cx);font-size:var(--fs-s);color:#3e4a50;text-wrap:balance}
@@ -140,11 +140,12 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
 :root[data-skin="ward"] .cast p{font-size:var(--fs);color:#101416;text-wrap:pretty}
 
 /* ---------- 选项：处置栏，勾选行。未选空方块；悬停冰青；选中墨黑实底、冰青勾；落选划去 ---------- */
-:root[data-skin="ward"] .list>.choices{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:var(--opt-gap);padding:6px 14px 6px var(--cx)}
+:root[data-skin="ward"] .choices{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:var(--opt-gap)}
+:root[data-skin="ward"] .list>.choices{padding:6px 14px 6px var(--cx)}
 :root[data-skin="ward"] .list>.choices::before{content:"处置";position:absolute;left:0;top:16px;width:var(--tcol);text-align:center;
   font:500 10.5px/20px var(--font-sys);letter-spacing:.1em;color:#55636a}
 :root[data-skin="ward"] .list>.choices.live::before{content:"待勾选";color:var(--ice-ink);font-weight:700}
-:root[data-skin="ward"] .opt{position:relative;width:100%;text-align:left;font-family:var(--font);font-size:14.5px;border:0;
+:root[data-skin="ward"] .opt{position:relative;width:100%;text-align:center;font-family:var(--font);font-size:14.5px;border:0;
   background:#d5dcde;color:#101416}
 :root[data-skin="ward"] .opt::before{content:"";position:absolute;left:12px;top:50%;width:12px;height:12px;margin-top:-6px;
   box-shadow:inset 0 0 0 1.5px #3e4a50;transition:box-shadow .15s,background .15s}
@@ -178,11 +179,11 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
 :root[data-skin="ward"] .list>.hes::before{content:"草稿";position:absolute;left:0;top:8px;width:var(--tcol);text-align:center;
   font:500 10.5px/20px var(--font-sys);letter-spacing:.1em;color:#55636a}
 /* 折叠键：病历调阅语言。收起「＋ 调阅」，展开「－ 归档」（冰青字）；浅灰底小签，不描边 */
-:root[data-skin="ward"] .noise button svg{display:none}
-:root[data-skin="ward"] .noise button::after,:root[data-skin="ward"] .hes button::after{content:"＋ 查看";margin-left:6px;padding:4px 7px 4px 6px;
+:root[data-skin="ward"] .noise>button svg{display:none}
+:root[data-skin="ward"] .noise>button::after,:root[data-skin="ward"] .hes button::after{content:"＋ 查看";margin-left:6px;padding:4px 7px 4px 6px;
   background:#d2dadc;color:#3e4a50;font:600 10px/1 var(--font-sys);letter-spacing:.12em;transition:background .15s,color .15s}
-:root[data-skin="ward"] .noise.open button::after,:root[data-skin="ward"] .hes.open button::after{content:"－ 收起";color:var(--ice-ink)}
-:root[data-skin="ward"] .noise button:hover::after,:root[data-skin="ward"] .hes button:hover::after{background:var(--btn-hover);color:var(--ice-ink)}
+:root[data-skin="ward"] .noise.open>button::after,:root[data-skin="ward"] .hes.open button::after{content:"－ 收起";color:var(--ice-ink)}
+:root[data-skin="ward"] .noise>button:hover::after,:root[data-skin="ward"] .hes button:hover::after{background:var(--btn-hover);color:var(--ice-ink)}
 
 @media (prefers-reduced-motion:reduce){
   :root[data-skin="ward"] .dots::before,:root[data-skin="ward"] .dots i,:root[data-skin="ward"] .list>.card.pop{animation:none!important}
@@ -192,10 +193,11 @@ export const css = `/* ========== 无影灯（第三轮）：媒介＝病房的�
 
 /* 无影灯：值班观察记录单的专属文案 */
 export const text = {
-  scene:'监看',
-  busy:t=>t.replace(/[\[\]]/g,'').replace('正忙','暂离')+' · 呼叫无应答',
-  time:t=>/小时后/.test(t)?t.replace('后','')+'无记录':t,
-  noise1:'监护干扰',
-  noise2:'监护仪信号中断',
-  draft:'观察记录已被修改'
+  scene: '监看',
+  busy: (t) => { const s = String(t || '').trim(); return s ? `呼叫无应答 · ${s}` : '暂时离线 · 呼叫无应答'; },
+  time: (t) => (/小时后/.test(t) ? t.replace('后', '') + '无记录' : t),
+  noise1: '监护干扰',
+  noise2: '监护仪信号中断',
+  draft: '未录入的草稿',
+  recall: '该条记录已被划去'
 };

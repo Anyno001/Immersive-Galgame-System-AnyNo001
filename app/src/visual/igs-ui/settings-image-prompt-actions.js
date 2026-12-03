@@ -86,10 +86,10 @@ export async function handleImagePromptAction(action, ctx) {
     }
 
     if (['delete', 'discard', 'block-delete', 'restore', 'reset', 'activate', 'reload', 'import-commit'].includes(verb)) {
-        const messages = { delete: '删除此提示词组及其草稿？删除后会自动选用其他可用的提示词组。',
-            discard: '放弃未保存的内容，回到已保存版本？', 'block-delete': args[0] === 'modules' ? '删除此版本？' : '删除这段通用规则？',
-            restore: '将此规则恢复为内置默认？', reset: '当前提示词组的全部内容将替换为内置默认，名称保持不变。如需保留现有内容，请先复制一份。', activate: '改用此提示词组生成图片？',
-            reload: '重新读取存储？未保存的修改将被放弃。', 'import-commit': '按预览及冲突选项导入？导入后不会自动使用。' };
+        const messages = { delete: '确定删除此提示词组及其草稿？删除后会自动改用其他可用提示词组。',
+            discard: '确定放弃未保存的修改，恢复到已保存版本？', 'block-delete': args[0] === 'modules' ? '确定删除此版本？' : '确定删除这段通用规则？',
+            restore: '确定将此规则恢复为内置默认？', reset: '当前提示词组的全部内容将被替换为内置默认（名称不变）。如需保留现有内容，请先复制一份。', activate: '确定改用此提示词组生成图片？',
+            reload: '确定重新读取数据？未保存的修改将会丢失。', 'import-commit': '确定按当前预览与冲突选项导入？导入后不会自动启用。' };
         if (!await dialogs.confirm(messages[verb])) return { ok: true, cancelled: true };
         if (!current()) return fail('prompt-editor-stale');
     }

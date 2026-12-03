@@ -14,7 +14,7 @@ export function createImagePromptLlm(llm, registry, taskRuntime, resolveWorldInf
         const context = imageWritingContext(input);
         if (!context.ok) return context;
         const initialized = registry.ensureImagePromptDefault(createBuiltinImagePromptPresets());
-        if (!initialized.ok) return { ...initialized, presetFailure: true, error:'生图提示词预设不可读取或初始化失败，未发送写词请求' };
+        if (!initialized.ok) return { ...initialized, presetFailure: true, error: '无法读取或初始化生图提示词预设，未发送写词请求' };
         const current = imageTaskState(input)?.promptPreset || registry.getCurrent('prompt-preset');
         const stale = () => input.signal?.aborted || (input.shouldStart && !input.shouldStart());
         if (stale()) return staleImageTask();
@@ -67,6 +67,6 @@ export async function prepareImageWritingRequest(llm, task, input, legacy) {
         return prepared.ok ? prepared : { ...prepared, stopGeneration: true };
     } catch {
         return { ok: false, reason: 'prompt-prepare-failed', stopGeneration: true,
-            error: '生图提示词装配失败，未发送写词或绘图请求' };
+            error: '生图提示词准备失败，未发送写词或绘图请求' };
     }
 }

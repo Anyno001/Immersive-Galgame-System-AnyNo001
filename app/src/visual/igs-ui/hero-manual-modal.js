@@ -89,6 +89,23 @@ function slotLabel(slot) {
     return slot.startsWith('strong') ? `擅长 ${cn}` : `比较擅长 ${cn}`;
 }
 
+const SAVE_ERROR_TEXT = Object.freeze({
+    'stats-runtime-missing': '数值系统尚未就绪',
+    'stats-build-over-cap': '属性超出常规上限',
+    'stats-build-strong-missing': '请至少选满 3 项「擅长」技能',
+    'stats-build-duplicate': '同一项技能不能重复选择',
+    'stats-generation-save-unverified': '未能确认保存结果，请稍后重试',
+});
+
+function formatSaveError(res) {
+    if (res && typeof res.error === 'string' && res.error.trim()) return `保存失败：${res.error.trim()}`;
+    const reason = String(res?.reason || '').trim();
+    if (!reason) return '保存失败，请重试';
+    if (Object.hasOwn(SAVE_ERROR_TEXT, reason)) return `保存失败：${SAVE_ERROR_TEXT[reason]}`;
+    if (/^[a-z0-9_.:-]+$/i.test(reason)) return '保存失败，请稍后重试';
+    return `保存失败：${reason}`;
+}
+
 export function createHeroManualModal(doc, { onSubmit } = {}) {
     let root = null;
     let state = null;
@@ -157,15 +174,15 @@ export function createHeroManualModal(doc, { onSubmit } = {}) {
         }).join('');
         const cheatConfirm = state.askCheat ? `<div class="igs-hm-cheat-box" role="alertdialog" aria-label="是否开启开挂模式">`
             + `<span class="igs-hm-bang" aria-hidden="true">!</span>`
-            + `<div class="igs-hm-cheat-body"><strong>超出属性上限！是否需要开挂？</strong><div>常规六维要求单项 ${MANUAL_BUILD.min}–${MANUAL_BUILD.max}、合计不超过 ${MANUAL_TOTAL} 点。选择「是」后将解除所有属性上限。</div>`
+            + `<div class="igs-hm-cheat-body"><strong>超出属性上限！是否需要开挂？</strong><div>常规六维要求单项 ${MANUAL_BUILD.min}–${MANUAL_BUILD.max}、合计不超过 ${MANUAL_TOTAL} 点。开启后将解除所有属性上限。</div>`
             + `<div class="igs-hm-cheat-actions">`
-            + `<button type="button" class="igs-hm-btn is-danger" data-hm-act="cheat-yes"${state.busy ? ' disabled' : ''}>是，开启开挂（不设上限）</button>`
-            + `<button type="button" class="igs-hm-btn" data-hm-act="cheat-no"${state.busy ? ' disabled' : ''}>否，返回修改</button>`
+            + `<button type="button" class="igs-hm-btn is-danger" data-hm-act="cheat-yes"${state.busy ? ' disabled' : ''}>开启开挂</button>`
+            + `<button type="button" class="igs-hm-btn" data-hm-act="cheat-no"${state.busy ? ' disabled' : ''}>返回修改</button>`
             + `</div></div></div>` : '';
         root.innerHTML = `<div class="igs-hm-card" role="dialog" aria-modal="true" aria-label="自行填写主角六维与擅长项">`
             + `<div class="igs-hm-head"><h3 class="igs-hm-title">主角属性与擅长项（自行填写）</h3>`
             + `<button type="button" class="igs-hm-close" data-hm-act="close"${state.busy ? ' disabled' : ''}>取消</button></div>`
-            + `<div class="igs-hm-note">手动填写主角六维属性并选择擅长项；主角简介、初始货币及职业（开启卡片战斗时）仍会自动生成。</div>`
+            + `<div class="igs-hm-note">手动填写主角六维属性并选择擅长项；主角简介、初始货币及职业（开启卡牌战斗时）仍会自动生成。</div>`
             + `<div class="igs-hm-sec"><div class="igs-hm-sec-title"><span>六维属性（单项 ${MANUAL_BUILD.min}–${MANUAL_BUILD.max}，总分 ≤ ${MANUAL_TOTAL}）</span><span class="igs-hm-budget" data-hm-budget></span></div>`
             + `<div class="igs-hm-grid">${scoreInputs}</div></div>`
             + `${cheatConfirm}`
@@ -174,7 +191,7 @@ export function createHeroManualModal(doc, { onSubmit } = {}) {
             + `<div class="igs-hm-err">${esc(state.error || '')}</div>`
             + `<div class="igs-hm-actions">`
             + `<button type="button" class="igs-hm-btn" data-hm-act="close"${state.busy ? ' disabled' : ''}>稍后</button>`
-            + `<button type="button" class="igs-hm-btn is-primary" data-hm-act="submit"${state.busy ? ' disabled' : ''}>${state.busy ? '正在保存…' : '确认并生成其余设定'}</button>`
+            + `<button type="button" class="igs-hm-btn is-primary" data-hm-act="submit"${state.busy ? ' disabled' : ''}>${state.busy ? '正在保存…' : '保存并生成'}</button>`
             + `</div></div>`;
         syncBudgetUi();
     }
@@ -186,7 +203,7 @@ export function createHeroManualModal(doc, { onSubmit } = {}) {
         if (!picked.ok) {
             state.error = picked.errors.includes('stats-build-strong-missing')
                 ? '请至少选满 3 项「擅长」技能'
-                : '同一项技能不能重复占用两个格子';
+                : '同一项技能不能重复选择';
             render();
             return;
         }
@@ -218,7 +235,7 @@ export function createHeroManualModal(doc, { onSubmit } = {}) {
                 return;
             }
             state.busy = false;
-            state.error = `保存失败：${res?.reason || '未知错误'}`;
+            state.error = formatSaveError(res);
             render();
         } catch {
             state.busy = false;

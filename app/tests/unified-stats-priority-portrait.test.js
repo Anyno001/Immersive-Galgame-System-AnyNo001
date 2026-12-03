@@ -772,13 +772,13 @@ test('人际关系页：重要角色表为空/缺表/未收录主角时仍直接
         t.after(() => controller.close());
 
         controller.open(doc.querySelector('#overlay'), {}, 'relationships');
-        assert.match(doc.body.textContent || '', /匹配表没有可阅读的记录/, '数值尚未就绪且表为空时保持原空态提示');
+        assert.match(doc.body.textContent || '', /这张表里暂时没有内容/, '数值尚未就绪且表为空时保持原空态提示');
 
         // 模拟主角六维等数据生成完成触发 stats-updated -> 面板自动刷新并展示主角六维雷达图与数据
         heroReady = true;
         notifyStats?.({});
         const html = doc.querySelector('#igs-record-panel')?.innerHTML || '';
-        assert.doesNotMatch(html, /匹配表没有可阅读的记录/, '主角生成六维后不得再提示匹配表没有可阅读的记录');
+        assert.doesNotMatch(html, /这张表里暂时没有内容/, '主角生成六维后不得再提示表为空');
         assert.doesNotMatch(html, /当前来源没有可识别的人物记录/);
         assert.match(html, /<h2>阿不思<\/h2>/, '应默认选中并展示主角阿不思');
         assert.match(html, /igs-record-person-radar[\s\S]*igs-stats-radar/, '主角卡应展示六维雷达图');

@@ -40,8 +40,8 @@ export function createExternalSpriteDnaPreparation({ llm, readSettings, isExtern
             row.state = spriteDnaPreparationState(row.dna);
             if (!row.state.needed) continue;
             if (row.state.cleared) return { ok: false, reason: 'dna-manually-cleared',
-                error: '角色身份已手动清空，请先到「素材 → 角色立绘 → 角色设定」填写 DNA，再生成立绘' };
-            if (typeof row.save !== 'function') return { ok: false, reason: 'dna-save-unavailable', error: '角色 DNA 无法保存，未开始补档或出图' };
+                error: '角色外貌设定已手动清空，请先到「素材 › 角色立绘 › 角色设定」填写外貌设定，再生成立绘' };
+            if (typeof row.save !== 'function') return { ok: false, reason: 'dna-save-unavailable', error: '角色外貌设定无法保存，未开始补充或出图' };
         }
 
         const fresh = [], consumers = [];
@@ -119,7 +119,7 @@ export function createExternalSpriteDnaPreparation({ llm, readSettings, isExtern
             onProgress?.({ phase: 'dna', done: 0, total: rows.length });
             let lore;
             try { lore = await readLore?.(rows.map(row => row.name)); } catch {
-                return { ok: false, reason: 'dna-lore-unavailable', error: '角色设定读取失败，未开始补 DNA 或出图' };
+                return { ok: false, reason: 'dna-lore-unavailable', error: '角色设定读取失败，未开始补充外貌设定或出图' };
             }
             if (!current()) return stale();
             const context = rows.flatMap(row => singleCharacterContext(row.name, row.dna, undefined, settings.sceneAssets));
@@ -133,14 +133,14 @@ export function createExternalSpriteDnaPreparation({ llm, readSettings, isExtern
                 ...(numberedText !== undefined && { numberedText }), ...(previousText !== undefined && { previousText }),
                 ...(lore !== undefined && { lore }), ...(signal && { signal }), shouldStart: current,
                 onRecovery: event => onProgress?.({ phase: 'dna', done: 0, total: rows.length,
-                    message: event.message || (event.phase === 'slow' ? '副 API 仍在处理同一次请求'
-                        : event.result?.error || '副 API 请求未完成'),
+                    message: event.message || (event.phase === 'slow' ? '备用模型仍在处理同一次请求'
+                        : event.result?.error || '备用模型请求未完成'),
                     status: event.phase, attempt: event.outputAttempt, maxAttempts: event.maxOutputAttempts }) });
             if (!current()) return stale();
-            if (!written?.ok) return written || { ok: false, reason: 'dna-write-failed', error: '副 API 补 DNA 失败，未发起立绘生成' };
+            if (!written?.ok) return written || { ok: false, reason: 'dna-write-failed', error: '备用模型补充外貌设定失败，未发起立绘生成' };
             const candidates = (written.captions || [written]).flatMap(entry => entry.dnaCandidates?.characters || []);
             if (candidates.length !== rows.length || new Set(candidates.map(row => row.characterKey)).size !== rows.length)
-                return { ok: false, reason: 'DNA_ADOPTION_CONFLICT', error: '角色 DNA 清单缺失或重复，未发起立绘生成' };
+                return { ok: false, reason: 'DNA_ADOPTION_CONFLICT', error: '角色外貌设定清单缺失或重复，未发起立绘生成' };
             const prepared = rows.map(row => prepareCharacterDnaSave(row.dna,
                 candidates.find(candidate => candidate.characterKey === row.name), row.name));
             const invalid = prepared.find(result => !result.ok);
@@ -156,7 +156,7 @@ export function createExternalSpriteDnaPreparation({ llm, readSettings, isExtern
                         signal, isActive: () => current() && owner.targetCurrent(),
                     });
                     if (saved?.ok !== true) {
-                        entry.saved = saved || { ok: false, reason: 'dna-save-failed', error: 'DNA 保存失败，未发起立绘生成' };
+                        entry.saved = saved || { ok: false, reason: 'dna-save-failed', error: '角色外貌设定保存失败，未发起立绘生成' };
                         continue;
                     }
                     entry.row = owner;
@@ -181,7 +181,7 @@ export function createExternalSpriteDnaPreparation({ llm, readSettings, isExtern
             }
             return current() ? { ok: true } : stale();
         } catch {
-            return { ok: false, reason: 'dna-write-failed', error: '副 API 补 DNA 失败，未发起立绘生成' };
+            return { ok: false, reason: 'dna-write-failed', error: '备用模型补充外貌设定失败，未发起立绘生成' };
         }
     }
     const batch = (request = {}) => typeof llm?.runImageTask === 'function'

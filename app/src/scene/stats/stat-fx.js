@@ -104,7 +104,7 @@ export function statsNoticeLines(fx) {
     const lines = [];
     for (const g of fx.growth || []) lines.push(`${g.target ? `${g.target}的` : ''}${g.skill}成长 +${g.gain}（${g.from}→${g.to}）`);
     if (fx.battle && fx.battle.outcome) lines.push(`战斗结果：${fx.battle.outcome}`);
-    for (const k of fx.keys || []) lines.push(`${k.target}·${k.event}：${k.success ? (k.grade === '大成功' ? '关系更进一步（大成功）' : '关系更进一步') : k.grade === '大失败' ? `${k.event}搞砸了` : '时机未到'}`);
+    for (const k of fx.keys || []) lines.push(`${k.target} · ${k.event}：${k.success ? (k.grade === '大成功' ? '关系更进一步（大成功）' : '关系更进一步') : k.grade === '大失败' ? '弄巧成拙' : '时机未到'}`);
     for (const s of fx.stages || []) lines.push(`${s.target}：${s.from} → ${s.to}`);
     return lines;
 }

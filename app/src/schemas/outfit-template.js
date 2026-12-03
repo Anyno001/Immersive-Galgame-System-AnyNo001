@@ -2,8 +2,16 @@
 import { confirmedCreatureOf } from '../scene/creature-profile.js';
 const marker = /<<\s*(?:dna|outfit)/i;
 const text = (v, n = 4096) => typeof v === 'string' && v.length <= n && !marker.test(v);
+const ISSUE_LABELS = Object.freeze({
+    invalid: '格式有误',
+    missing: '内容缺失',
+    placeholder: '占位符位置异常',
+    mismatch: '与当前角色服装不匹配',
+    duplicate: '存在同名服装冲突',
+    preserved: '与已保存的服装描述不一致',
+});
 const fail = (field, issue, captionIndex) => ({ ok: false, reason: 'OUTFIT_TEMPLATE_INVALID',
-    error: `衣装模板校验失败：${field}；已停止出图`,
+    error: `服装模板校验失败（${ISSUE_LABELS[issue] || '格式有误'}），已停止出图`,
     diagnostic: { field, issue, ...(Number.isInteger(captionIndex) && { captionIndex }) } });
 
 export function checkOutfitTemplates(recipe, metadata, context, task) {

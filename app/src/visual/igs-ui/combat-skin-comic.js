@@ -163,8 +163,8 @@ export function comicBattleHtml(v, orient) {
         + `<span class="sp"></span>${speed}${side}<button type="button" class="ctl" data-combat-act="close" aria-label="关闭">${ICON.close}</button></div>`;
     // 待选提示：待选阶段写「弃掉 k/N」，选中道具写用法；其余时候不出。
     const sel = pick.item ? pick.picked : null;
-    const pendingText = choice ? `选择${esc(CHOICE_VERB[choice.kind] || '')} <b>${picks.length}</b>/${esc(choice.count)}`
-        : sel ? `<b>${esc(sel.name)}</b> ${sel.targets?.length ? '选择目标' : '点击承受方使用'}` : '';
+    const pendingText = choice ? `${esc(CHOICE_VERB[choice.kind] || '选择')} <b>${picks.length}</b>/${esc(choice.count)}`
+        : sel ? `<b>${esc(sel.name)}</b> ${sel.targets?.length ? '选择目标' : '点击目标使用'}` : '';
     // 设计稿操作区的浅色装饰线常驻，只有待选时才写提示文字。
     const pending = ended ? '' : `<div class="pending"${pendingText ? '' : ' aria-hidden="true"'}><span>${pendingText}</span></div>`;
     const per = Math.max(Number(b.energyPerTurn) || 0, Number(b.energy) || 0);

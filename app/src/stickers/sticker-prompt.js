@@ -29,12 +29,12 @@ export function stickerPromptBlock(readerSettings, { ancient = false } = {}) {
     if (!names.length) return '';
     const examples = DESC_EXAMPLES[setId] || DESC_EXAMPLES.daimao;
     const lines = [
-        `【表情包】${chat && forum ? '线上聊天与论坛里' : chat ? '线上聊天里' : '论坛里'}，人物可以像真人一样发表情包：在台词所在的 [igs-char:…] 之后紧跟写 [igs-sticker:情绪名]（同一行），或单独成行（视为上一位说话人所发）；表情包要跟在有文字的台词之后；心里话里不写。`,
+        `【表情包】${chat && forum ? '线上聊天与论坛里' : chat ? '线上聊天里' : '论坛里'}，人物可以像真人一样发表情包：可与台词所在的 [igs-char:…] 同行紧跟其后写 [igs-sticker:情绪名]（此为例外，不必另起一行），也可单独成行（视为上一位说话人所发）；表情包要跟在有文字的台词之后；心里话里不写。`,
         `可用情绪名：${names.join('、')}。`,
         `也可以直接写想要的表情画面或动作，如 ${examples.map((x) => `[igs-sticker:${x}]`).join('、')}；描述越贴近画面越准，对不上时不显示。`,
         `按人物性格决定发不发、发哪种：${ancient ? '高冷、寡言的人物少发或不发，古代背景几乎不发' : '高冷、寡言或古代背景的人物少发或不发'}；亲昵类表情（如喜欢、抱抱）只对亲近的人发。${FREQ_LINE[st.freq]}。`,
     ];
-    if (chat) lines.push('线上聊天示例：[igs-char:林小雨|害羞|谢谢你。][igs-sticker:害羞]');
+    if (chat) lines.push('线上聊天示例（对话示例）：[igs-char:林小雨|害羞|校服|谢谢你。][igs-sticker:害羞]（可与 [igs-char] 同行，也可另起一行写 [igs-sticker:害羞]）');
     if (forum) lines.push('论坛回帖写在 [igs-reply:…|内容] 的内容里，如 [igs-reply:路人|笑死我了 [igs-sticker:开心]]；楼主正文的写法同上。');
     return lines.join('\n');
 }

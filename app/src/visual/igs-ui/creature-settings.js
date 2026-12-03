@@ -57,7 +57,7 @@ export function renderCharacterCreatureMenuItem(charName, dna) {
 export function renderCharacterCreatureTag(dna) {
     const profile = storedCreatureOf(dna);
     if (!profile) return '';
-    return `<span class="igs-char-user-tag" title="按非人角色出图与显示，档案在「角色设定」中调整">${profile.temp ? '非人·临时' : '非人'}</span>`;
+    return `<span class="igs-char-user-tag" title="按非人角色出图与显示，档案可在「角色设定」中调整">${profile.temp ? '非人 · 临时' : '非人'}</span>`;
 }
 
 // 「角色设定」面板里的非人档案；未启用时为空。
@@ -66,11 +66,11 @@ export function renderCharacterCreatureRows(charName, dna) {
     if (!profile) return '';
     return `<div class="igs-char-info-row is-block"><span class="igs-char-info-label">非人角色</span>`
         + (profile.temp ? `<div class="igs-char-info-row"><span class="igs-char-info-label">临时档案</span><button type="button" class="igs-asset-move" data-action="char-creature:temp:${encodeURIComponent(charName)}:false">转为正式角色</button></div>` : '')
-        + select(charName, 'form', profile.form, CREATURE_FORM_LABELS, '形态')
-        + select(charName, 'size', profile.size, CREATURE_SIZE_LABELS, '体型')
-        + select(charName, 'anchor', profile.anchor, CREATURE_ANCHOR_LABELS, '落地')
-        + select(charName, 'canvas', profile.canvas, CREATURE_CANVAS_LABELS, '画布')
-        + (profile.form === 'humanoid' ? select(charName, 'framing', profile.framing || 'full', CREATURE_FRAMING_LABELS, '取景')
-            + select(charName, 'tiers', profile.tiers, TIER_LABELS, '情绪档') : '')
+        + select(charName, 'form', profile.form, CREATURE_FORM_LABELS, '角色形态')
+        + select(charName, 'size', profile.size, CREATURE_SIZE_LABELS, '相对体型')
+        + select(charName, 'anchor', profile.anchor, CREATURE_ANCHOR_LABELS, '站位方式')
+        + select(charName, 'canvas', profile.canvas, CREATURE_CANVAS_LABELS, '画布比例')
+        + (profile.form === 'humanoid' ? select(charName, 'framing', profile.framing || 'full', CREATURE_FRAMING_LABELS, '取景范围')
+            + select(charName, 'tiers', profile.tiers, TIER_LABELS, '表情档位') : '')
         + '</div>';
 }

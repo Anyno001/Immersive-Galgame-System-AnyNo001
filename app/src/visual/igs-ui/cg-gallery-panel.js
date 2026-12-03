@@ -48,8 +48,8 @@ export function createCgGalleryPanel(doc, options = {}) {
         const tile = view.tileOf(entry.key);
         const src = safeItemImageUrl(tile.url);
         if (src) return `<button type="button" class="igs-cg-thumb" data-cg-act="view" data-cg-key="${escapeHtml(entry.key)}" aria-label="查看${escapeHtml(labelOf(entry))}"><img src="${escapeHtml(src)}" alt="" decoding="async"></button>`;
-        if (tile.state === 'failed') return `<button type="button" class="igs-cg-thumb is-loading" data-cg-act="view" data-cg-key="${escapeHtml(entry.key)}" title="${escapeHtml(tile.reason)}"><span>正在恢复读取</span></button>`;
-        return `<button type="button" class="igs-cg-thumb is-loading" data-cg-act="view" data-cg-key="${escapeHtml(entry.key)}" aria-label="查看${escapeHtml(labelOf(entry))}"><span>读取中</span></button>`;
+        if (tile.state === 'failed') return `<button type="button" class="igs-cg-thumb is-loading" data-cg-act="view" data-cg-key="${escapeHtml(entry.key)}" title="${escapeHtml(tile.reason)}"><span>正在重试加载</span></button>`;
+        return `<button type="button" class="igs-cg-thumb is-loading" data-cg-act="view" data-cg-key="${escapeHtml(entry.key)}" aria-label="查看${escapeHtml(labelOf(entry))}"><span>加载中</span></button>`;
     }
 
     function tileHtml(entry) {
@@ -169,13 +169,13 @@ export function createCgGalleryPanel(doc, options = {}) {
         const signal = viewerController.signal;
         viewerJob = recoverOperation(() => view.readFull(entry, { signal }), { signal,
             shouldRecover: result => result?.reason !== 'missing',
-            onRecover() { if (viewerEl === target) target.innerHTML = viewerHtml(entry, safeItemImageUrl(view.tileOf(entry.key).url), '正在恢复图片读取'); },
+            onRecover() { if (viewerEl === target) target.innerHTML = viewerHtml(entry, safeItemImageUrl(view.tileOf(entry.key).url), '正在重新加载图片'); },
         }).then((result) => {
             if (viewerEl !== target) return;
             const src = result && result.ok ? safeItemImageUrl(result.dataUrl) : '';
             target.innerHTML = src
                 ? viewerHtml(entry, src, '')
-                : viewerHtml(entry, safeItemImageUrl(view.tileOf(entry.key).url), result?.reason === 'missing' ? '这张图片已删除' : `图片未能读取：${result?.error || result?.reason || '读取失败'}`);
+                : viewerHtml(entry, safeItemImageUrl(view.tileOf(entry.key).url), result?.reason === 'missing' ? '这张图片已删除' : `图片加载失败：${result?.error || cgReasonText(result?.reason) || '读取失败'}`);
         });
     }
 
@@ -192,7 +192,7 @@ export function createCgGalleryPanel(doc, options = {}) {
                     onProgress: ({ done, total }) => view?.setNotice(`正在打包原图：${done} / ${total}`),
                 });
                 view?.setNotice(result.ok === false ? `打包失败：${cgReasonText(result.reason)}`
-                    : `已打包 ${result.images} 张${result.missing ? `，${result.missing} 张原图读不到已跳过` : ''}`);
+                    : `已打包 ${result.images} 张${result.missing ? `，${result.missing} 张原图无法读取已跳过` : ''}`);
             } catch (error) {
                 if (error?.name !== 'AbortError') view?.setNotice(`打包失败：${error?.message || '未知原因'}`);
                 else view?.setNotice('');
@@ -209,7 +209,7 @@ export function createCgGalleryPanel(doc, options = {}) {
             const gone = batch.keys || [];
             if (viewing && gone.includes(viewing)) closeViewer();
             view.removeKeys(gone);
-            view.setNotice(batch.failed ? `已删除 ${gone.length} 张，${batch.failed} 张没能删掉。` : `已删除 ${gone.length} 张。`);
+            view.setNotice(batch.failed ? `已删除 ${gone.length} 张，${batch.failed} 张删除失败` : `已删除 ${gone.length} 张`);
             return;
         }
         if (!entry) return;
@@ -224,7 +224,7 @@ export function createCgGalleryPanel(doc, options = {}) {
             const next = !entry[field];
             const result = field === 'favorite' ? await service.setFavorite(entry, next) : await service.setHidden(entry, next);
             if (result && result.ok) view.patchEntry(entry.key, { [field]: next });
-            else view.setNotice(`没保存上：${cgReasonText(result && result.reason)}`);
+            else view.setNotice(`保存失败：${cgReasonText(result && result.reason)}`);
             return;
         }
         if (act === 'reroll') {

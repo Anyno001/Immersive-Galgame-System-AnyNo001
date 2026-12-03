@@ -11,8 +11,8 @@ export function intentDamageText(it) {
 export function intentTip(it) {
     const value = intentDamageText(it);
     const scope = [...new Set((it.attacks || []).map((a) => a.target))];
-    const target = scope.includes('random-enemy') ? '，随机目标（数值以当前参考目标估算）'
-        : scope.includes('all-enemies') ? '，对全体敌对目标分别结算' : it.targetName ? `，目标：${it.targetName}` : '';
+    const target = scope.includes('random-enemy') ? '，随机目标（伤害按参考目标估算）'
+        : scope.includes('all-enemies') ? '，对全体敌方目标分别结算' : it.targetName ? `，目标：${it.targetName}` : '';
     return `${it.label}·${it.name}${value ? `，${value} 点${it.unit || '伤害'}（合计 ${it.damage}）${target}` : ''}`;
 }
 export function intentIconsHtml(it, attackIcon) {

@@ -388,7 +388,7 @@ const BUILDERS = {
         }
         return {
             layer: 'front', life, sounds: ['omikuji'],
-            node: make(env.doc, `igs-dfx igs-dfx-omikuji is-${tone}`, `<div class="igs-dfx-kuji-box"><span>御神籤</span><i class="igs-dfx-kuji-stick"></i></div><div class="igs-dfx-slip"><div class="igs-dfx-slip-head">御神籤</div><div class="igs-dfx-slip-result">${esc(item.result)}</div>${extra}</div>`),
+            node: make(env.doc, `igs-dfx igs-dfx-omikuji is-${tone}`, `<div class="igs-dfx-kuji-box"><span>御神签</span><i class="igs-dfx-kuji-stick"></i></div><div class="igs-dfx-slip"><div class="igs-dfx-slip-head">御神签</div><div class="igs-dfx-slip-result">${esc(item.result)}</div>${extra}</div>`),
         };
     },
     receipt(item, env) {
@@ -397,7 +397,7 @@ const BUILDERS = {
         const life = DAILY_FX_LIFETIME_MS.receiptPrint + Math.round(DAILY_FX_LIFETIME_MS.receiptHold * env.hold);
         return {
             layer: 'front', life, sounds: ['receipt'],
-            node: make(env.doc, 'igs-dfx igs-dfx-receipt', `<div class="igs-dfx-rc-slot"></div><div class="igs-dfx-rc-paper"><div class="igs-dfx-rc-shop">${esc(item.shop || 'RECEIPT')}</div><div class="igs-dfx-rc-rule"></div>${lines}<div class="igs-dfx-rc-rule"></div>${total}<div class="igs-dfx-rc-thanks">谢谢惠顾</div></div>`),
+            node: make(env.doc, 'igs-dfx igs-dfx-receipt', `<div class="igs-dfx-rc-slot"></div><div class="igs-dfx-rc-paper"><div class="igs-dfx-rc-shop">${esc(item.shop || '购物小票')}</div><div class="igs-dfx-rc-rule"></div>${lines}<div class="igs-dfx-rc-rule"></div>${total}<div class="igs-dfx-rc-thanks">谢谢惠顾</div></div>`),
         };
     },
     tv(item, env) {

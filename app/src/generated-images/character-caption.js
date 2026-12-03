@@ -46,17 +46,17 @@ export function readCaptionIdentity(dna, framing, purpose, metadata, options) {
     const near = saved.reason === 'DNA_VIEW_MISSING' ? nearestSavedIdentity(dna, framing, options) : null;
     if (near) return { ...near, source: 'saved' };
     if (dna?.version !== undefined && dna.version !== 2)
-        return fail('DNA_VIEW_INVALID', '未知 DNA 版本不能作为当次身份降级');
+        return fail('DNA_VIEW_INVALID', '不支持当前外貌设定版本，无法用于临时外貌补充');
     if (dna?.version === 2 && dna.views !== undefined) {
         const checked = checkDnaViews(dna.views, { allowEmpty: true });
         if (!checked.ok) return { ...checked,
-            error: `非法景别资料不能作为当次身份降级；${checked.error}` };
+            error: `角色景别外貌设定无效，无法用于临时外貌补充：${checked.error}` };
     }
     const subject = metadata?.identityAnchor, signature = metadata?.signatureDetails || '';
     if (typeof subject !== 'string' || !subject.trim() || subject.length > 4096
         || typeof signature !== 'string' || signature.length > 4096) return saved;
     if (controlled.test(subject + signature))
-        return fail('DNA_TEMPLATE_UNRESOLVED', '当次身份描述不能包含身份令牌');
+        return fail('DNA_TEMPLATE_UNRESOLVED', '临时外貌描述中不能包含占位符');
     // 旁路由写词模型按实际取景给出完整主语；程序不裁切、拼补或重新设计身份。
     return { ok: true, source: 'scene', value: { subject: subject.trim(), negative: '' } };
 }
@@ -67,17 +67,17 @@ export function prepareCharacterCaption(input = {}) {
     if (input.captionMode !== undefined && input.captionMode !== 'final')
         return fail('PROMPT_MODE_CONFLICT', '未知提示词发送模式');
     if (input.captionMode === 'final' && (promptRecipe !== undefined || promptTask !== undefined || dnaCandidates !== undefined))
-        return fail('PROMPT_MODE_CONFLICT', '手改定稿不能同时应用身份模板或候选');
+        return fail('PROMPT_MODE_CONFLICT', '手动修改后的提示词不能同时启用外貌模板或候选');
     if (promptTask?.purpose === 'cg' && isSceneOnlyPromptOutput(input)) {
         const task = checkPromptTask(promptTask, characterContext);
         if (!task.ok) return task;
         return { ok: true, caption: structuredClone(caption) };
     }
     if (promptRecipe === undefined && (promptTask !== undefined || dnaCandidates !== undefined))
-        return fail('PROMPT_MODE_CONFLICT', '新模板任务缺少动态模板，已停止出图');
+        return fail('PROMPT_MODE_CONFLICT', '当前生图任务缺少提示词模板，已停止出图');
     if (input.captionMode === 'final' || promptRecipe === undefined) {
         if (textFields(caption).some((v) => controlled.test(v || '')))
-            return fail('DNA_TEMPLATE_UNRESOLVED', '定稿或旧提示词不能包含未展开的身份令牌');
+            return fail('DNA_TEMPLATE_UNRESOLVED', '提示词中包含未替换的外貌占位符');
         return { ok: true, caption: structuredClone(caption), ...(input.captionMode && { captionMode: 'final' }) };
     }
     const validTask = checkPromptTask(promptTask, characterContext);
@@ -86,10 +86,10 @@ export function prepareCharacterCaption(input = {}) {
     if (!selected.ok) return selected;
     const checked = checkPromptRecipe(promptRecipe, caption, selected.value, { context: Array.isArray(characterContext) ? characterContext : undefined });
     if (!checked.ok) return checked;
-    if (!Array.isArray(characterContext)) return fail('DNA_TEMPLATE_BINDING', '缺少角色资料快照');
+    if (!Array.isArray(characterContext)) return fail('DNA_TEMPLATE_BINDING', '缺少角色外貌设定资料');
     // 已保存的显式 recipe 可独立重画；候选与 reference 必须保留原任务用途，不能猜测。
     if (!validTask.value && (dnaCandidates !== undefined || checked.value.bindings.some((b) => b.kind === 'reference')))
-        return fail('PROMPT_MODE_CONFLICT', '身份候选或参考角色缺少显式任务');
+        return fail('PROMPT_MODE_CONFLICT', '外貌候选或参考角色缺少对应的生成任务');
     const output = validTask.value
         ? checkPromptOutput({ caption, promptRecipe, dnaCandidates, characterMeta: input.characterMeta }, selected.value, characterContext)
         : checkRecipeCharacterMeta(checked.value, input.characterMeta);
@@ -102,21 +102,21 @@ export function prepareCharacterCaption(input = {}) {
         && input.outfitSnapshot !== undefined) {
         let snapshot;
         try { snapshot = promptProvenance({ outfitSnapshot: input.outfitSnapshot }).outfitSnapshot; }
-        catch { return fail('OUTFIT_TEMPLATE_INVALID', 'CG 原衣装快照无效，已停止出图'); }
+        catch { return fail('OUTFIT_TEMPLATE_INVALID', 'CG 原服装记录无效，已停止出图'); }
         if (snapshot.characters.length !== outfits.value.characters.length)
-            return fail('OUTFIT_TEMPLATE_INVALID', 'CG 原衣装快照绑定不一致，已停止出图');
+            return fail('OUTFIT_TEMPLATE_INVALID', 'CG 原服装记录绑定不一致，已停止出图');
         for (const outfit of outfits.value.characters) {
             const original = snapshot.characters.find(c => c.captionIndex === outfit.captionIndex);
             if (!original || ['characterKey', 'token', 'name', 'description']
                 .some(field => original[field] !== outfit[field])
                 || (checked.value.outfitSelection === 'catalog' && original.source !== outfit.source))
-                return fail('OUTFIT_TEMPLATE_INVALID', 'CG 原衣装快照与本次展开不一致，已停止出图');
+                return fail('OUTFIT_TEMPLATE_INVALID', 'CG 原服装记录与本次生成不一致，已停止出图');
         }
         outfits.value = snapshot;
     }
     for (const b of checked.value.bindings.filter((b) => b.token)) {
         if (characterContext.filter((c) => c?.characterKey === b.characterKey).length !== 1)
-            return fail('DNA_TEMPLATE_BINDING', '角色资料快照无法唯一绑定');
+            return fail('DNA_TEMPLATE_BINDING', '角色外貌设定无法唯一匹配');
     }
     const expanded = structuredClone(caption), characters = [];
     for (const b of checked.value.bindings) {
@@ -132,7 +132,7 @@ export function prepareCharacterCaption(input = {}) {
         const identity = correcting ? b.correction : view.value;
 
         if (controlled.test(identity.subject) || controlled.test(identity.negative))
-            return fail('DNA_TEMPLATE_UNRESOLVED', '身份资料不能包含递归令牌');
+            return fail('DNA_TEMPLATE_UNRESOLVED', '角色外貌设定中不能包含嵌套占位符');
         const pos = expanded.v4_prompt.caption.char_captions[b.captionIndex];
         const neg = expanded.v4_negative_prompt.caption.char_captions[b.captionIndex];
         const outfit = outfits.value.characters.find(c => c.captionIndex === b.captionIndex);
@@ -163,7 +163,7 @@ export function prepareCharacterCaption(input = {}) {
             profile: normalizeCharacterDna(dna) });
     }
     if (textFields(expanded).some((v) => controlled.test(v || '')))
-        return fail('DNA_TEMPLATE_UNRESOLVED', '身份展开后仍有未解析令牌');
+        return fail('DNA_TEMPLATE_UNRESOLVED', '提示词生成后仍包含未替换的占位符');
     // 非人角色：展开后按标签去重并统一为单行逗号分隔；差分的姿态词优先于固定取景里的姿态词。
     const cgCast = selected.value?.purpose === 'cg';
     if (characters.some(c => cgCast ? confirmedCreatureOf(c.profile) : creatureOf(c.profile))) tidyCreatureCaption(expanded, { derived: selected.value?.purpose === 'derived',

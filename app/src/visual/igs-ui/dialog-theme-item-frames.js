@@ -3,6 +3,8 @@ import { MAGIC_METAL, MAGIC_SPARKLE_MASK, magicTint, magicVeil } from './dialog-
 import { fairyPaper } from './dialog-theme-fairytale.js';
 import { qinglvSilk } from './dialog-theme-guofeng.js';
 import { MERMAID_PEARL, MERMAID_PEARL_DOT, mermaidDeep, mermaidPearl } from './dialog-theme-mermaid.js';
+import { FOLIO_ACCENT, FOLIO_INK, FOLIO_ORN, FOLIO_STAR_MASK } from './dialog-theme-folio.js';
+import { CS_ACCENT, CS_INK, CS_INK_2, CS_SPARK_MASK } from './dialog-theme-champagne.js';
 import { GORE_REGISTRY_VALUES } from './dialog-theme-horror-blood.js';
 import { MONITOR_ITEM_FRAME } from './dialog-theme-horror-monitor.js';
 import { WARD_ITEM_FRAME } from './dialog-theme-horror-ward.js';
@@ -78,6 +80,25 @@ const FRAMES = {
         before: 'left:7px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--igs-item-mark);',
         after: `right:8px;bottom:6px;width:8px;height:8px;border-radius:50%;background:${MERMAID_PEARL_DOT};`,
         icon: `background:radial-gradient(circle at 50% 30%,${mermaidPearl(0.3)},${mermaidDeep(0.95)});border-radius:3px;box-shadow:inset 0 0 0 1px ${mermaidPearl(0.55)};color:${MERMAID_PEARL};`,
+    },
+    'luminous-folio': {
+        mention: '#3861ad',
+        ink: FOLIO_INK,
+        card: `background:var(--igs-fl-sheet,rgba(240,237,233,.94));border:0;border-radius:0;box-shadow:inset 0 1px 0 ${FOLIO_ORN},inset 0 -1px 0 ${FOLIO_ORN},0 6px 18px rgba(14,20,34,.18);padding-left:20px;padding-right:22px;${NO_BLUR}`,
+        before: `left:7px;top:6px;width:11px;height:11px;background:var(--igs-item-mark);${mask(FOLIO_STAR_MASK)}`,
+        after: `right:8px;bottom:6px;width:10px;height:10px;background:${FOLIO_ACCENT};${mask(FOLIO_STAR_MASK)}`,
+        icon: `background:var(--igs-fl-soft,#d6e2f5);border-radius:2px;box-shadow:inset 0 0 0 1px ${FOLIO_ORN};color:${FOLIO_ACCENT};`,
+        desc: 'color:var(--igs-fl-ink2,#464e61);opacity:1;',
+    },
+    // 香槟星昼：无毛玻璃清澈半透冷黑薄片，无左缘色条、无描边，右上角四芒星动作分色，右端极淡星格点阵。
+    'champagne-star': {
+        mention: '#f1e5cd',
+        ink: CS_INK,
+        card: `background:linear-gradient(125deg,var(--cs-sheen,rgba(241,229,205,.1)) 0 26%,transparent 54%),var(--cs-panel-bg,rgba(15,16,22,.72));border:0;border-radius:4px;box-shadow:0 10px 26px rgba(0,0,0,.32);padding:11px 22px 11px 14px;${NO_BLUR}`,
+        before: `right:10px;top:9px;width:9px;height:9px;background:var(--igs-item-mark);${mask(CS_SPARK_MASK)}`,
+        after: 'top:0;right:0;bottom:0;width:54px;background:var(--cs-grid) right center/14px 14px repeat;opacity:.14;-webkit-mask:linear-gradient(90deg,transparent,#000 85%);mask:linear-gradient(90deg,transparent,#000 85%);',
+        icon: `background:rgba(255,255,255,.07);border-radius:50%;box-shadow:none;color:${CS_ACCENT};`,
+        desc: `color:${CS_INK_2};opacity:1;`,
     },
     'fairy-tale': {
         mention: '#b04a3e',

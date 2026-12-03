@@ -12,6 +12,8 @@ export const CHAT_THEME_PALETTES = Object.freeze({
     'western-classic': palette('#efe4cc', '#3b2a1c', '#f2e5c4', '#2e2218', '#8a7456', '#fbf3df', '#d8b979'),
     'magic-academy': palette('#141a3a', '#1c2248', '#f3e2b6', '#0c0f26', '#a99b78', '#f1e3c0', '#d9b45a', 'rgba(217,180,90,.6)'),
     'mermaid-deep': palette('#0b1a33', '#102446', '#e6effb', '#050d1c', '#8296b4', '#eaf1fb', '#a9c6f0', 'rgba(169,198,240,.55)'),
+    'luminous-folio': palette('#e6e3df', '#eeebe7', '#1b202a', '#2c3342', '#687185', '#f7f5f2', '#d6e2f5', 'rgba(56,97,173,.32)'),
+    'champagne-star': palette('#0f1014', '#14151a', '#f5f6f8', '#0d0e11', '#8c91a0', '#1c1d24', '#f7f4ee', 'rgba(241,229,205,.24)'),
     'horror-gore': palette(...Object.values(GORE_REGISTRY_VALUES.chatPalette)),
     'horror-monitor': palette(...MONITOR_CHAT_PALETTE_ARGS),
     'horror-ward': palette(...WARD_CHAT_PALETTE),

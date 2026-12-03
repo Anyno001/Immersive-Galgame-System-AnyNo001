@@ -1,0 +1,182 @@
+/* 概念 D · 素笺装帧版（B1）：无卡素笺整页版面 + 玉玦双环头像 + 顶部双弧花藤 + 整页四角回纹 + 主角素带。
+   全部颜色由 tokens.css 与酒馆 SmartTheme 变量经 color-mix(in srgb, …) 推导，纯实色、无渐变、无硬框。 */
+.d-root {
+  --d-gut: 10px;
+  --d-ava: 40px;
+  --d-bud: color-mix(in srgb, var(--sb-fg) 30%, var(--sb-bg));
+  --d-plate: color-mix(in srgb, var(--sb-fg) 3.6%, var(--sb-bg));
+  --sb-orn: color-mix(in srgb, var(--sb-fg) 30%, var(--sb-bg));
+  --sb-orn-soft: color-mix(in srgb, var(--sb-fg) 16%, var(--sb-bg));
+  --sb-orn-accent: color-mix(in srgb, var(--sb-accent) 48%, var(--sb-fg-3));
+  margin-top: 18px;
+  padding: 6px 14px 12px;
+  position: relative;
+}
+.d-root[data-wide="true"] { --d-gut: 14px; }
+.d-root svg { display: block; overflow: visible; }
+.d-root .sb-label, .d-root .sb-stage, .d-root .sb-name { white-space: nowrap; }
+.d-root .d-ava { border-radius: 50%; position: relative; }
+.d-root:not(.is-anim) .sb-bloom, .d-root:not(.is-anim) .sb-glow { animation: none; }
+
+/* 无头像占位：印章内细环 */
+.d-root .sb-ava.is-ph { position: relative; }
+.d-root .sb-ava.is-ph::after {
+  content: ""; position: absolute; inset: 3px; border-radius: 50%;
+  border: 1px solid var(--sb-orn-soft); pointer-events: none;
+}
+
+/* —— 顶部装帧花藤饰眉 —— */
+.d-top-orn { display: flex; justify-content: center; align-items: center; margin-bottom: 14px; }
+.d-top-orn .orn-line { fill: var(--sb-orn); }
+.d-top-orn .orn-stroke { fill: none; stroke: var(--sb-orn); stroke-width: .95; stroke-linecap: round; }
+.d-top-orn .orn-soft { fill: none; stroke: var(--sb-orn-soft); stroke-width: .85; stroke-linecap: round; }
+.d-top-orn .orn-accent { fill: var(--sb-orn-accent); }
+
+/* —— 图形配色 —— */
+.d-root .d-stem { fill: none; stroke: var(--sb-line); stroke-width: 1.05; stroke-linecap: round; }
+.d-root .d-leaf { fill: var(--sb-line); }
+.d-root .d-orn-dot { fill: var(--sb-orn); }
+.d-root .d-flower ellipse { fill: var(--sb-pos); }
+.d-root .d-flower.is-new ellipse { fill: var(--sb-new); }
+.d-root .d-core { fill: var(--sb-bg); }
+.d-root .d-stamen { fill: var(--sb-pos); }
+.d-root .d-flower.is-new .d-stamen { fill: var(--sb-new); }
+.d-root .d-bud { fill: var(--d-bud); }
+.d-root .d-calyx { fill: var(--sb-line); }
+
+/* 负好感：常规已开用褪墨 --sb-neg（深色下柔和不刺眼），仅本楼新增用全墨 --sb-neg-new + 小光 */
+.d-root .is-neg .d-flower ellipse { fill: var(--sb-neg); }
+.d-root .is-neg .d-flower.is-new ellipse { fill: var(--sb-neg-new); }
+.d-root .is-neg .d-stamen { fill: var(--sb-neg); }
+.d-root .is-neg .d-flower.is-new .d-stamen { fill: var(--sb-neg-new); }
+
+/* 收起态按比例小花 + 底色护边 */
+.d-root .d-pin-bg { fill: var(--sb-bg); }
+.d-root .d-flower.d-meter .p-on { fill: var(--sb-pos); }
+.d-root .d-flower.d-meter.is-new .p-on { fill: var(--sb-new); }
+.d-root .d-flower.d-meter .p-off { fill: var(--sb-empty); }
+.d-root .d-flower.d-meter .p-half { fill: color-mix(in srgb, var(--sb-pos) 45%, var(--sb-empty)); }
+.d-root .d-flower.d-meter.is-new .p-half { fill: color-mix(in srgb, var(--sb-new) 45%, var(--sb-empty)); }
+.d-root .is-neg .d-flower.d-meter .p-on { fill: var(--sb-neg); }
+.d-root .is-neg .d-flower.d-meter.is-new .p-on { fill: var(--sb-neg-new); }
+.d-root .is-neg .d-flower.d-meter .p-half { fill: color-mix(in srgb, var(--sb-neg) 45%, var(--sb-empty)); }
+.d-root .is-neg .d-flower.d-meter .p-off { fill: var(--sb-empty); }
+
+/* 次级维度图标 */
+.d-root .d-i-off { fill: var(--sb-empty); }
+.d-root .d-i-on { fill: var(--sb-ink); }
+.d-root .d-i-on.is-new { fill: var(--sb-new); }
+.d-root .is-neg .d-i-on { fill: var(--sb-neg); }
+.d-root .is-neg .d-i-on.is-new { fill: var(--sb-neg-new); }
+.d-root .d-coin .d-i-on { fill: var(--sb-pos); }
+.d-root .sb-num.is-warn { color: var(--sb-up); }
+
+/* —— 头像玉玦双环 —— */
+.d-med { position: relative; width: 42px; height: 42px; flex: none; display: grid; place-items: center; }
+.d-med-sm { width: 40px; height: 40px; }
+.d-ava-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.d-ava-ring .ring-stroke { fill: none; stroke: var(--sb-orn); stroke-width: .95; stroke-linecap: round; }
+.d-ava-ring .ring-soft { fill: none; stroke: var(--sb-orn-soft); stroke-width: .85; stroke-linecap: round; }
+.d-ava-ring .ring-leaf { fill: var(--sb-orn); }
+.d-ava-ring .ring-accent { fill: var(--sb-orn-accent); }
+.d-pin { position: absolute; right: -8px; bottom: -7px; z-index: 2; }
+
+/* —— 收起态：整组紧凑居中，人多自然折行 —— */
+.d-strip {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 12px 18px; min-height: 50px;
+}
+.d-strip-chars { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px; }
+.d-chip { display: inline-flex; align-items: center; gap: 10px; }
+.d-chip-num { white-space: nowrap; }
+.d-strip-sep { flex: none; }
+.d-strip-end { display: inline-flex; align-items: center; gap: 12px; }
+@container sb (max-width: 420px) {
+  .d-strip { justify-content: space-between; gap: 10px 8px; }
+  .d-strip-chars { justify-content: flex-start; gap: 10px 10px; }
+  .d-chip { gap: 8px; }
+  .d-strip-end { gap: 6px; }
+}
+
+/* —— 展开态：无卡素笺整页装帧 —— */
+.d-folio { position: relative; padding: 18px 14px 16px; }
+.d-root[data-wide="true"] .d-folio,
+.d-root[data-wide="true"] .d-foot { max-width: 472px; margin-inline: auto; }
+.d-root[data-wide="true"] .d-folio { padding: 18px 20px 18px; }
+
+.d-list { display: grid; gap: 0; }
+.d-char {
+  display: grid; align-items: center; column-gap: var(--d-gut); row-gap: 12px;
+  grid-template-columns: var(--d-ava) minmax(4.6em, auto) 1fr auto;
+  padding: 6px 2px 8px;
+}
+.d-root[data-wide="true"] .d-char { grid-template-columns: var(--d-ava) minmax(5.2em, auto) 1fr auto; }
+.d-head { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.d-head .sb-name, .d-head .sb-stage { overflow: hidden; text-overflow: ellipsis; }
+.d-sprig-slot { display: flex; justify-content: center; align-items: center; min-width: 0; }
+.d-val { justify-self: end; white-space: nowrap; padding-left: 4px; }
+.d-char > .d-cells { grid-column: 1 / -1; }
+
+/* 角色间细枝菱花分隔线 */
+.d-folio-rule { display: flex; justify-content: center; align-items: center; margin: 13px 0; }
+.d-folio-rule .orn-line { fill: var(--sb-orn-soft); }
+.d-folio-rule .orn-mid { fill: var(--sb-orn); }
+.d-folio-rule .orn-accent { fill: var(--sb-orn-accent); }
+
+/* 整页四角回纹花角 */
+.d-corners { position: absolute; inset: 0; pointer-events: none; }
+.d-corner { position: absolute; }
+.d-corner.tl { top: 4px; left: 4px; }
+.d-corner.tr { top: 4px; right: 4px; transform: scaleX(-1); }
+.d-corner.bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
+.d-corner.br { bottom: 4px; right: 4px; transform: scale(-1); }
+.d-corner path { fill: none; stroke: var(--sb-orn); stroke-width: .95; stroke-linecap: round; stroke-linejoin: round; }
+.d-corner .c-soft { stroke: var(--sb-orn-soft); stroke-width: .85; }
+.d-corner circle { fill: var(--sb-orn); }
+.d-corner .c-accent { fill: var(--sb-orn-accent); }
+
+/* 三格次级维度 + 纯实色尖尾微竖线 */
+.d-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0; justify-items: center; position: relative; }
+.d-cells[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.d-cells[data-cols="1"] { grid-template-columns: minmax(0, 1fr); }
+.d-cell { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; width: 100%; }
+.d-cell-top { display: flex; align-items: baseline; justify-content: center; gap: 5px; white-space: nowrap; }
+.d-money { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 15.1px; white-space: nowrap; }
+.d-vneedle { position: absolute; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.d-vneedle.v1 { left: 33.3333%; }
+.d-vneedle.v2 { left: 66.6667%; }
+.d-vneedle.vmid { left: 50%; }
+.d-vneedle path { fill: var(--sb-orn-soft); }
+
+/* 主角区：底部微角浅素带 + 顶缘居中微饰（不占左右空间，彻底杜绝窄屏与内容或四角花纹重叠）；左右内边距与 .d-char 一致以保证 3 列同轴 */
+.d-hero {
+  position: relative; box-sizing: border-box;
+  margin-top: 18px; background: var(--d-plate); border-radius: 2px; padding: 14px 2px 13px;
+}
+.d-hero-crest {
+  position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); pointer-events: none;
+}
+.d-hero-crest .orn-line { fill: var(--sb-orn-soft); }
+.d-hero-crest .orn-mid { fill: var(--sb-orn); }
+.d-hero-crest .orn-accent { fill: var(--sb-orn-accent); }
+@container sb (max-width: 340px) {
+  .d-folio { padding-inline: 10px; }
+}
+
+/* —— 底部弧翼花苞开关 —— */
+.d-foot { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 14px; }
+.d-foot-wing { flex: none; }
+.d-foot-wing .orn-line { fill: var(--sb-orn); }
+.d-foot-wing .orn-stroke { fill: none; stroke: var(--sb-orn); stroke-width: .9; stroke-linecap: round; }
+.d-toggle {
+  all: unset; cursor: pointer; display: inline-grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 50%; flex: none;
+}
+.d-toggle:hover, .d-toggle:focus-visible { background: var(--sb-tint); }
+.d-toggle svg * { transition: transform var(--sb-dur) var(--sb-ease); transform-box: view-box; }
+.d-toggle .d-tg-stem { fill: none; stroke: var(--sb-line); stroke-width: 1.1; stroke-linecap: round; }
+.d-toggle .d-tg-leaf { fill: var(--sb-line); }
+.d-toggle .d-tg-p { fill: var(--sb-pos); transform-origin: 10px 8.8px; transform: rotate(var(--c)) scale(.86, .96); }
+.d-toggle .d-tg-core { fill: var(--sb-bg); transform-origin: 10px 8.8px; transform: scale(0); }
+.d-toggle[aria-expanded="true"] .d-tg-p { transform: rotate(var(--o)) scale(.82); }
+.d-toggle[aria-expanded="true"] .d-tg-core { transform: scale(1); }

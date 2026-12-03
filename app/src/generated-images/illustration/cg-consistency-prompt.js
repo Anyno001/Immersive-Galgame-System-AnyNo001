@@ -6,11 +6,39 @@ import { referenceCanvasCenter } from '../../media/cg-reference-canvas.js';
 import { inheritImageTaskLease } from '../image-task-runtime.js';
 
 // 诊断只带字段路径和数值索引，不包含衣装正文、身份资料或写词回复。
-const fail = (reason = 'DNA_TEMPLATE_BINDING', field = 'promptRecipe', where = {}) => ({
-    ok: false, reason, diagnostics: { phase: 'binding', field, ...where },
-    error: `一致性绑定校验失败：${where.slotId !== undefined ? `slotid ${where.slotId} ` : ''}`
-        + `${where.captionIndex !== undefined ? `Char ${where.captionIndex} ` : ''}${field} 不符合本次任务；原图保持不变`,
-});
+const FIELD_LABELS = {
+    'record.promptRecipe': '原图提示词记录',
+    'appearance.characters': '目标角色列表',
+    'appearance.outfit': '目标角色服装',
+    'record.characterMeta': '角色绑定信息',
+    'reference.token': '参考图标识',
+    'dna.views': '角色外貌设定',
+    promptTask: '重绘任务参数',
+    promptRecipe: '提示词模板',
+    'captions.length': '返回槽位数量',
+    'captions.slotId': '返回槽位编号',
+    'promptRecipe.bindings.length': '绑定角色数量',
+    'binding.token': '角色标识',
+    'binding.kind': '角色类型',
+    'binding.characterKey': '角色名称',
+    'binding.framing': '角色景别',
+    characterMeta: '角色元数据',
+    dnaCandidates: '外貌候选字段',
+    'characterMeta.binding': '角色与服装绑定',
+    'outfit.name': '服装名称',
+    'outfit.description': '服装描述',
+    'promptTask.slotId': '任务槽位编号',
+};
+const fail = (reason = 'DNA_TEMPLATE_BINDING', field = 'promptRecipe', where = {}) => {
+    const label = FIELD_LABELS[field] || '输出字段';
+    const slotText = where.slotId !== undefined ? `第 ${where.slotId} 组` : '';
+    const charText = where.captionIndex !== undefined ? `第 ${where.captionIndex + 1} 位角色` : '';
+    const loc = [slotText, charText].filter(Boolean).join('的');
+    return {
+        ok: false, reason, diagnostics: { phase: 'binding', field, ...where },
+        error: `一致性重绘校验未通过：${loc ? `${loc}的` : ''}${label}与本次任务不匹配，原图保持不变`,
+    };
+};
 const checkedFailure = (result, field, where = {}) => ({ ...result,
     ...fail(result.reason || 'DNA_TEMPLATE_BINDING', field, where) });
 const whereOf = (slotId, captionIndex) => ({ slotId,
@@ -71,38 +99,18 @@ export function consistencyPromptTask(record, characters, assets, plans, appeara
         targetCharacters: characters.map(c => ({ ...structuredClone(c),
             ...(correcting && { outfit: structuredClone(context.find(a => a.characterKey === c.characterKey).outfit) }) })),
         description: correcting ? consistencyTargetDescription(record, recipe) : [
-            '根据本张 CG 随图保存的原提示词和本次裁剪布局，派生 promptTask.slots 指定的局部模板。只保留裁剪画面中剩下的元素，其他内容尽量逐字复用原提示词，仅补必要的局部描述和参考关系。只输出本轮，不生成全图提示词，不参考剧情正文、聊天历史或世界书，不生成 DNA，不新增人物。',
-            '允许修改的唯一范围：该轮 characterKey 对应目标的稳定身份特征，仅对照其已保存 DNA 中明确强调且参照图支持的外貌和标志细节校正；DNA 是身份权威，参照图只辅助匹配。未知、矛盾或画外特征不猜测，不为追求相似度重新设计人物。',
-            '身份校正限于有依据的脸型与五官、发色发型、瞳色、肤色、角、尾巴、翅膀、非人耳及标志饰品等；逐项核对保存 DNA 与原图可见依据，不能只顾五官而遗漏关键非人特征或饰品，也不能把它们当衣装随换装删除。不强行补出画外或被遮挡的尾翼、不改变其姿态、位置或接触关系。不把参照图的服装、姿态、表情、视线方向、背景、光照或画风迁移到 CG。只校正不一致之处，已经一致的特征保持。',
-            '保姿优先于身份相似度：即使 DNA 描述了体型、身高或身体比例，也不得据此重塑原 CG 的身体轮廓、骨架、肢体长度或躯干比例，不移动头部、手脚和接触点，不改变人物占画面的大小。身份细节与原姿势、遮挡或接触关系冲突时保留原 CG，不追求立绘姿态。',
-            '裁剪内保留元素尽量沿用原 CG 提示词：衣装颜色、款式、材质与配件，表情、视线、姿势、动作、身体朝向、位置、尺度、遮挡、互动和接触关系；画面内其他人物、马匹等动物、道具、缰绳、建筑及局部背景仍使用原有描述。光影、画风和整体色调沿用原词；画外元素和不适用的全图构图描述从局部模板省略，不为了完整复述原词而重新画入。',
-            '本轮输出清单的 characterKey 是目标；layout.sourceSize/crop 是原图裁剪依据，work/reference 是工作区与辅助图区域。根据原词、原角色位置及裁剪结构筛选局部元素，不把粗裁剪区视为整块重设计许可。只输出清单指定的角色，画外内容不强行移入；没有位置依据的物件不猜测位置，不声称看过图片。',
-            '每个工作轮次独立用于实际重绘，从随图保存的原词与裁剪布局派生。保留元素的姿势、动作、身体朝向、表情、视线、遮挡和互动接触关系尽量复用原提示词，不笼统省略成仅身份与衣装或保持原姿势。只对局部裁剪确实需要的描述作最小调整，不重写整份动态描述。',
-            '只反推动作、表情、互动与局部环境；复用原 named 的角色 token 和景别，Char 恰有自身 <<dna:token>> 一次，负向可引用自身 <<dna_uc:token>> 一次。不重写身份正文，不输出 meta_identity、meta_signature、identity_mode、meta_correction_identity、meta_correction_uc 或 meta_dna_*。reference 使用本次清单的独立身份 token，不生成替代 DNA，不套用普通 CG 的身份旁路。',
-            '具名人物的 meta_outfit_name 逐字照抄本次 outfit.name。衣装模板模式下，meta_outfit_description 保留本图索引和竖线，值留空以引用本次冻结说明，不重抄全文；若填写非空值，须与 outfit.description 逐字一致，包括尾部标点、权重和触发词。非衣装模板任务仍逐字照抄说明，空值保持为空。这些资料来自原 CG 衣装快照，不是参照立绘衣装；不改写、不翻译、不补全。衣装模板 Char 只用衣装槽，其他任务才保真写原衣装，不迁移参照图衣装。',
-            ...(recipe.outfitMode === 'template' ? ['每份写 outfit_mode: template；named Char 恰写本人的 <<outfit:token>> 一次，再写本图动态。reference 与所有 UC 不使用衣装占位。衣装名称使用本次 outfit.name，不另选新衣装或参照图服装。'] : []),
-            '以本次输出清单的 captionIndex 作为本图 Char 的零基索引，从 0 连续编号。每个 meta_* 字段都写为 字段名: captionIndex | 值，包括 meta_key、meta_token、meta_frame。例如索引0须写 meta_key: 0 | 输入角色键、meta_token: 0 | 输入token、meta_frame: 0 | 输入景别，不能只写值。slotid、原图角色序号和 token 中的数字都不是本图索引。同一 characterKey 的 named 与 reference 是两个独立 Char，各用自己的索引和 token；每个字段恰好一次，不在图末重复汇总。',
-            '参考关系只写进对应 reference 的 char 英文自然语言：辅助人像对应本轮目标，仅比较脸、头发及可见稳定身份细节；主工作区保留原 CG 动作、衣装和环境，不采用参考立绘的姿态、表情、服装、背景或画风。Scene 只描述原 CG 裁剪内的共同画面，不写技术分区。reference 是 meta_kind 的取值，不是字段名；不输出 reference:、reference_uc:、额外参考说明段落或独立 reference inset 行，也不把该技术标签写进正文。',
-            '参考 Char 使用输入的独立 reference token 和 portrait 景别，只引用身份占位符及简洁可见状态，不复述外貌，不要求相框、描边、展示卡、衣装或新背景。参考 Char 仍写 char 和 char_uc；在自己的索引各写一次 meta_kind、meta_key、meta_token、meta_frame、meta_outfit_name、meta_outfit_description，所有值均以 索引 | 开始，衣装两项在竖线后留空；不得复制 named 的衣装或索引。辅助图不是剧情里的第二个人。',
-            '辅助人像不改变最终 CG 的构图；不得额外要求 panel、frame、border、split screen、collage 或装饰边线。将新增相框、金色边框、装饰边线、分栏、拼贴及重复剧情人物等伪影排除项写入工作轮次 scene_uc，不排除本轮必需的辅助人像；保留原 CG 中实际存在的物件，不把真实建筑或道具误当技术边界删除。',
-            '每份严格绑定该 slots 的全部 token；景别照抄输入。所有动态文字、质量、UC 在本次完成，不输出画师串。',
-            '本张 CG 保存的原提示词（筛选局部元素并尽量复用原措辞，身份和衣装使用原 token）：\n'
+            `本轮模式：常规局部一致性重绘${recipe.outfitMode === 'template' ? '（outfitMode: template）' : ''}。`,
+            '请按本轮 outputs.rows 与裁剪布局，从下方原 CG 提示词中筛选并复用裁剪区内的场景与动态描述，保持原姿势、表情、衣装快照与环境，仅校正目标角色的不一致身份特征（不输出 identity_mode 或 meta_correction_*）。',
+            '原 CG 提示词：\n'
                 + JSON.stringify(record.promptEdited ? record.prompt?.caption || record.prompt || record.caption : recipe.caption),
         ].join('\n') };
 }
 
 function consistencyTargetDescription(record, recipe) {
     return [
-        '仅派生本次 outputs 指定的局部一致性模板，不读取剧情正文、历史、世界书，不新增人物或生成永久 DNA。原 CG 提供姿势、表情、视线、位置、尺度、构图、遮挡、互动接触、道具、背景、光影和画风；按裁剪布局保留这些元素并尽量复用其原措辞。',
-        '本轮 characterKey 是校正目标。按已选参考立绘的可见身份与本次指定衣装校正，结合所给身份资料；不沿用原 CG 的错误外貌或旧衣装。目标服装取 characterContext.outfit，不叠穿旧服装；Scene 和 Char 中冲突的旧衣装描述改为本次指定衣装。非目标人物保持原动态。',
-        '允许发型、脸型、五官及衣装设计带来的必要局部轮廓改变；保留头部与身体位置、尺度、骨架姿态和手脚接触点，不把参考立绘的姿态、表情、视线、背景、光照或画风迁移到 CG。粗裁剪不是分割，区外旧发尾不能自动删除，不擅自扩区。',
-        '每份使用本次 slot 的 identityMode: appearance_correction，输出 identity_mode: appearance_correction。每个 named/reference 用独立 token，在自身 Char 恰引用 <<dna:token>> 一次，可在自身 UC 引用 <<dna_uc:token>> 一次；各自输出 meta_correction_identity 和可选 meta_correction_uc。',
-        '临时校正主语只提炼保存资料中适用、无矛盾的身份支持，保守表达脸、头发、非人特征及明确标志饰品；不复制完整身体比例或用负面词强制相反身份，不凭空猜参考图片细节，不声称看过图。未知或遮挡不强补；不输出 meta_identity、meta_signature、meta_dna_*，不改永久 DNA。',
-        '每份写 outfit_mode: template。named 的 meta_outfit_name 逐字照抄本次 outfit.name；meta_outfit_description 保留本图索引和竖线，值留空以引用本次冻结的 outfit.description，不重抄全文。若填写非空值，须与本次说明逐字一致，包括尾部标点、权重和触发词。正向 Char 恰写本人的 <<outfit:token>> 一次，不复述衣装清单。原 CG 快照仅作历史依据，不是本次目标。',
-        'reference 展示完整已保存人物立绘画布，包括可见衣装，不是头像限定。用输入景别、独立 token 和自身连续 captionIndex；参考关系写在 reference 的 char 自然语言中，说明与目标同人且同套有效衣装，不复制服装正文或新增第二份衣装候选。reference 的两项 meta_outfit_* 各写一次空值，正负向都不写衣装占位。',
-        '全部 meta_* 使用本图从0连续的 captionIndex | 值，每项恰好一次，角色键、token、景别照抄 outputs.rows，不以 slotid 或原图索引替代。只输出本轮 slot；不输出 reference:、reference_uc: 或独立 reference inset 行。',
-        'Scene 只写原图裁剪内共同画面，不写技术分区；排除额外相框、描边、分栏、拼贴和重复剧情人物等伪影，不误删原图真实物件。按本次要求写明质量、动态及 UC，不输出画师。',
-        '原 CG 提示词（仅复用仍适用的动态与场景，目标身份及衣装按本次资料）：\n'
+        '本轮模式：显式外观与服装校正（identityMode: appearance_correction，outfitMode: template）。',
+        '请按本轮 outputs.rows 与裁剪布局，从下方原 CG 提示词中复用原姿势、表情、视线、位置与环境；目标角色的外貌与衣装以本次选定参考立绘与 characterContext.outfit 为准（替换冲突旧装描述），并为每个 named 与 reference 输出 meta_correction_identity。',
+        '原 CG 提示词：\n'
             + JSON.stringify(record.promptEdited ? record.prompt?.caption || record.prompt || record.caption : recipe.caption),
     ].join('\n');
 }

@@ -52,8 +52,11 @@ export function getDbPanelStyles() {
 export function renderDbPanelInner(state) {
     const { tables, activeUid, status, errorMsg, externalPending } = state;
     if (status === 'loading') return `<div class="igs-shujuku-empty">加载中…</div>`;
-    if (status === 'no-api') return `<div class="igs-shujuku-empty">未检测到 shujuku 数据库插件</div>`;
-    if (status === 'error') return `<div class="igs-shujuku-empty">加载失败：${e(errorMsg || '未知错误')}</div>`;
+    if (status === 'no-api') return `<div class="igs-shujuku-empty">未检测到酒馆数据库插件</div>`;
+    if (status === 'error') {
+        const msg = errorMsg && !/^[a-z0-9_.:-]+$/i.test(String(errorMsg).trim()) ? errorMsg : '请稍后重试';
+        return `<div class="igs-shujuku-empty">加载失败：${e(msg)}</div>`;
+    }
     if (!tables.length) return `<div class="igs-shujuku-empty">当前角色卡没有数据表</div>`;
 
     const active = tables.find(t => t.uid === activeUid) || tables[0];
@@ -76,7 +79,7 @@ export function renderDbPanelInner(state) {
 }
 
 function renderTable(table) {
-    if (!table.columns.length) return `<div class="igs-shujuku-empty">空表</div>`;
+    if (!table.columns.length) return `<div class="igs-shujuku-empty">暂无数据</div>`;
     const ths = table.columns.map(col => `<th>${e(col)}</th>`).join('') + '<th></th>';
     const trs = table.rows.map((row, rowIdx) => {
         const tds = table.columns.map((_, colIdx) => {

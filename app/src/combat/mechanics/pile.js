@@ -156,7 +156,7 @@ registerMechanic({
             },
             value: (e) => e.amount * (e.from === 'draw' ? 0.5 : e.mode === 'choose' ? 1.5 : -2),
             describe: (e) => `${e.from === 'draw' ? '随机从抽牌堆' : e.mode === 'choose' ? '从手牌选' : '随机从手牌'}消耗 ${e.amount} 张牌`,
-            brief: (e) => `耗他${e.amount}`,
+            brief: (e) => `耗牌${e.amount}`,
         },
         'copy-next': {
             validate(effect, path, state, kit) {
@@ -262,7 +262,7 @@ registerMechanic({
             topdeck: '把一张牌放回牌堆顶',
             discover: '从三张候选中挑出一张牌',
             transform: '令一张手牌变形',
-            'upgrade-card': '临时强化了一张牌',
+            'upgrade-card': '临时升级了一张牌',
             'copy-next': '为下回合留下一张副本',
         }[event.type];
         if (text) kit.note(event.unitId, text);

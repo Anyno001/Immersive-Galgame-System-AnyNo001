@@ -104,7 +104,7 @@ function addPanel(name, hungIds, nsfwOn, usage, level, attrs, advancedOpen = () 
         const key = 'trait-group:' + name + ':' + group;
         return '<details class="igs-trait-group" data-advanced="' + esc(key) + '"' + advancedOpen(key) + '><summary><b>' + esc(group) + '</b><span>' + chips.length + '</span></summary><div class="igs-trait-pick">' + chips.join('') + '</div></details>';
     }).join('');
-    const limits = '<div class="igs-trait-limits">同挂' + usage.slots + '/' + TRAIT_LIMITS.total + ' · 自动' + usage.auto + '/' + TRAIT_LIMITS.auto + ' · 成就' + usage.achieve + '/' + TRAIT_LIMITS.achieve + '</div>';
+    const limits = '<div class="igs-trait-limits">已装备 ' + usage.slots + '/' + TRAIT_LIMITS.total + ' · 自动 ' + usage.auto + '/' + TRAIT_LIMITS.auto + ' · 成就 ' + usage.achieve + '/' + TRAIT_LIMITS.achieve + '</div>';
     // 展开状态按角色记在 advancedOpen 里：挂上一项后整页重绘，面板与分组保持展开，页面不跳。
     const key = 'trait-add:' + name;
     return '<details class="igs-add-fold" data-advanced="' + esc(key) + '"' + advancedOpen(key) + '><summary class="igs-edit-add">＋ 添加特质</summary><div class="igs-trait-panel">' + limits + groups + '</div></details>';
@@ -182,7 +182,7 @@ function statusRow(name, key, e, model) {
     const timed = e.kind === 'timer' || e.kind === 'cycle';
     const buttons = (timed ? dropButton(statusAction('status-days', name, key), '改天数') : '')
         + dropButton(statusAction('status-drop', name, key), '摘下')
-        + dropButton(statusAction('status-inject', name, key, e.inject === false ? '1' : '0'), e.inject === false ? '注入：关' : '注入：开');
+        + dropButton(statusAction('status-inject', name, key, e.inject === false ? '1' : '0'), e.inject === false ? 'AI 可见：关' : 'AI 可见：开');
     return '<div class="igs-edit-row igs-status-row"><div class="igs-edit-main"><b>' + esc(title) + '</b>' + (def && def.desc ? '<span>' + esc(def.desc) + '</span>' : '') + '<span class="igs-status-src">' + esc(statusSourceText(e)) + '</span></div><div class="igs-edit-ops">' + buttons + '</div></div>';
 }
 
@@ -205,7 +205,7 @@ function statusAddPanel(name, model, advancedOpen) {
             + defs.map((d) => pickChip(statusAction('status-pick', name, d.id), d.name, '', d.desc || '')).join('') + '</div></details>';
     }).join('');
     const key = 'status-add:' + name;
-    return '<details class="igs-add-fold" data-advanced="' + esc(key) + '"' + advancedOpen(key) + '><summary class="igs-edit-add">＋ 挂上状态</summary><div class="igs-trait-panel">' + (groups || '<div class="igs-trait-limits">没有可挂的状态</div>') + '</div></details>';
+    return '<details class="igs-add-fold" data-advanced="' + esc(key) + '"' + advancedOpen(key) + '><summary class="igs-edit-add">＋ 添加状态</summary><div class="igs-trait-panel">' + (groups || '<div class="igs-trait-limits">暂无可添加的状态</div>') + '</div></details>';
 }
 
 // 编辑区：状态列表与周期设置（默认随「编辑」折叠）。
@@ -278,7 +278,7 @@ export function renderTraitEdit(name, model, advancedOpen = () => '') {
 export const TRAIT_NOTE_MAX = 200;
 function traitNoteField(name, model) {
     const value = (model.traitNotes && model.traitNotes[name]) || '';
-    return '<label class="igs-settings-field"><span>评定注意</span><textarea data-stats-trait-note="' + esc(name) + '" maxlength="' + TRAIT_NOTE_MAX + '" rows="3" placeholder="例如：懦弱胆小，不记仇；虽然是蛇妖，但性格温顺" aria-label="评定注意">' + esc(value) + '</textarea></label>';
+    return '<label class="igs-settings-field"><span>评定备注</span><textarea data-stats-trait-note="' + esc(name) + '" maxlength="' + TRAIT_NOTE_MAX + '" rows="3" placeholder="例如：懦弱胆小，不记仇；虽然是蛇妖，但性格温顺" aria-label="评定备注">' + esc(value) + '</textarea></label>';
 }
 
 // 「其他角色」折叠头里的只读小胶囊：最多 2 个，其余收成「+N」；按名字与阶段的字数给预算，窄屏单行放不下时少显示几个。

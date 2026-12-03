@@ -1180,7 +1180,7 @@ export function openScmjTable(ctx, cast, saved, options = {}) {
         const queName = ['筒', '条', '万'];
         const live = state.seats.findIndex((seat) => seat.pending === 'turn' || seat.pending === 'action');
         const handNo = (match.hands.length || 0) + 1;
-        const round = `第${handNo}局 / 共 4 局`;
+        const round = `第 ${handNo} 局 / 共 4 局`;
         const direction = match.huanMethod == null ? '' : HUAN_NAME[match.huanMethod];
         const fresh = match.lines.slice(shownLines);
         shownLines = match.lines.length;
@@ -1214,7 +1214,7 @@ export function openScmjTable(ctx, cast, saved, options = {}) {
         for (const win of newWins) shownWins.add(winKey(win));
         const info = el(doc, 'div', 'igs-mj-dora');
         info.appendChild(el(doc, 'div', 'igs-mj-dora-title', '成都麻将 · 血战到底'));
-        info.appendChild(el(doc, 'div', 'igs-mj-dora-sticks', [round, '底分1', '封顶4番', direction, match.notice].filter(Boolean).join(' · ')));
+        info.appendChild(el(doc, 'div', 'igs-mj-dora-sticks', [round, '底分 1', '封顶 4 番', direction, match.notice].filter(Boolean).join(' · ')));
         view.ensureFelt();
         view.show({
             round: `第${handNo}局`,
@@ -1275,7 +1275,7 @@ export function openScmjTable(ctx, cast, saved, options = {}) {
                 const line = el(doc, 'div', 'igs-scmj-row');
                 line.appendChild(el(doc, 'span', 'n', won ? `${names[index]} · 胡${row.huorder + 1}` : names[index]));
                 line.appendChild(el(doc, 'span', 'l', countedLabels(scmjResultLabels(row).map((label) => (label === '胡' ? '接炮' : label))).join(' ') || '—'));
-                line.appendChild(el(doc, 'span', 'f', won ? `${row.fan || 0}番` : ''));
+                line.appendChild(el(doc, 'span', 'f', won ? `${row.fan || 0} 番` : ''));
                 const score = row.score || 0;
                 line.appendChild(el(doc, 'span', `s${score > 0 ? ' is-up' : score < 0 ? ' is-down' : ''}`, score > 0 ? `+${score}` : String(score)));
                 table.appendChild(line);
@@ -1327,7 +1327,7 @@ export function openScmjTable(ctx, cast, saved, options = {}) {
                     };
                 })));
                 over.endinfo.forEach((info, index) => {
-                    card.appendChild(el(doc, 'div', 'igs-scmj-endinfo', `${names[index]} 自摸${info.numzimo} 接炮${info.numjiepao} 点炮${info.numdianpao} 暗杠${info.numangang} 明杠${info.numminggang} 被查叫${info.numchadajiao} 总分${over.results[index].totalscore}`));
+                    card.appendChild(el(doc, 'div', 'igs-scmj-endinfo', `${names[index]}：自摸 ${info.numzimo} · 接炮 ${info.numjiepao} · 点炮 ${info.numdianpao} · 暗杠 ${info.numangang} · 明杠 ${info.numminggang} · 被查叫 ${info.numchadajiao} · 总分 ${over.results[index].totalscore}`));
                 });
                 const again = button(doc, 'igs-ws-chip igs-scmj-again', '再来一局');
                 again.disabled = points.state.enabled && (points.state.busy || Boolean(points.state.error) || !points.state.result?.settled);

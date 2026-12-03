@@ -55,10 +55,10 @@ export function buildProgressText(currentIndex, totalSegments, imageState) {
     if (!hasSlots) return `${segmentProgress}   [${imageState.currentIndex + 1}/${imageState.count} 图]`;
     const currentUrl = String(imageState.slotUrl || imageState.currentUrl || imageState.displayUrl || '').trim();
     const slotText = currentUrl
-        ? `图位 ${imageState.currentIndex + 1}/${expected}`
-        : '当前图位未生成';
-    const suffix = !currentUrl && unbound > 0 ? `，未匹配 ${unbound}` : '';
-    return `${segmentProgress}   [${slotText}，已绑定 ${bound}/${expected}${suffix}]`;
+        ? `插图 ${imageState.currentIndex + 1}/${expected}`
+        : '当前插图未生成';
+    const suffix = !currentUrl && unbound > 0 ? `，待匹配 ${unbound}` : '';
+    return `${segmentProgress}   [${slotText} · 已出图 ${bound}/${expected}${suffix}]`;
 }
 
 export function normalizeSnapshotImageState(imageState, fallbackIndex = 0) {

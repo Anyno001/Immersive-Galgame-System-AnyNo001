@@ -9,12 +9,12 @@ const keyOk = (v) => typeof v === 'string' && v === v.trim() && v.length > 0 && 
 const tokenOk = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(v);
 // 字段与原因由程序定义；只输出数值索引，不回显身份正文或 token。
 const fail = (reason = 'DNA_TEMPLATE_BINDING', field = 'promptRecipe', issue = 'invalid', where = {}) => {
-    const labels = { invalid: '字段取值或结构无效', missing: '缺少必需字段',
+    const labels = { invalid: '格式或取值无效', missing: '缺少必填项',
         mismatch: '与本次角色任务不匹配', duplicate: '存在重复绑定',
-        placeholder: '身份占位缺失、重复或跨角色', preserved: '改写了已保存的身份资料',
-        locked: '身份资料已清空并锁定，不能自动补建' };
+        placeholder: '角色占位缺失、重复或错配', preserved: '改写了已保存的外貌设定',
+        locked: '外貌设定已清空并锁定，无法自动补建' };
     return { ok: false, reason,
-        error: `DNA 模板校验失败：${field} ${labels[issue]}；已停止出图`,
+        error: `生图模板校验失败（${field}）：${labels[issue]}，已停止出图`,
         diagnostic: { code: reason, field, issue, ...where } };
 };
 export function checkPromptTask(raw, context) {

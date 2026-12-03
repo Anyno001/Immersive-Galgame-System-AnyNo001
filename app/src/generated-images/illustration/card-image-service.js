@@ -108,7 +108,7 @@ export function createCardImageService(options = {}) {
         if (reply?.reason === 'request-stale') return { ok: false, cancelled: true, reason: 'request-stale' };
         if (!reply?.ok) return { ok: false, reason: reply?.reason || 'card-prompt-write-failed', error: reply?.error || '卡面写词失败，未继续绘图' };
         const item = (reply.items || []).find((candidate) => candidate.need === card && !candidate.error);
-        if (!item) return { ok: false, reason: 'card-plan-incomplete', error: '副 LLM 未给出卡面 tag' };
+        if (!item) return { ok: false, reason: 'card-plan-incomplete', error: '备用模型未返回卡面标签' };
         return { ok: true, plan: useFinalCaption ? inheritImageTaskLease(item, { ...item, captionMode: 'final', transparent }) : item };
     }
 

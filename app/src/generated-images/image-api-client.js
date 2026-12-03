@@ -147,7 +147,7 @@ export async function pollImageTask(firstPayload, imageApi = {}, headers = {}, d
     if (!task) return null;
     const pollUrl = resolvePollUrl(task, imageApi.endpoint);
     if (!pollUrl) {
-        throw new Error(`图像 API 返回了异步任务 ID（${task.id || '未知'}），但没有返回 status_url/poll_url，无法自动取图。请改用同步返回图片的接口，或让代理返回轮询地址。`);
+        throw new Error(`图像 API 返回了异步任务（编号 ${task.id || '未知'}），但未提供查询进度的地址，无法自动取图。请改用同步返回图片的接口，或让代理提供轮询地址`);
     }
     const attempts = Math.max(1, Number(imageApi.pollAttempts) || DEFAULT_POLL_ATTEMPTS);
     const interval = Math.max(500, Number(imageApi.pollIntervalMs) || DEFAULT_POLL_INTERVAL_MS);
@@ -405,7 +405,7 @@ function resolveFetchFunction(deps) {
         || deps.global && deps.global.fetch
         || globalThis.fetch;
     if (typeof fetchFn !== 'function') {
-        throw new Error('当前环境不支持 fetch，无法请求图像 API');
+        throw new Error('当前环境不支持网络请求，无法连接图像 API');
     }
     return fetchFn.bind(deps.global && typeof deps.global.fetch === 'function' ? deps.global : globalThis);
 }
@@ -445,7 +445,7 @@ async function blobToDataUrl(blob) {
         const buffer = Buffer.from(await blob.arrayBuffer());
         return `data:${mimeType};base64,${buffer.toString('base64')}`;
     }
-    throw new Error('当前环境无法把图片 Blob 转成 data URL');
+    throw new Error('当前环境无法转换返回的图片数据');
 }
 
 function isImageBinary(bytes) {
@@ -472,7 +472,7 @@ async function binaryBlobToImageDataUrl(blob, contentType) {
     if (bytes.length >= 12 && bytesToText(bytes.slice(0, 4)) === 'RIFF' && bytesToText(bytes.slice(8, 12)) === 'WEBP') {
         return blobToDataUrl(new Blob([buffer], { type: 'image/webp' }));
     }
-    throw imageDecodeError('image-response-unrecognized', '响应不是可识别的图片或 ZIP');
+    throw imageDecodeError('image-response-unrecognized', '接口返回的内容不是有效的图片或压缩包');
 }
 
 async function zipBlobToFirstImageDataUrl(blob) {

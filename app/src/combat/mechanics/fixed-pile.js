@@ -136,7 +136,7 @@ const randomCardOp = {
         randomCards(ctx, unit, kit, effect);
     },
     value: (e) => (e.amount ?? 1) * (4 + (e.free ? 3 : 0) + (e.upgraded ? 1 : 0)),
-    describe: (e, kit) => `随机生成 ${e.amount ?? 1} 张${e.upgraded ? '升级过的' : ''}${POOL_TEXT[e.pool] || ''}${kit.typed(e.cardType)}作为临时牌加入手牌${e.free ? '，本回合 0 费' : ''}`,
+    describe: (e, kit) => `随机生成 ${e.amount ?? 1} 张${e.upgraded ? '已升级的' : ''}${POOL_TEXT[e.pool] || ''}${kit.typed(e.cardType)}作为临时牌加入手牌${e.free ? '，本回合 0 费' : ''}`,
     brief: (e) => `随机牌${e.amount}`,
 };
 // 按筛选消耗手牌（本牌除外）；每消耗 1 张按 gain 获得格挡、对随机敌人造成伤害或抽 1 张牌。
@@ -182,7 +182,7 @@ const endTurnOp = {
         if (unit.id === ctx.state.controlledId) kit.requestEndTurn(ctx);
     },
     value: () => -4,
-    describe: () => '结束你的回合',
+    describe: () => '立即结束本回合',
     brief: () => '结束回合',
 };
 
@@ -422,7 +422,7 @@ const morphHandOp = {
         }
     },
     value: (e) => 5 + (e.upgraded ? 1 : 0),
-    describe: (e, kit) => `本场把手牌中所有${kit.typed(e.cardType ?? 'attack')}变成${e.upgraded ? '升级过的' : ''}「巨石」（1 费，造成 ${e.upgraded ? 24 : 20} 点伤害）`,
+    describe: (e, kit) => `本场把手牌中所有${kit.typed(e.cardType ?? 'attack')}变成${e.upgraded ? '已升级的' : ''}「巨石」（1 费，造成 ${e.upgraded ? 24 : 20} 点伤害）`,
     brief: () => '化石',
 };
 

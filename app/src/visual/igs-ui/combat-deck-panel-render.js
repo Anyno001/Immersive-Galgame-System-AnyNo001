@@ -23,10 +23,10 @@ const REASON_TEXT = Object.freeze({
     'combat-profile-write-pending': '档案写入尚未确认，请稍后重试',
     'combat-tier-invalid': '强度档无效',
     'combat-gear-missing': '没有这件装备',
-    'combat-card-art-invalid': '无法为这张卡生成卡面',
+    'combat-card-art-invalid': '无法为这张牌生成卡面',
     'combat-card-art-unavailable': '当前无法生成卡面',
     'combat-card-art-failed': '卡面生成失败',
-    'card-art-invalid': '无法为这张卡生成卡面',
+    'card-art-invalid': '无法为这张牌生成卡面',
     'card-image-unavailable': '生图服务不可用，无法生成卡面',
     'card-image-stopped': '卡面服务已停止',
     'no-chat': '当前没有打开的聊天',
@@ -50,7 +50,7 @@ const REASON_TEXT = Object.freeze({
     'stats-build-mode-invalid': '建档方式无效',
     'combat-table-not-ready': '等待数据库加载',
     'combat-table-read-failed': '数据库读取失败',
-    'combat-ledger-read-failed': '角色账本读取失败',
+    'combat-ledger-read-failed': '角色数据读取失败',
     'combat-profile-write-failed': '卡组档案写入失败',
     'combat-llm-request-failed': '主角准备请求失败',
     'combat-page-invalid': '没有这一页',
@@ -62,7 +62,7 @@ const REASON_TEXT = Object.freeze({
     'combat-sell-count-invalid': '回收数量必须为正整数',
     'combat-sell-count-insufficient': '可回收数量不足，请刷新背包后重试',
     'combat-sell-rollback-failed': '回收失败且库存未能恢复，请先核对背包，勿重复回收',
-    'combat-stock-revoke-failed': '账本撤销失败，请先核对积分与背包',
+    'combat-stock-revoke-failed': '记录撤销失败，请先核对积分与背包',
     'gear-write-failed': '装配信息写入失败，请刷新后核对背包',
     'gear-write-unverified': '装配信息写入未确认，请刷新后核对背包',
     'inventory-write-failed': '背包写入失败，请刷新后核对',
@@ -118,9 +118,9 @@ const REASON_TEXT = Object.freeze({
     'combat-card-upgrade-free-level-invalid': '该等级没有免费升级额度',
     'combat-card-upgrade-free-level-unreached': '尚未达到免费升级所需等级',
     'combat-card-upgrade-free-used': '该等级的免费升级已使用',
-    'combat-card-upgrade-none': '没有可升级的卡组副本',
+    'combat-card-upgrade-none': '没有可升级的牌',
     'combat-card-upgrade-invalid': '这张牌不能升级，请重选',
-    'combat-card-upgrade-copy-missing': '卡组里已没有这张副本',
+    'combat-card-upgrade-copy-missing': '卡组里已没有这张牌',
     'combat-card-draw-pending': '先从抽到的牌里选一张或放弃',
     'combat-card-draw-pool-empty': '本职业没有可抽的牌',
     'combat-card-draw-generation-failed': '抽卡生成失败，未扣积分或消耗免费额度',
@@ -130,7 +130,7 @@ const REASON_TEXT = Object.freeze({
     'combat-card-pick-unavailable': '当前无法选牌',
     'combat-card-pick-invalid': '候选已变化，请重试',
     'combat-card-pick-copy-limit': '这张牌已达同名上限',
-    'combat-relic-inscribe-unavailable': '没有待刻印的遗物',
+    'combat-relic-inscribe-unavailable': '没有待刻印的宝物',
     'combat-relic-inscribe-invalid': '这张牌不能刻印，请重选',
     'combat-relic-inscribe-copy-missing': '卡组里已没有这张牌',
     'combat-character-missing': '没有这个角色',
@@ -200,7 +200,7 @@ function rebuildHtml(v, d) {
     const busy = Boolean(v.pending) || v.generationForm?.loading === true;
     const inner = v.rebuild
         ? btn('rebuild-confirm', v.pending === 'rebuild' ? '生成中' : `确认重新生成 · ${REBUILD_COST} 积分`, { primary: true, disabled: busy }) + btn('rebuild-cancel', '取消', { disabled: busy })
-        : btn('rebuild-open', `重新生成基础卡组（消耗${REBUILD_COST}积分）`, { disabled: busy || (d.points || 0) < REBUILD_COST });
+        : btn('rebuild-open', `重新生成基础卡组（消耗 ${REBUILD_COST} 积分）`, { disabled: busy || (d.points || 0) < REBUILD_COST });
     return `<p class="igs-deck-help">重新生成只更换个人牌并重组起始卡组，保留当前职业牌；个人卡池不一定全部加入起始卡组。</p>${v.rebuild ? renderCombatGenerationForm(v.generationForm, Boolean(v.pending)) : ''}<div class="igs-deck-actions">${inner}</div>`;
 }
 
@@ -208,7 +208,7 @@ function rebuildHtml(v, d) {
 // 抽到后 3 张牌背面朝上并排（卡背纹样与呼吸光），点一张翻开（翻面爆光，颜色取稀有度），其余两张随后亮出并压暗；
 // 翻开后「加入卡组」收下这张，或「放弃（不退还）」；翻前也可放弃。
 const DRAW_BACK = '<span class="igs-deck-reveal-back igs-deck-draw-back" aria-hidden="true"><i class="igs-deck-draw-sigil"></i></span>';
-const drawFace = (c) => `<span class="igs-deck-reveal-face"><span class="igs-deck-reveal-tag">${esc([TRAIT_RARITY_LABELS[c.rarity] || '', c.cost === '' ? '' : `${c.cost}费`].filter(Boolean).join(' · '))}</span>`
+const drawFace = (c) => `<span class="igs-deck-reveal-face"><span class="igs-deck-reveal-tag">${esc([TRAIT_RARITY_LABELS[c.rarity] || '', c.cost === '' ? '' : `${c.cost} 费`].filter(Boolean).join(' · '))}</span>`
     + `<span class="igs-deck-reveal-name">${esc(c.name)}</span><span class="igs-deck-draw-text">${effectHtml(c)}</span></span>`;
 function drawOpenHtml(v, w) {
     const fresh = v.drawShown?.drawId === w.drawId && v.drawShown.fresh === true;
@@ -238,7 +238,7 @@ function drawHtml(v, d) {
     }
     if (v.readonly || !v.canDrawCard) return '';
     const free = v.draw ? Boolean(v.draw.free) : Boolean(d.freeDraws?.length);
-    const label = free ? `免费抽卡（剩 ${d.freeDraws.length} 次）` : `抽卡（消耗${CARD_DRAW_COST}积分）`;
+    const label = free ? `免费抽卡（剩 ${d.freeDraws.length} 次）` : `抽卡（消耗 ${CARD_DRAW_COST} 积分）`;
     const confirm = free ? '确认免费抽卡' : `确认抽卡 · ${CARD_DRAW_COST} 积分`;
     const inner = v.draw
         ? btn('draw-confirm', v.pending === 'card-draw' ? '生成中' : confirm, { primary: true, disabled: busy }) + btn('draw-cancel', '取消', { disabled: busy })
@@ -277,8 +277,8 @@ function classActionsHtml(v, d) {
         return `${renderCombatGenerationForm(v.generationForm, Boolean(v.pending))}<div class="igs-deck-actions">${btn('ascend-confirm', v.pending === 'ascend' ? '生成中' : `确认升阶 · ${next.cost} 积分`, { primary: true, disabled: busy })}${btn('ascend-cancel', '取消', { disabled: busy })}</div>`;
     }
     const acts = [];
-    if (v.canRespec) acts.push(btn('respec-open', `转职（消耗${RESPEC_COST}积分）`, { disabled: busy || (d.points || 0) < RESPEC_COST }));
-    if (v.canAscend && next) acts.push(btn('ascend-open', `职业升阶（需 Lv${next.level} · 消耗${next.cost}积分）`, { disabled: busy || (d.expLevel || 1) < next.level || (d.points || 0) < next.cost }));
+    if (v.canRespec) acts.push(btn('respec-open', `转职（消耗 ${RESPEC_COST} 积分）`, { disabled: busy || (d.points || 0) < RESPEC_COST }));
+    if (v.canAscend && next) acts.push(btn('ascend-open', `职业升阶（需 Lv${next.level} · 消耗 ${next.cost} 积分）`, { disabled: busy || (d.expLevel || 1) < next.level || (d.points || 0) < next.cost }));
     return acts.length ? `<div class="igs-deck-actions">${acts.join('')}</div>` : '';
 }
 
@@ -356,7 +356,7 @@ const bagRow = (rarity, head, acts) => `<li class="igs-deck-keepsake"${rarity ? 
 // 人物特性（只主角有）：特性槽（v4）逐槽列出保留着的固有特性（人物技能 / 个人被动）、抽到的特性、空槽与未解锁的槽；按稀有度标色，写名称、种类、效果与联动，来历放在名称提示里。
 // 下一个未解锁的槽给「解锁 · 价格」，积分不足置灰。主角不在战斗中时给「抽人物特性」，点后在原处确认或取消，积分不足置灰；
 // 装不下时抽到的新特性列在「新特性」，每个特性给「替换」（替换后会挤掉其他固有特性或主动超上限的置灰）、新特性给「放弃」，被替换或放弃的永久消失。
-const traitTags = (t) => [t.innate ? '固有' : '', t.kind === 'active' ? `主动 · ${t.cost}费` : ''].filter(Boolean);
+const traitTags = (t) => [t.innate ? '固有' : '', t.kind === 'active' ? `主动 · ${t.cost} 费` : ''].filter(Boolean);
 const traitHead = (t) => `<span class="igs-deck-name"${t.origin ? ` title="${esc(t.origin)}"` : ''}>${esc(t.name)}</span>`
     + `<span class="igs-deck-count">${esc([...traitTags(t), t.text, t.link ? TRAIT_LINK_LABELS[t.link] : ''].filter(Boolean).join(' · '))}</span>`;
 // 特性行：前面一个圆形首字头像（同角色名单的头像圆），名称与说明上下排在右侧。
@@ -385,7 +385,7 @@ function traitsHtml(v, d) {
     if (hero && !fresh && !v.readonly && v.canDrawTrait) {
         const inner = v.trait
             ? btn('trait-confirm', v.pending === 'trait' ? '生成中' : `确认抽取 · ${TRAIT_DRAW_COST} 积分`, { primary: true, disabled: busy }) + btn('trait-cancel', '取消', { disabled: busy })
-            : btn('trait-open', `抽人物特性（消耗${TRAIT_DRAW_COST}积分）`, { disabled: busy || (d.points || 0) < TRAIT_DRAW_COST });
+            : btn('trait-open', `抽人物特性（消耗 ${TRAIT_DRAW_COST} 积分）`, { disabled: busy || (d.points || 0) < TRAIT_DRAW_COST });
         parts.push(`<div class="igs-deck-actions">${inner}</div>`);
     }
     if (hero && d.relicInscribe?.length) parts.push(sealHtml(v, d));
@@ -394,7 +394,7 @@ function traitsHtml(v, d) {
 
 // 规则 v6 御印（只主角）：待刻的遗物刻印。「选定刻印」后在原处列出可刻副本（同名副本带序号），点一张显示刻印前后的费用与说明，再确认或取消；战斗进行中只列待刻项。
 const effectHtml = (card) => `${card.cost === 'X' ? '消耗全部能量，每点能量结算一次：' : ''}${cardTextHtml(card) || '暂无效果资料'}`;
-const faceLineHtml = (card) => `<span class="igs-deck-count">${card.cost === '' ? '' : `${esc(card.cost)}费 · `}${effectHtml(card)}</span>`;
+const faceLineHtml = (card) => `<span class="igs-deck-count">${card.cost === '' ? '' : `${esc(card.cost)} 费 · `}${effectHtml(card)}</span>`;
 
 function sealHtml(v, d) {
     const busy = v.readonly || Boolean(v.pending);

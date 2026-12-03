@@ -76,13 +76,13 @@ export const ORIGINAL_READER_TOOLBAR_BUTTONS = Object.freeze([
     // group 决定工具栏分隔：nav 翻页 / create 画图与素材 / view 画面 / system 系统。
     // 按钮可被用户重排、隐藏、固定，分隔由 applyToolbarState 按实际可见顺序标记，不写死在 DOM 里。
     // title 同时是悬停提示与读屏名称：用动词短语，一眼看懂做什么。
-    { id: 'first-turn', group: 'nav', title: '目录（续读、回第 0 层、跳到某楼、存档）', html: ORIGINAL_READER_ICONS.firstTurn },
-    { id: 'prev-turn', group: 'nav', title: '上一轮', html: ORIGINAL_READER_ICONS.prevTurn },
+    { id: 'first-turn', group: 'nav', title: '目录（楼层与存档）', html: ORIGINAL_READER_ICONS.firstTurn },
+    { id: 'prev-turn', group: 'nav', title: '上一楼', html: ORIGINAL_READER_ICONS.prevTurn },
     { id: 'first-page', group: 'nav', title: '第一页', html: ORIGINAL_READER_ICONS.firstPage },
     { id: 'prev', group: 'nav', title: '上一页', html: ORIGINAL_READER_ICONS.prev },
     { id: 'next', group: 'nav', title: '下一页', html: ORIGINAL_READER_ICONS.next },
     { id: 'last-page', group: 'nav', title: '最后一页', html: ORIGINAL_READER_ICONS.lastPage },
-    { id: 'next-turn', group: 'nav', title: '下一轮', html: ORIGINAL_READER_ICONS.nextTurn },
+    { id: 'next-turn', group: 'nav', title: '下一楼', html: ORIGINAL_READER_ICONS.nextTurn },
     { id: 'auto-play', group: 'nav', title: '自动播放', html: ORIGINAL_READER_ICONS.play },
     { id: 'tts-replay', group: 'nav', title: '重听这句', html: ORIGINAL_READER_ICONS.replay },
     { id: 'log-chain', group: 'nav', title: '连续播放：开', html: ORIGINAL_READER_ICONS.chainOn },
@@ -90,10 +90,10 @@ export const ORIGINAL_READER_TOOLBAR_BUTTONS = Object.freeze([
     { id: 'quick-save', group: 'nav', title: '快速存档', html: ORIGINAL_READER_ICONS.quickSave },
     { id: 'quick-load', group: 'nav', title: '快速读档', html: ORIGINAL_READER_ICONS.quickLoad },
     { id: 'regen', group: 'create', title: '绘制 CG', html: ORIGINAL_READER_ICONS.regen },
-    { id: 'reroll-cg', group: 'create', title: '重画这张（提示词不变，只重画当前这一张）', html: ORIGINAL_READER_ICONS.rerollCg },
-    { id: 'consistency-cg', group: 'create', title: '角色一致性重绘（预览后接受）', html: ORIGINAL_READER_ICONS.consistencyCg },
-    { id: 'clear-cg', group: 'create', title: '清扫当前 CG', html: ORIGINAL_READER_ICONS.clearCg },
-    { id: 'clear-floor-cg', group: 'create', title: '清扫本楼（删掉本楼全部 CG 和挂载点，不重新出图）', html: ORIGINAL_READER_ICONS.clearFloorCg },
+    { id: 'reroll-cg', group: 'create', title: '重画当前 CG', html: ORIGINAL_READER_ICONS.rerollCg },
+    { id: 'consistency-cg', group: 'create', title: '角色一致性重绘', html: ORIGINAL_READER_ICONS.consistencyCg },
+    { id: 'clear-cg', group: 'create', title: '删除当前 CG', html: ORIGINAL_READER_ICONS.clearCg },
+    { id: 'clear-floor-cg', group: 'create', title: '清空本楼 CG', html: ORIGINAL_READER_ICONS.clearFloorCg },
     { id: 'generate-assets', group: 'create', title: '补全立绘与背景', html: ORIGINAL_READER_ICONS.assets },
     { id: 'fill-item-images', group: 'create', title: '补全物品图', html: ITEM_CG_ICONS.fillItemImages },
     { id: 'cg-gallery', group: 'create', title: 'CG 库', html: ITEM_CG_ICONS.cgGallery },
@@ -107,7 +107,7 @@ export const ORIGINAL_READER_TOOLBAR_BUTTONS = Object.freeze([
     { id: 'sprite-edit', group: 'view', title: '调整立绘', html: ORIGINAL_READER_ICONS.spriteEdit },
     // 人物状态：只在卡牌战斗扩展开启时显示（applyToolbarState 按设置隐藏），打开与资料菜单「人物状态」项同一面板。
     { id: 'combat-status', group: 'view', title: '人物状态', html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>' },
-    { id: 'mini-games', group: 'view', title: '小游戏（立直麻将等，玩完回到当前楼）', html: ORIGINAL_READER_ICONS.games },
+    { id: 'mini-games', group: 'view', title: '小游戏（麻将、飞行棋等）', html: ORIGINAL_READER_ICONS.games },
     { id: 'rescan', group: 'system', title: '重新加载', html: ORIGINAL_READER_ICONS.rescan },
     { id: 'settings', group: 'system', title: '设置', html: ORIGINAL_READER_ICONS.settings },
 ]);
@@ -547,7 +547,7 @@ const ORIGINAL_READER_HTML = `
     </div>
     <div id="igs-settings" aria-hidden="true"></div>
     <div id="igs-bar-pinned"></div>
-    <button class="igs-icon-btn" data-act="toggle-bar" title="收起/展开工具栏" type="button">${ORIGINAL_READER_ICONS.toggleBar}</button>
+    <button class="igs-icon-btn" data-act="toggle-bar" title="展开/收起工具栏" type="button">${ORIGINAL_READER_ICONS.toggleBar}</button>
     <button class="igs-icon-btn" data-act="close" title="退出" type="button">${ORIGINAL_READER_ICONS.close}</button>
   </div>
 </div>

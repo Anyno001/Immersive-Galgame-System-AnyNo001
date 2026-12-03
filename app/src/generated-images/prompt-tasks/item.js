@@ -1,7 +1,5 @@
-import { SOURCE_RULE } from './common.js';
-
 export const ITEM_TASK = '为本轮清单物品制作独立静物图标。一项一图，物品是唯一主体，不绘制人物或穿着者。';
-export const ITEM_PLAN = [SOURCE_RULE,
+export const ITEM_PLAN = [
     '逐项识别物品类型、用途、材质、固有颜色、轮廓、结构与显著细节；服从来源，不把一个物品混入其他清单项目。用连贯英文表达可见物体，不写心理、剧情过程或人物动作。',
     '按 writingRequirements 与 userPrompts 写明本轮静物构图、镜头、尺寸、底色或透明底、质量与负面要求。tags 写完整画面，uc 写排除项，不输出画师。',
     '只输出 asset-plan，每项依次写 id: 本轮清单编号、tags: 完整英文静物画面、uc: 完整负面要求。编号逐字取 outputs.items，每项恰好一次，不增减或重编号；UC 可空但字段必须出现。',

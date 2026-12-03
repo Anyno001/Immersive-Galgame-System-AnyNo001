@@ -268,10 +268,10 @@ function applyStep(prev, step, s, approval) {
     const st = cloneForWrite(prev);
     const r = applyManual(st, rec.op, cx);
     if (r.ok) return finish(st, cx);
-    // 当前版本里这条操作不成立：丢弃副本，只在记录里写一行；切回原 swipe 时它会重新成立。
+    // 当前剧情分支里这条操作不成立：丢弃副本，只在记录里写一行；切回原 swipe 时它会重新成立。
     const st2 = cloneForWrite(prev);
     const cx2 = createCx({ turn: step.turn, floor: cx.floor, s, scale: cx.scale });
-    pushLog(st2, '操作已跳过：' + (r.text || r.reason), '⚠', cx2);
+    pushLog(st2, '操作已跳过：' + (r.text || '当前剧情分支不适用'), '⚠', cx2);
     return finish(st2, cx2, [{ opId: rec.id, reason: r.reason, text: r.text || '' }]);
 }
 

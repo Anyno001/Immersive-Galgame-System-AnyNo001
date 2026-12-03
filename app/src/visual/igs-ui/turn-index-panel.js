@@ -324,7 +324,7 @@ export function createTurnIndexPanel(doc, options = {}) {
         const autoOk = lines.length > 0 && options.ttsOn?.() === true && Boolean(options.speak);
         const autoBtn = lines.length
             ? `<button type="button" class="igs-rp-btn is-quiet" data-ti-act="auto-read" data-ti-auto aria-pressed="${autoRead.running}"${autoOk || autoRead.running ? '' : ' disabled title="未开启朗读"'}>${autoRead.running ? '停止' : '自动朗读'}</button>` : '';
-        const actions = `<div class="igs-ti-detail-actions"><button type="button" class="igs-rp-btn" data-ti-act="floor" data-ti-value="${selectedId}">阅读</button><button type="button" class="igs-rp-btn is-quiet" data-ti-act="floor-rewind" data-ti-value="${selectedId}">重来</button>${autoBtn}${resumeHere}</div>`;
+        const actions = `<div class="igs-ti-detail-actions"><button type="button" class="igs-rp-btn" data-ti-act="floor" data-ti-value="${selectedId}">阅读</button><button type="button" class="igs-rp-btn is-quiet" data-ti-act="floor-rewind" data-ti-value="${selectedId}">从此分支</button>${autoBtn}${resumeHere}</div>`;
         let body;
         let sizer = '';
         if (lines.length) {
@@ -349,8 +349,8 @@ export function createTurnIndexPanel(doc, options = {}) {
         const unread = nextUnreadId();
         const quick = `<div class="igs-ti-quick" role="group" aria-label="快速跳转">`
             + `<button type="button" class="igs-rp-chip" data-ti-act="resume" ${last ? '' : 'disabled'}>续读</button>`
-            + `<button type="button" class="igs-rp-chip" data-ti-act="first" ${ids.length ? '' : 'disabled'}>第 0 层</button>`
-            + `<button type="button" class="igs-rp-chip" data-ti-act="unread" ${unread != null ? '' : 'disabled'}>最远未读</button>`
+            + `<button type="button" class="igs-rp-chip" data-ti-act="first" ${ids.length ? '' : 'disabled'}>第 0 楼</button>`
+            + `<button type="button" class="igs-rp-chip" data-ti-act="unread" ${unread != null ? '' : 'disabled'}>跳到未读</button>`
             + `<button type="button" class="igs-rp-chip" data-ti-act="latest" ${ids.length ? '' : 'disabled'}>最新</button></div>`;
         const goto = `<div class="igs-ti-tools"><form class="igs-rp-search igs-ti-goto" data-ti-goto>${RECORD_ICONS.search}<input type="number" inputmode="numeric" min="0" placeholder="输入楼号，回车跳转" aria-label="输入楼号跳转"></form>`
             + `${selectHtml('group', '楼层分组', `<span>${escapeHtml((GROUPS.find(([key]) => key === prefs.group) || GROUPS[0])[1])}</span><i aria-hidden="true">▾</i>`, GROUPS, prefs.group)}</div>`;
@@ -378,7 +378,7 @@ export function createTurnIndexPanel(doc, options = {}) {
         if (selectedSlot && !entries.some((slot) => slot.key === selectedSlot)) selectedSlot = '';
         const tools = `<div class="igs-ti-quick" role="group" aria-label="存档">`
             + `<button type="button" class="igs-rp-chip" data-ti-act="quick-save">快速存档</button>`
-            + `<button type="button" class="igs-rp-chip" data-ti-act="slot-new" ${slots.length >= READING_SLOT_LIMIT ? 'disabled' : ''}>存到新档位<small>${slots.length}/${READING_SLOT_LIMIT}</small></button></div>`;
+            + `<button type="button" class="igs-rp-chip" data-ti-act="slot-new" ${slots.length >= READING_SLOT_LIMIT ? 'disabled' : ''}>新建存档<small>${slots.length}/${READING_SLOT_LIMIT}</small></button></div>`;
         const list = entries.length
             ? `<ol class="igs-ti-slots" aria-label="存档列表">${entries.map((slot) => `<li><button type="button" data-ti-act="slot-select" data-ti-value="${escapeHtml(slot.key)}"${slot.key === selectedSlot ? ' aria-current="true"' : ''}>`
                 + `${slotThumb(slot, 'igs-ti-slot-thumb')}<span class="igs-ti-slot-copy"><strong>${escapeHtml(slot.name || positionLabel(slot))}</strong><small>${escapeHtml(positionLabel(slot))} · ${formatTime(slot.at)}</small></span></button></li>`).join('')}</ol>`
@@ -386,15 +386,15 @@ export function createTurnIndexPanel(doc, options = {}) {
         const chosen = entries.find((slot) => slot.key === selectedSlot);
         let detail;
         if (!chosen) {
-            detail = `<div class="igs-ti-detail igs-ti-empty-pane"><span aria-hidden="true">${RECORD_ICONS.book}</span><p>${entries.length ? '选择一个存档查看' : '读到想留的地方，点「快速存档」或「存到新档位」'}</p></div>`;
+            detail = `<div class="igs-ti-detail igs-ti-empty-pane"><span aria-hidden="true">${RECORD_ICONS.book}</span><p>${entries.length ? '选择一个存档查看' : '读到想留的地方，点「快速存档」或「新建存档」'}</p></div>`;
         } else {
             const meta = [positionLabel(chosen), chosen.place, formatTime(chosen.at)].filter(Boolean).map(escapeHtml).join('<i aria-hidden="true">·</i>');
             const manage = chosen.isQuick ? '' : `<button type="button" class="igs-rp-chip" data-ti-act="slot-rename" data-ti-value="${escapeHtml(chosen.key)}">改名</button>`
-                + `<button type="button" class="igs-rp-chip" data-ti-act="slot-over" data-ti-value="${escapeHtml(chosen.key)}">用当前位置覆盖</button>`
+                + `<button type="button" class="igs-rp-chip" data-ti-act="slot-over" data-ti-value="${escapeHtml(chosen.key)}">覆盖此档</button>`
                 + `<button type="button" class="igs-rp-chip is-danger" data-ti-act="slot-delete" data-ti-value="${escapeHtml(chosen.key)}">删除</button>`;
             detail = `<article class="igs-ti-detail">${chosen.thumb ? slotThumb(chosen, 'igs-ti-detail-thumb') : ''}<p class="igs-ti-meta">${meta}</p><h3>${escapeHtml(chosen.name || positionLabel(chosen))}</h3>`
                 + (chosen.head ? `<p class="igs-ti-body">${escapeHtml(chosen.head)}</p>` : '')
-                + `<div class="igs-ti-detail-actions"><button type="button" class="igs-rp-btn" data-ti-act="${chosen.isQuick ? 'quick-load' : 'slot-load'}" data-ti-value="${escapeHtml(chosen.key)}">阅读</button><button type="button" class="igs-rp-btn is-quiet" data-ti-act="slot-rewind" data-ti-value="${escapeHtml(chosen.key)}">重来</button>${manage}</div></article>`;
+                + `<div class="igs-ti-detail-actions"><button type="button" class="igs-rp-btn" data-ti-act="${chosen.isQuick ? 'quick-load' : 'slot-load'}" data-ti-value="${escapeHtml(chosen.key)}">阅读</button><button type="button" class="igs-rp-btn is-quiet" data-ti-act="slot-rewind" data-ti-value="${escapeHtml(chosen.key)}">从此分支</button>${manage}</div></article>`;
         }
         return `<div class="igs-ti-layout"><aside class="igs-ti-side">${tools}${noticeHtml()}${list}</aside>${detail}</div>`;
     }
@@ -707,14 +707,14 @@ export function createTurnIndexPanel(doc, options = {}) {
             const slot = act === 'slot-rewind' ? (value === 'quick' ? progress.getQuick() : progress.listSlots().find((item) => item.key === value)) : null;
             const pos = slot || (act === 'floor-rewind' && Number.isInteger(Number(value)) ? { id: Number(value), page: 0, head: '', hash: '' } : null);
             if (!pos || !options.onRewind) return null;
-            if (options.confirm && !(await options.confirm('从这里开一个新分支继续写？这一楼之后的剧情不会带过去，原聊天完整保留。', { okLabel: '重来', cancelLabel: '取消' }))) return null;
+            if (options.confirm && !(await options.confirm('从这里开一个新分支继续写？这一楼之后的剧情不会带过去，原聊天完整保留。', { okLabel: '从此分支', cancelLabel: '取消' }))) return null;
             let result = await options.onRewind(pos);
             if (result && !result.ok && result.canUseCurrent && options.confirm) {
-                const useCurrent = await options.confirm('存档之后，这一楼换过版本，无法还原成存档时的样子。要改用现在这一版开新分支吗？原聊天不会改动。', { okLabel: '当前版本', cancelLabel: '取消' });
+                const useCurrent = await options.confirm('存档之后，这一楼已切换过版本，无法还原成存档时的样子。要改用当前版本创建新分支吗？原聊天会完整保留。', { okLabel: '当前版本', cancelLabel: '取消' });
                 if (useCurrent) result = await options.onRewind({ ...pos, useCurrentSwipe: true });
             }
             if (result && result.ok) { close(); return result; }
-            notice = (result && result.text) || '没有成功，未做任何修改';
+            notice = (result && result.text) || '创建分支失败';
             render();
             return result || null;
         }

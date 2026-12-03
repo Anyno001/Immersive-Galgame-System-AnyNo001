@@ -155,15 +155,15 @@ function e2aTags(state, api) {
             const stress = sumMove(tagMoves(ctx, name, 'stress', true));
             if (stress) next = moveStress(next, name, -stress, '无神论者', ctx.changes, 'trait');
         }
-        // 女王：主角被迫、被支配那一楼其在场为顺从，好感小升；主角拒绝其为违逆，芥蒂小升。
-        // 合成「女王様」（仅 NSFW）：顺从那一楼其欲望上升一大档；违逆改为欲望小升、不记芥蒂。
+        // 女王：主角被迫、被支配当回合其在场为顺从，好感小升；主角拒绝其为违逆，芥蒂小升。
+        // 合成「女王大人」（仅 NSFW，兼容旧存档键 combo:女王様）：顺从当回合其欲望上升一大档；违逆改为欲望小升、不记芥蒂。
         if (!hero && has(name, '女王')) {
-            const queen = has(name, 'combo:女王様');
+            const queen = has(name, 'combo:女王大人') || has(name, 'combo:女王様');
             if (near && forcedUp) {
                 next = bumpDim(api, next, name, '好感', FAVOR_SMALL, '女王');
-                if (queen) next = bumpDim(api, next, name, '欲望', DESIRE_BIG, '女王様');
+                if (queen) next = bumpDim(api, next, name, '欲望', DESIRE_BIG, '女王大人');
             }
-            if (reviewed(name, '拒绝')) next = queen ? bumpDim(api, next, name, '欲望', DESIRE_SMALL, '女王様') : bumpDim(api, next, name, '芥蒂', hookGrudge(ctx, name, '拒绝', GRUDGE_SMALL), '女王');
+            if (reviewed(name, '拒绝')) next = queen ? bumpDim(api, next, name, '欲望', DESIRE_SMALL, '女王大人') : bumpDim(api, next, name, '芥蒂', hookGrudge(ctx, name, '拒绝', GRUDGE_SMALL), '女王');
         }
         // 御姐：主角压力上升「大」及以上那一楼其在场，主角压力额外小降（照顾）。
         if (!hero && near && bigStress && has(name, '御姐')) next = moveStress(next, HERO, -STRESS_SMALL, '御姐', ctx.changes, 'trait');

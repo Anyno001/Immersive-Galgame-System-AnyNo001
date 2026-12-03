@@ -111,7 +111,7 @@ export function ensureImageEmptyPlaceholder(container, text = '图片未生成',
         return;
     }
     const busy = retry.busy === true;
-    const label = busy ? '正在重画…' : '点一下重画';
+    const label = busy ? '正在重画…' : '点击重画';
     const reason = busy ? '' : String(retry.reason || '').trim();
     const signature = `${label}|${reason}`;
     wrapper.setAttribute('data-retry', '1');

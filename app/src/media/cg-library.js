@@ -19,28 +19,28 @@ const SYNC_BATCH = 20;
 const DISPLAY_URL_RE = /^(?:data:image\/|https?:\/\/|blob:)/i;
 
 const REASON_TEXT = {
-    'index-timeout': '目录库 8 秒没有响应',
-    'index-error': '目录库打不开',
-    'index-unavailable': '目录库不可用',
-    'keys-timeout': '插图库 15 秒没有返回编号',
-    'keys-error': '插图库打不开',
-    'photos-timeout': '相册库 15 秒没有返回编号',
-    'photos-error': '相册库打不开',
-    'marks-timeout': '收藏 / 隐藏记录读取超时',
+    'index-timeout': 'CG 图鉴目录响应超时（8 秒）',
+    'index-error': '无法打开 CG 图鉴目录',
+    'index-unavailable': 'CG 图鉴目录暂不可用',
+    'keys-timeout': '插图列表响应超时（15 秒）',
+    'keys-error': '无法读取插图列表',
+    'photos-timeout': '相册列表响应超时（15 秒）',
+    'photos-error': '无法读取相册列表',
+    'marks-timeout': '收藏与隐藏记录读取超时',
     'batch-timeout': '读取插图记录超时',
-    'batch-error': '读取插图记录出错',
-    'full-timeout': '原图读取超时（网络慢或酒馆没响应）',
+    'batch-error': '读取插图记录失败',
+    'full-timeout': '原图读取超时（网络较慢或酒馆未响应）',
     'thumb-timeout': '缩略图生成超时',
     'thumb-failed': '缩略图生成失败',
-    'file-unreadable': '图片文件读不到（酒馆文件夹里可能已删除，或网络不通）',
-    missing: '这张图的记录已经不在了',
+    'file-unreadable': '无法读取图片文件（酒馆目录中可能已删除，或网络连接异常）',
+    missing: '这张图片的记录已不存在',
     'write-timeout': '保存超时',
-    'store-unavailable': 'CG 库不可用',
-    'download-unavailable': '当前环境不支持下载',
+    'store-unavailable': 'CG 图鉴暂不可用',
+    'download-unavailable': '当前环境不支持下载图片',
 };
 
 export function cgReasonText(reason) {
-    return REASON_TEXT[reason] || '读取出错';
+    return REASON_TEXT[reason] || '读取失败，请稍后重试';
 }
 
 const reasonOf = (error, fallback) => (error && typeof error.code === 'string' ? error.code : fallback);

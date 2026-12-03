@@ -123,14 +123,22 @@ export function buildPersonaPrompt({ name, entries }, { rules = 'riichi', keep =
     }).join('\n');
     const others = [...new Set((cast || []).map((one) => String(one || '').trim()).filter((one) => one && one !== name && one !== '你'))];
     const styles = STYLE_IDS.map((id) => `- ${id} ${MAHJONG_STYLES[id].label}：${MAHJONG_STYLES[id].blurb}`).join('\n');
+    const chengdu = r === 'chengdu';
+    const dealInWord = chengdu ? '点炮' : '放铳';
+    const exampleAdjust = chengdu
+        ? { push: 0, call: 0, speed: 0, skill: 0, tilt: 0, talk: 0 }
+        : { push: 0, call: 0, dama: 0, speed: 0, skill: 0, tilt: 0, talk: 0 };
     const example = keep
         ? { address: { 你: '她对玩家的称呼' }, lines: EXAMPLE_LINES[r] }
-        : { style: 'attack', adjust: { push: 0, call: 0, dama: 0, speed: 0, skill: 0, tilt: 0, talk: 0 }, summary: '一句话说明她为什么这样打', address: { 你: '她对玩家的称呼' }, lines: EXAMPLE_LINES[r] };
+        : { style: 'attack', adjust: exampleAdjust, summary: '一句话说明她为什么这样打', address: { 你: '她对玩家的称呼' }, lines: EXAMPLE_LINES[r] };
+    const adjustLine = chengdu
+        ? '打法之外可以微调（每项 -0.3 到 0.3，不调写 0）：push 进攻欲（正数更敢推、少弃和），call 碰杠欲，speed 求快还是做大（正数求快），skill 牌技（对麻将不熟就调低），tilt 输了之后的反应（正数越输越冲，负数越输越怂），talk 话多话少（正数在碰杠、看别人胡牌时更爱插嘴）。'
+        : '打法之外可以微调（每项 -0.3 到 0.3，不调写 0）：push 进攻欲（正数更敢推、少弃和），call 鸣牌欲，dama 默听倾向，speed 求快还是做大（正数求快），skill 牌技（对麻将不熟就调低），tilt 输了之后的反应（正数越输越冲，负数越输越怂），talk 话多话少（正数在碰杠、看别人和牌时更爱插嘴）。';
     const styleBlock = keep
         ? `她的打法已经定了：${(MAHJONG_STYLES[keep.style] || MAHJONG_STYLES.steady).label}（${keep.summary || (MAHJONG_STYLES[keep.style] || MAHJONG_STYLES.steady).blurb}）。这次只写台词，不要改打法。`
         : [
             `先给她定打法（style 只能填下面的英文 id）：\n${styles}`,
-            '打法之外可以微调（每项 -0.3 到 0.3，不调写 0）：push 进攻欲（正数更敢推、少弃和），call 鸣牌欲，dama 默听倾向（只在立直麻将里生效），speed 求快还是做大（正数求快），skill 牌技（对麻将不熟就调低），tilt 输了之后的反应（正数越输越冲，负数越输越怂），talk 话多话少（正数在碰杠、看别人和牌时更爱插嘴）。',
+            adjustLine,
         ].join('\n');
     return {
         system: [
@@ -146,17 +154,17 @@ export function buildPersonaPrompt({ name, entries }, { rules = 'riichi', keep =
                 '台词要求：',
                 '1. 每个键写 2 句，标 ★ 的特殊牌型写 1 到 2 句。每句不超过 22 个字，只写她说出口的话，不写动作、旁白、括号和表情符号。',
                 '2. 两句换个角度：一句冲着人说（挑衅、撒娇、安慰、抱怨、调情都行），一句是自言自语或漏出来的真心话。',
-                '3. 必须是只有她才会这么说的话。换个角色说也成立的句子不要写，比如「我胡了」「放铳了」「运气真好」。也不要每句都报牌名、念规则。',
-                '4. 局势要从话里听得出来，而且按她的性格反应：领先时是从容、得意还是不安，落后时是不甘、硬撑还是想哭；同样是放铳，好强的人嘴硬，胆小的人慌，傲娇找借口，腹黑记仇。',
-                '5. 和玩家的关系要体现出来：被玩家点炮、胡了玩家的牌、输给玩家时，话要带着她和玩家之间的感情和称呼。',
+                `3. 必须是只有她才会这么说的话。换个角色说也成立的句子不要写，比如「我胡了」「${dealInWord}了」「运气真好」。也不要每句都报牌名、念规则。`,
+                `4. 局势要从话里听得出来，而且按她的性格反应：领先时是从容、得意还是不安，落后时是不甘、硬撑还是想哭；同样是${dealInWord}，好强的人嘴硬，胆小的人慌，傲娇找借口，腹黑记仇。`,
+                `5. 和玩家的关系要体现出来：被玩家${dealInWord}、胡了玩家的牌、输给玩家时，话要带着她和玩家之间的感情和称呼。`,
                 '6. 占位符会在说话时换成实际内容：{对方} 是这件事里的另一方（是玩家时换成她对玩家的称呼），{牌} 是相关的那张牌，{番} 是番数，{点} 是点数。每个键后面写了能用哪些，没写的不要用。叫对方一律写 {对方}，不要写死名字。',
-                `7. 可以在句首加一个表情标签，只能从 ${VOICE_MOODS.join(' ')} 里选，例如「[害羞]才、才不是运气好呢」。不加就用默认表情。`,
+                `7. 可以在句首加一个表情标签，只能从 ${VOICE_MOODS.join(' ')} 里选，例如「[喜悦]手气来了挡都挡不住」。不加就用默认表情。`,
                 `8. address 写她怎么称呼玩家（键写「你」）${others.length ? `，以及资料里和她有关系的这些人：${others.join('、')}` : ''}。资料没写就按关系推断，完全不认识的不写。`,
             ].join('\n'),
             [
-                '示例（虚构的傲娇大小姐，只看写法，不要照抄）：',
-                '差：「我胡了。」「放铳了，可惜。」——谁都能说。',
-                '好：win.ron「[喜悦]哼，{对方}的牌本小姐收下了」「早说过你赢不了我的」；dealIn「这、这种程度才不痛呢！」「[愤怒]{对方}给我记住！」',
+                '示例（虚构的毒舌前辈，只看写法，不要照抄）：',
+                `差：「我胡了。」「${dealInWord}了，可惜。」——换谁都能说。`,
+                '好：win.ron「[喜悦]多谢{对方}送的这张大礼」「这一巡的牌感果然没骗我」；dealIn「[惊讶]啧，算漏了{对方}这一手」「大意了，下局得收着点打」',
             ].join('\n'),
             `键（lines 里每个都要写）：\n${keys}`,
             `输出格式：\n${JSON.stringify(example)}`,
@@ -270,12 +278,12 @@ export function createPersonaStore({ storage = null, service = null } = {}) {
         const reply = await Promise.resolve(svc.ask(buildPersonaPrompt(item, { rules, keep: item.keep, cast }))).catch(() => null);
         const parsed = reply && reply.ok ? parsePersonaReply(reply.text, item.name, { rules, keep: item.keep }) : null;
         if (!parsed) {
-            fallback(item.name, rules, reply && reply.ok ? '副 API 的回复没读懂，先用打法自带的台词' : '副 API 请求失败，先用打法自带的台词');
+            fallback(item.name, rules, reply && reply.ok ? '备用模型的回复没读懂，先用打法自带的台词' : '备用模型请求失败，先用打法自带的台词');
         } else {
             const persona = keep(item.name, parsed, item.key);
             if (item.force) delete data.user[item.name];
             const enough = voiceCount(persona, rules) >= VOICE_ENOUGH;
-            settle(item.name, rules, 'ai', persona, enough ? '' : '副 API 写回的台词太少，缺的先用打法自带的', !enough);
+            settle(item.name, rules, 'ai', persona, enough ? '' : '备用模型写回的台词太少，缺的先用打法自带的', !enough);
             write();
         }
         flight.delete(`${item.name}\n${rules}`);
@@ -376,7 +384,7 @@ export function createPersonaStore({ storage = null, service = null } = {}) {
             let status = { ok: false, reason: 'unavailable' };
             try { status = svc && typeof svc.status === 'function' ? (svc.status() || status) : status; } catch (error) { /* 当作不可用 */ }
             if (!status.ok || typeof svc.ask !== 'function') {
-                const note = status.reason === 'busy' ? '正文还在写，先用打法自带的台词，下次再读世界书' : '副 API 不可用，先用打法自带的台词';
+                const note = status.reason === 'busy' ? '正文还在写，先用打法自带的台词，下次再读世界书' : '备用模型不可用，先用打法自带的台词';
                 for (const { name } of ask) {
                     fallback(name, r, note);
                     flight.delete(`${name}\n${r}`);

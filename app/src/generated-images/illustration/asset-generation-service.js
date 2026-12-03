@@ -675,7 +675,7 @@ export function createAssetGenerationService(deps) {
         let written;
         try {
             written = await writePrompt({ signal: s.taskSignal,
-                description: buildDbgenBackgroundBatchDescription(needs),
+                description: buildDbgenBackgroundBatchDescription(needs, { captionSlots: builtin }),
                 imagePromptTask: 'background',
                 messageId: floor.messageId,
                 ...(builtin && {
@@ -881,7 +881,7 @@ export function createAssetGenerationService(deps) {
                     ...(autoSpriteOutfitNames.length && { autoSpriteOutfitNames }),
                     description: creature ? creatureSpriteBatchDescription(batch.map(item => ({ name: item.need.name, profile: item.need.dna.creature })))
                         : template ? '整理本轮角色的三景别纯 TAG 外貌、独立性格与指定衣装 DNA。每份第一行必须是 slotid: 本轮实际槽号，第二行是 character: 规范角色键，单人单份也不能省略图头。首次身份候选在明确设定内协调补全普通外貌，新衣装缺说明时逐件用准确英文 TAG 表达颜色、材质与款式，无法准确表达的细节省略；已有资料逐字保留。三景别只写稳定身体外貌，不夹带衣装、灰尘、临时伤势、表情或姿态；衣装独立交付。可选身份 UC 只写实际英文排除标签，无额外项则省略或留空，不写默认值或沿用说明。只交资料字段，不生成构图、动作、场景或完整绘图提示词。\n' + DNA_WEIGHT_RULE
-                        : buildDbgenSpriteBatchDescription(batch.map((item) => item.need), { transparent, template, includeDna: !externalSource(s.taskSignal), scheme: s.promptScheme }),
+                        : buildDbgenSpriteBatchDescription(batch.map((item) => item.need), { transparent, template, includeDna: !externalSource(s.taskSignal), captionSlots: builtin, scheme: s.promptScheme }),
                     messageId: floor.messageId,
                     ...(builtin && { numberedText, previousText,
                         ...(lore !== undefined && { lore }),
@@ -1107,7 +1107,7 @@ export function createAssetGenerationService(deps) {
             }
         }
         if (lost.size) {
-            report('warn', `第 ${messageId} 楼有 ${lost.size} 张已登记素材的图片找不到了，已跳过失效槽并重新检查兜底`);
+            report('warn', `第 ${messageId} 楼有 ${lost.size} 张已登记素材的图片已丢失，已跳过并重新检查补全`);
         }
         const variantNeeds = backgroundNeeds.filter((need) => need.variantOf);
         const needs = [...spriteNeeds, ...backgroundNeeds.filter((need) => !need.variantOf)];
@@ -1208,11 +1208,11 @@ export function createAssetGenerationService(deps) {
         if (needs.length && (backend.ownPrompts || builtinTemplates)) {
             // 内置人物任务复用模板批处理，不先写一轮旧内容词再补身份。
             report('info', builtinTemplates
-                ? `第 ${messageId} 楼缺少 ${needs.length} 项素材，正在使用内置写词链…`
+                ? `第 ${messageId} 楼缺少 ${needs.length} 项素材，正在生成提示词…`
                 : `第 ${messageId} 楼缺少 ${needs.length} 项素材，正在交给数据库生图插件…`);
             plan = { ok: true, items: needs.map((need) => ({ need, tags: '' })) };
         } else if (needs.length) {
-            report('info', `第 ${messageId} 楼缺少 ${needs.length} 项素材，正在请求副 LLM…`);
+            report('info', `第 ${messageId} 楼缺少 ${needs.length} 项素材，正在请求备用模型…`);
             try {
                 const previousText = messageHost.readPreviousAiTexts(messageId, s.auto.llm.contextFloors)
                     .map(toReadableText).join('\n');
@@ -1244,12 +1244,12 @@ export function createAssetGenerationService(deps) {
                     parse: (reply) => parseAssetPlan(reply, needs),
                 }, s.auto.llm);
             } catch (error) {
-                plan = { ok: false, error: '副 LLM 规划失败' };
+                plan = { ok: false, error: '备用模型规划失败' };
             }
         }
         if (!plan.ok && !plan.stopGeneration) {
             const items = buildDictionaryAssetItems(needs);
-            report('warn', `第 ${messageId} 楼素材规划失败：${plan.error}${items.length ? '，改用内置词典兜底' : ''}`);
+            report('warn', `第 ${messageId} 楼素材规划失败：${plan.error}${items.length ? '，已改用内置场景词典补全' : ''}`);
             if (items.length) plan = { ok: true, items, fromDictionary: true };
         }
         if (!plan.ok) {
@@ -1802,7 +1802,7 @@ export function createAssetGenerationService(deps) {
             const failure = saved.saveError ? { ...saved, error: saved.error || saved.saveError } : saved;
             const quota = isQuotaError(saved.saveError) || /quota|存储.*满|空间不足/i.test(recoveryFailureText(failure));
             return { mood, ok: false, reason: cancelled ? 'cancelled' : 'image-save-failed', stopGeneration: true, recoveryStopped: true,
-                error: cancelled ? '已停止' : quota ? IMAGE_STORAGE_FULL_MESSAGE : `图片没存上：${recoveryFailureText(failure)}`,
+                error: cancelled ? '已停止' : quota ? IMAGE_STORAGE_FULL_MESSAGE : `图片保存失败：${recoveryFailureText(failure)}`,
                 prompt, caption: protocol?.caption || upright,
                 ...characterPromptRecovery(templateInput), ...(exact && { edited: true }),
                 ...(characterMeta !== undefined && { characterMeta }) };
@@ -2014,11 +2014,11 @@ export function createAssetGenerationService(deps) {
                 painted = await emotionPaint({ prompt: tags ? `${emotion};;${tags}` : emotion,
                     width: flat.width, height: flat.height, imageBase64: flat.base64,
                     ...(signal && { signal }), ...(shouldStart && { shouldStart }) });
-            } catch (error) { painted = { ok: false, error: (error && error.message) || '导演工具表情失败' }; }
+            } catch (error) { painted = { ok: false, error: (error && error.message) || '导演工具生成表情失败' }; }
             if (stopped()) painted = { ok: false, reason: 'stale-target', error: '目标已变化，未接收迟到图片' };
             if (!painted?.ok || !painted.dataUrl) {
                 if (painted?.stopGeneration) halted = true;
-                items.push({ mood, ok: false, error: painted?.error || '导演工具表情失败',
+                items.push({ mood, ok: false, error: painted?.error || '导演工具生成表情失败',
                     ...(painted?.reason && { reason: painted.reason }), ...(painted?.stopGeneration && { stopGeneration: true }) });
                 continue;
             }
@@ -2039,7 +2039,7 @@ export function createAssetGenerationService(deps) {
                 const quota = isQuotaError(saved.saveError) || /quota|存储.*满|空间不足/i.test(recoveryFailureText(failure));
                 halted = true;
                 items.push({ mood, ok: false, reason: saved.cancelled === true ? 'cancelled' : 'image-save-failed', stopGeneration: true,
-                    error: saved.cancelled === true ? '已停止' : quota ? IMAGE_STORAGE_FULL_MESSAGE : `图片没存上：${recoveryFailureText(failure)}` });
+                    error: saved.cancelled === true ? '已停止' : quota ? IMAGE_STORAGE_FULL_MESSAGE : `图片保存失败：${recoveryFailureText(failure)}` });
                 continue;
             }
             rememberImage(imageId, image.dataUrl);
@@ -2133,7 +2133,7 @@ export function createAssetGenerationService(deps) {
                 const face = mergePromptTags(`${emotion} expression`, extra);
                 const rest = mergePromptTags(dnaFace, String(note || '').trim(), FACE_PRESERVE_TAGS);
                 const prompt = [`1.3::${face}::`, eyes && `1.25::${eyes}::`, rest].filter(Boolean).join(', ');
-                const sentTitle = `脸部重绘发出去（${name}·${mood}）：模型 ${editModel}，强度 ${strength}`;
+                const sentTitle = `已发起脸部重绘（${name}·${mood}）：模型 ${editModel}，强度 ${strength}`;
                 const sentParts = Math.max(1, Math.ceil(prompt.length / 520));
                 for (let k = 0; k < sentParts; k += 1) {
                     report('info', `${sentParts === 1 ? sentTitle : `${sentTitle} ${k + 1}/${sentParts}`}
@@ -2174,7 +2174,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
                 const quota = isQuotaError(saved.saveError) || /quota|存储.*满|空间不足/i.test(recoveryFailureText(failure));
                 halted = true;
                 items.push({ mood, ok: false, reason: saved.cancelled === true ? 'cancelled' : 'image-save-failed', stopGeneration: true,
-                    error: saved.cancelled === true ? '已停止' : quota ? IMAGE_STORAGE_FULL_MESSAGE : `图片没存上：${recoveryFailureText(failure)}` });
+                    error: saved.cancelled === true ? '已停止' : quota ? IMAGE_STORAGE_FULL_MESSAGE : `图片保存失败：${recoveryFailureText(failure)}` });
                 continue;
             }
             rememberImage(imageId, image.dataUrl);
@@ -2457,7 +2457,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
             return { ok: false, error: '当前图像来源不能出表情差分' };
         }
         if (!usesCharacterTemplates(taskBackend(signal), dna)) {
-            return { ok: false, error: '非人角色的姿态差分需要内置写词链，当前图像来源暂不支持' };
+            return { ok: false, error: '非人角色的姿态差分仅支持内置 NAI 生图，当前图像来源暂不支持' };
         }
         const tiers = creatureMoodLabels(profile);
         const requested = (Array.isArray(moods) ? moods : []).filter(Boolean);
@@ -2701,7 +2701,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
         reportExpressionProgress(onProgress, { phase: 'write', done: 0, total: 1, mood: '头像' });
         let written;
         try {
-            written = await writePrompt({ signal, imagePromptTask: 'avatar', description: buildCharacterAvatarDescription(who, dna, { includeDna: !externalSource(signal) }),
+            written = await writePrompt({ signal, imagePromptTask: 'avatar', description: buildCharacterAvatarDescription(who, dna, { includeDna: !externalSource(signal), captionSlots: !externalSource(signal) && typeof llm?.prepareImagePrompt === 'function' }),
                 characterContext: singleCharacterContext(who, dna, undefined, readSettings(signal).sceneAssets),
                 ...(signal && { signal }), ...(shouldStart && { shouldStart }) });
         } catch (error) {
@@ -2829,7 +2829,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
         reportExpressionProgress(onProgress, { phase: 'write', done: 0, total: 1, mood: '平和' });
         let written;
         try {
-            written = await writePrompt({ signal, imagePromptTask: 'sprite', description: buildCharacterSpriteDescription(who, paintDna, { nude: nude === true, note, transparent: spriteTransparent(readSettings(signal)), includeDna: !externalSource(signal), scheme: schemeFor(signal) }),
+            written = await writePrompt({ signal, imagePromptTask: 'sprite', description: buildCharacterSpriteDescription(who, paintDna, { nude: nude === true, note, transparent: spriteTransparent(readSettings(signal)), includeDna: !externalSource(signal), captionSlots: !externalSource(signal) && typeof llm?.prepareImagePrompt === 'function', scheme: schemeFor(signal) }),
                 characterContext: singleCharacterContext(who, dna, nude ? { nude: true } : undefined, readSettings(signal).sceneAssets),
                 ...(signal && { signal }), ...(shouldStart && { shouldStart }),
             });
@@ -2904,7 +2904,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
                     ...(shouldStart && { shouldStart }),
                     ...(messageId !== undefined && { messageId }) });
             } else written = await writePrompt({ signal, imagePromptTask: 'wardrobe',
-                description: buildWardrobeClothingDescription(name, clothes, { nsfwBoost, note }),
+                description: buildWardrobeClothingDescription(name, clothes, { nsfwBoost, note, captionSlots: builtin }),
                 ...(builtin && { outputs: { purpose: 'outfit-dna', slotIds: [1] },
                     ...(sourceText !== undefined && { numberedText: toReadableText(sourceText) }) }),
                 ...(shouldStart && { shouldStart }),
@@ -2957,7 +2957,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
         catch { return { ok: false, reason: 'PROMPT_PROVENANCE_INVALID', error: '提示词来源资料无效' }; }
         if (!key || !stored) return { ok: false, error: '提示词是空的' };
         if (!store || typeof store.getImage !== 'function' || typeof store.updateImagePrompt !== 'function') {
-            return { ok: false, error: '提示词存不了' };
+            return { ok: false, error: '无法保存提示词' };
         }
         const record = await (store.getImageRecord ? store.getImageRecord(key) : store.getImage(key));
         if (!record) return { ok: false, error: '找不到这张立绘' };
@@ -2967,7 +2967,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
             return store.updateImagePrompt(key, live?.revision ?? revision, stored, now());
         }, { repeatable: 'save', signal: recoveryController.signal, isActive: () => !stopped });
         if (!saved?.ok) return { ok: false, reason: saved?.reason || 'update-failed',
-            error: saved?.reason === 'stale-revision' ? '图片或提示词已变化，请重新打开编辑' : '提示词没存上' };
+            error: saved?.reason === 'stale-revision' ? '图片或提示词已变化，请重新打开编辑' : '提示词保存失败' };
         return { ok: true, prompt: saved.record.prompt, revision: saved.record.revision };
     }
 
@@ -3006,7 +3006,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
     async function writeStoredImage(record, { cacheDisplay = true } = {}) {
         const image = record && typeof record === 'object' ? record : null;
         const key = image && String(image.id || '');
-        if (!key || !store || typeof store.putImage !== 'function') return { ok: false, error: '图片存不了' };
+        if (!key || !store || typeof store.putImage !== 'function') return { ok: false, error: '无法保存图片' };
         let stored;
         try {
             stored = { ...image, id: key, ...promptProvenance(image),

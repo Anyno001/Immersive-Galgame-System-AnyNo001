@@ -5,6 +5,8 @@ import { DIALOG_SKIN_QINGLV, qinglvSilk } from './dialog-theme-guofeng.js';
 import { DIALOG_SKIN_WUXIA_INK } from './dialog-theme-wuxia.js';
 import { WX_SEAL_MASK, WX_TBAND_MASK, maskOf } from './wuxia-ink-svg.js';
 import { DIALOG_SKIN_MERMAID, MERMAID_PEARL_DOT, mermaidPearl } from './dialog-theme-mermaid.js';
+import { DIALOG_SKIN_FOLIO, FOLIO_ACCENT, FOLIO_ORN, FOLIO_STAR_MASK } from './dialog-theme-folio.js';
+import { DIALOG_SKIN_CHAMPAGNE, CS_ACCENT, CS_SPARK_MASK } from './dialog-theme-champagne.js';
 import { DIALOG_SKIN_FAIRY_TALE, FAIRY_SPARKLE_MASK, fairyPaper } from './dialog-theme-fairytale.js';
 import { DIALOG_SKIN_HORROR_GORE, GORE_REGISTRY_VALUES, HORROR_DROP_MASK } from './dialog-theme-horror-blood.js';
 import { DIALOG_SKIN_HORROR_MONITOR, monitorTitleStyle } from './dialog-theme-horror-monitor.js';
@@ -45,6 +47,19 @@ const TITLE_EXTRAS = Object.freeze({
     // 深海人鱼：地点两侧各一颗珍珠。
     [DIALOG_SKIN_MERMAID]: (s) => [
         `${s} .igs-fx-title-main::before,${s} .igs-fx-title-main::after{content:"";display:inline-block;width:10px;height:10px;margin:0 .6em;vertical-align:.1em;border-radius:50%;background:${MERMAID_PEARL_DOT};box-shadow:0 0 6px ${mermaidPearl(0.8)};}`,
+    ],
+    // 浮光画笺：地点两侧各一枚四芒星花结，上下细线微托。
+    [DIALOG_SKIN_FOLIO]: (s) => [
+        `${s} .igs-fx-title-main::before,${s} .igs-fx-title-main::after{${mark(14, FOLIO_ACCENT, FOLIO_STAR_MASK)}}`,
+        `${s} .igs-fx-title-sub{color:${FOLIO_ORN};}`,
+    ],
+    // 香槟星昼：无毛玻璃透明冷黑通栏，两侧淡四芒星点阵羽化，副标题配当前时段浅香槟色。
+    [DIALOG_SKIN_CHAMPAGNE]: (s) => [
+        `${s}{padding:24px 0 20px;background:linear-gradient(90deg,transparent,rgba(var(--cs-veil-rgb,13,14,19),.72) 22%,rgba(var(--cs-veil-rgb,13,14,19),.84) 50%,rgba(var(--cs-veil-rgb,13,14,19),.72) 78%,transparent);}`,
+        `${s}::before,${s}::after{display:block;content:"";position:absolute;top:6px;bottom:6px;width:96px;height:auto;pointer-events:none;background:var(--cs-grid) center/16px 16px repeat;opacity:.2;-webkit-mask:linear-gradient(90deg,transparent,#000 50%,transparent);mask:linear-gradient(90deg,transparent,#000 50%,transparent);}`,
+        `${s}::before{left:14%;}${s}::after{right:14%;}`,
+        `${s} .igs-fx-title-main::before,${s} .igs-fx-title-main::after{${mark(11, CS_ACCENT, CS_SPARK_MASK)}}`,
+        `${s} .igs-fx-title-sub{color:${CS_ACCENT};letter-spacing:.26em;}`,
     ],
     // 青绿山水：一幅横向绢卷，上下石青细线，右下角一方朱砂小印。
     [DIALOG_SKIN_QINGLV]: (s) => [

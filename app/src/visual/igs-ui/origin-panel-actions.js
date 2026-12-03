@@ -35,35 +35,38 @@ export const OP = Object.freeze({
 
 // 核心失败时多半自带 text（例如「积分不够购买「观星镜」（需1500，现有940）」），优先用它；没有 text 时按原因码兜底。
 const REASON_TEXT = Object.freeze({
-    'no-points': '积分不够。',
-    'no-item': '该项已不存在。',
-    'no-target': '该项已不存在。',
-    'no-task': '该任务已不存在。',
-    'empty-pool': '奖池为空。',
-    busy: '上一项请求仍在处理，请稍后再试。',
-    'origin-generation-failed': '生成失败，提问已保存，可重试回复。',
-    'origin-chat-retry-unavailable': '原提问已不存在或已有回复。',
-    paused: '系统已暂停。',
-    disabled: '随身系统未开启。',
-    'no-result': '没有生成出结果，请重试或手动添加。',
+    'no-points': '积分不足',
+    'no-item': '该项已不存在',
+    'no-target': '该项已不存在',
+    'no-task': '该任务已不存在',
+    'empty-pool': '奖池为空',
+    busy: '上一项请求仍在处理中，请稍后再试',
+    'origin-generation-failed': '生成失败，提问已保存，可重试回复',
+    'origin-chat-retry-unavailable': '原提问已不存在或已有回复',
+    paused: '系统已暂停',
+    disabled: '随身系统未开启',
+    'no-result': '未能生成内容，请重试或手动添加',
+    'points-exchange-unavailable': '当前聊天暂不支持兑换货币',
     'points-exchange-invalid': '请输入正整数积分',
     'points-exchange-too-small': '这些积分不足以兑换 1 单位剧情货币',
-    'points-insufficient': '共享积分不足',
+    'points-insufficient': '积分不足',
     'stats-chat-not-enabled': '本聊天数值系统未启用',
     'stats-currency-unset': '剧情货币尚未就绪',
     'points-floor-missing': '没有可绑定的剧情楼层',
     'request-stale': '聊天或来源已变化，请重新确认',
     'points-intent-pending': '有待确认的积分记录',
     'points-settlement-pending': '请先完成待处理的积分结算',
-    'inventory-quantity-conflict': '剧情货币余额已变化，未覆盖外部修改',
+    'inventory-quantity-conflict': '剧情货币余额已变动，未覆盖现有数据',
 });
 
 async function runExchangeAction(name, ctx) {
     if (!ctx.exchange) return { ok: false, reason: 'points-exchange-unavailable' };
     const report = result => {
         if (!result?.ok) {
+            const reasonText = REASON_TEXT[result?.reason]
+                || (result?.text && !/^[a-z0-9_.:-]+$/i.test(String(result.text).trim()) ? String(result.text).replace(/。+$/, '') : '请稍后重试');
             const text = result?.stage === 'read' || result?.done ? describeCurrencyFailure(result)
-                : `兑换未完成：${REASON_TEXT[result?.reason] || result?.reason || 'unknown'}。可在更多菜单中重试兑换。`;
+                : `兑换未完成：${reasonText}，可在更多菜单中重试兑换`;
             ctx.notice('warn', text);
         }
         return result;
@@ -72,7 +75,7 @@ async function runExchangeAction(name, ctx) {
     if (name === 'exchange-retry') return report(await ctx.exchange.retry());
     const info = ctx.exchange.info?.();
     if (!info?.ok) return report(info || { ok: false, reason: 'points-exchange-unavailable' });
-    const value = await ctx.modal.prompt(`当前比例：1 积分 = ${info.rate} ${info.name}\n消耗多少共享积分？`, '');
+    const value = await ctx.modal.prompt(`当前比例：1 积分 = ${info.rate} ${info.name}\n请输入要消耗的积分数量`, '');
     if (value === null) return { ok: true, cancelled: true };
     const points = Number(value);
     if (!Number.isSafeInteger(points) || points <= 0) return report({ ok: false, reason: 'points-exchange-invalid' });
@@ -80,7 +83,7 @@ async function runExchangeAction(name, ctx) {
     if (!quote?.ok) return report(quote);
     if (!await ctx.modal.confirm(`消耗 ${quote.points} 积分，兑换 ${quote.amount} ${quote.currency.name}？`)) return { ok: true, cancelled: true };
     const result = report(await ctx.exchange.confirm(quote));
-    if (result?.ok && result.done && !result.present) ctx.notice('info', `已兑换${result.amount} ${result.name}`);
+    if (result?.ok && result.done && !result.present) ctx.notice('info', `已兑换 ${result.amount} ${result.name}`);
     return result;
 }
 
@@ -136,9 +139,9 @@ export async function runOriginAction(name, el, ctx) {
         const typeRaw = trim(await ask('类型：主线、支线或日常', '支线'));
         const desc = trim(await ask('一句描述'));
         const cond = trim(await ask('完成条件'));
-        const reward = trim(await ask('奖励，例如：积分300 魅力+2'));
+        const reward = trim(await ask('奖励，例如：积分 300 魅力+2'));
         const penalty = trim(await ask('失败惩罚（可空）'));
-        const limit = Math.max(0, intOr(await ask('时限：几回合内完成，0为不限', '0'), 0));
+        const limit = Math.max(0, intOr(await ask('时限：几回合内完成，0 为不限', '0'), 0));
         const owner = trim(await ask('对象：宿主或某个角色名', '宿主')) || '宿主';
         ctx.setTab('task');
         return dispatch(OP.addTask({ taskType: TASK_TYPES.includes(typeRaw) ? typeRaw : '支线', owner, title, desc, cond, reward, penalty, limit }));
@@ -156,13 +159,13 @@ export async function runOriginAction(name, el, ctx) {
         if (v !== null) patch.desc = v;
         v = await ask('完成条件', task.cond || '');
         if (v !== null) patch.cond = v;
-        v = await ask('奖励，例如：积分300 魅力+2', task.reward || '');
+        v = await ask('奖励，例如：积分 300 魅力+2', task.reward || '');
         if (v !== null) patch.reward = v;
         v = await ask('失败惩罚（可空）', task.penalty || '');
         if (v !== null) patch.penalty = v;
         v = await ask('对象：宿主或某个角色名', task.owner || '宿主');
         if (v !== null && trim(v)) patch.owner = trim(v);
-        v = await ask('时限：几回合内完成，0为不限', String(task.limit || 0));
+        v = await ask('时限：几回合内完成，0 为不限', String(task.limit || 0));
         if (v !== null && Number.isFinite(Number.parseInt(v, 10))) patch.limit = Math.max(0, Number.parseInt(v, 10));
         v = await ask('进度（0–100）', String(task.progress || 0));
         if (v !== null && Number.isFinite(Number.parseInt(v, 10))) patch.progress = Math.max(0, Math.min(100, Number.parseInt(v, 10)));
@@ -183,7 +186,7 @@ export async function runOriginAction(name, el, ctx) {
         if (direction === null) return { ok: true, cancelled: true };
         // 方向存在本聊天里；注入只区分「只手写」与其余来源，不必改任务来源设置。
         const result = await dispatch(OP.setDirection(trim(direction)));
-        if (result && result.ok) ctx.notice('info', '方向已记下，下次派发任务时采用。');
+        if (result && result.ok) ctx.notice('info', '方向已记下，下次派发任务时采用');
         return result;
     }
 
@@ -242,7 +245,7 @@ export async function runOriginAction(name, el, ctx) {
     case 'gacha-add': {
         const name2 = trim(await ask('奖品名'));
         if (!name2) return { ok: true, cancelled: true };
-        const tier = trim(await ask('稀有度：N、R、SR、SSR或UR', 'R')) || 'R';
+        const tier = trim(await ask('稀有度：N、R、SR、SSR 或 UR', 'R')) || 'R';
         const weight = Math.max(1, intOr(await ask('权重，越大越常出', '20'), 20));
         const desc = trim(await ask('说明'));
         const effect = trim(await ask('数值效果（可空），例如：积分+200、好感+30'));
@@ -266,7 +269,7 @@ export async function runOriginAction(name, el, ctx) {
     case 'chat-clear': ctx.closeMenu(); return (await modal.confirm('清空本存档的对话记录？')) ? dispatch(OP.chatClear()) : { ok: true, cancelled: true };
     case 'legacy-import': {
         const result = report(await engine.importLegacy());
-        if (result && result.ok) ctx.notice('info', `旧存档已导入，共${result.floors || 0}楼，原数据保留。`);
+        if (result && result.ok) ctx.notice('info', `旧存档已导入，共 ${result.floors || 0} 楼，原数据保持不变`);
         return result;
     }
     case 'legacy-dismiss': return report(typeof engine.dismissLegacy === 'function' ? await engine.dismissLegacy() : { ok: true });

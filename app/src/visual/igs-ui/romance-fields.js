@@ -18,13 +18,13 @@ export function renderRomanceFxFields(reader, more = collapsible) {
         + checkbox(`${P}.glow`, s.glow, '暖光柔焦')
         + checkbox(`${P}.bokeh`, s.bokeh, '光斑')
         + checkbox(`${P}.backlight`, s.backlight, '逆光')
-        + checkbox(`${P}.nsfwCurve`, s.nsfwCurve, 'NSFW场景渐强渐弱')
-        + checkbox(`${P}.cgPan`, s.cgPan, 'CG镜头缓移')
+        + checkbox(`${P}.nsfwCurve`, s.nsfwCurve, 'NSFW 场景渐强渐弱')
+        + checkbox(`${P}.cgPan`, s.cgPan, 'CG 镜头缓移')
         + `</div>`;
     const senses = checkbox(`${P}.edgeFx`, s.edgeFx, '边缘光影（暗角、光影、色散）')
         + checkbox(`${P}.softSound`, s.softSound, '亲密氛围音（心跳、呼吸、耳语）')
-        + checkbox(`${P}.nsfwSound`, s.nsfwSound, 'NSFW场景音效')
-        + checkbox(`${P}.rhythm`, s.rhythm, 'NSFW节律演出（吱呀声与晃动）')
+        + checkbox(`${P}.nsfwSound`, s.nsfwSound, 'NSFW 场景音效')
+        + checkbox(`${P}.rhythm`, s.rhythm, 'NSFW 节律演出（吱呀声与晃动）')
         + (s.rhythm ? sub(checkbox(`${P}.rhythmSound`, s.rhythmSound, '节律音效（关掉只保留晃动）')
             + field(`${P}.sway`, '晃动幅度', segmentedInput(`${P}.sway`, s.sway, [['off', '关'], ['weak', '弱'], ['medium', '中'], ['strong', '强']], '晃动幅度'))) : '')
         + checkbox(`${P}.senses`, s.senses, '感官调度')
@@ -38,7 +38,7 @@ export function renderRomanceFxFields(reader, more = collapsible) {
         + checkbox(`${P}.relationCard`, s.relationCard, '关系变化卡')
         + checkbox(`${P}.rival`, s.rival, '修罗场')
         + checkbox(`${P}.confess`, s.confess, '告白演出')
-        + checkbox(`${P}.memories`, s.memories, '恋爱回忆存入CG库');
+        + checkbox(`${P}.memories`, s.memories, '恋爱回忆存入 CG 库');
     // 列表复用 BGM 曲目的行样式（settings-style 的 .igs-bgm-track）。
     const rows = s.actions.map((item, index) => `<div class="igs-bgm-track"><div class="igs-bgm-track-main"><b>${esc(item.name || '（未命名）')}</b><span>${esc(item.text)}</span></div>`
         + `<button type="button" class="igs-btn-mgr-icon" data-action="romance-action-edit:${index}" title="修改">✎</button>`

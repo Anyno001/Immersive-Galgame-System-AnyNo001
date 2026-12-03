@@ -1,8 +1,7 @@
-import { SOURCE_RULE } from './common.js';
 import { TEMPLATE_RULE, PICTURE_RULE } from './template.js';
 
 export const AVATAR_TASK = '制作本轮指定角色的 Q 版头像，保留可辨认的头颈身份锚点，不重新设计身份或衣装。';
-const rules = [SOURCE_RULE, PICTURE_RULE,
+const rules = [PICTURE_RULE,
     '使用保存的 portrait 身份与指定衣装，强调头肩和面部，保留头发、角、非人耳及头颈标志饰品。只呈现可见领口，不带画外裙摆、鞋脚或全身体态，不扩大镜头来补画不可见特征。',
     'Q 版是画面风格，不改变保存 DNA、发色、五官锚点、衣装原名或说明。按本次要求完成头像构图、底色、质量与 UC。',
 ];

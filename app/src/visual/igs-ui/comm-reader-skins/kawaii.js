@@ -59,7 +59,7 @@ export const css = `/* ========== 萌系·可盐可甜（第三轮）
 
 /* 旁白 / 杂音 / 草稿 / 撤回 */
 :root[data-skin="kawaii"] .narr{color:var(--narr-ink)}
-:root[data-skin="kawaii"] .noise button{letter-spacing:.04em;color:var(--yk-mid)}
+:root[data-skin="kawaii"] .noise>button{letter-spacing:.04em;color:var(--yk-mid)}
 :root[data-skin="kawaii"] .recall{color:var(--yk-mid)}
 :root[data-skin="kawaii"] .hes button{color:var(--yk-mid)}
 :root[data-skin="kawaii"] .hes button:hover{background:#ffffff}
@@ -67,7 +67,7 @@ export const css = `/* ========== 萌系·可盐可甜（第三轮）
 
 /* 选项：柔和胶囊。白底、柔影，没有硬底投影；选中就是粉色实底 */
 :root[data-skin="kawaii"] .choices{gap:10px}
-:root[data-skin="kawaii"] .opt{display:inline-flex;align-items:center;border:0;font-size:14.5px;line-height:1.4;box-shadow:0 3px 12px rgba(74,94,128,.16);transition:background .2s,color .2s,box-shadow .2s,transform .2s}
+:root[data-skin="kawaii"] .opt{display:inline-flex;align-items:center;justify-content:center;border:0;font-size:14.5px;line-height:1.4;box-shadow:0 3px 12px rgba(74,94,128,.16);transition:background .2s,color .2s,box-shadow .2s,transform .2s}
 :root[data-skin="kawaii"] .choices.live .opt:hover{background:var(--btn-hover);color:#b04f77;box-shadow:0 4px 14px rgba(212,100,142,.2);transform:translateY(-1px)}
 :root[data-skin="kawaii"] .opt.on{padding-left:14px;font-weight:700;box-shadow:0 4px 14px rgba(212,100,142,.28)}
 :root[data-skin="kawaii"] .choices.done .opt:not(.on){box-shadow:none}
@@ -96,22 +96,24 @@ export const css = `/* ========== 萌系·可盐可甜（第三轮）
    主左对齐线 = 消息正文起点（白边 3 + 内边距 18 = 21px）。旁白、杂音标题、原文都落在这条线上，
    信号格、点线这些行首记号挂在线左侧；选项、草稿、时间条、撤回明确居中。 */
 :root[data-skin="kawaii"] .narr,:root[data-skin="kawaii"] .noise{padding-left:21px;padding-right:4px}
-:root[data-skin="kawaii"] .noise button{margin-left:-21px;width:calc(100% + 25px);justify-content:center}
+:root[data-skin="kawaii"] .noise>button{margin-left:-21px;width:calc(100% + 25px);justify-content:center}
 :root[data-skin="kawaii"] .noise .raw{text-align:center}
-:root[data-skin="kawaii"] .noise button::before{margin-right:0}
+:root[data-skin="kawaii"] .noise.opts .raw{margin-left:-17px}
+:root[data-skin="kawaii"] .noise>button::before{margin-right:0}
 :root[data-skin="kawaii"] .narr,:root[data-skin="kawaii"] .noise .raw,:root[data-skin="kawaii"] .hes .raw,:root[data-skin="kawaii"] .cast p{text-wrap:pretty}
-:root[data-skin="kawaii"] .noise button svg{display:none}
+:root[data-skin="kawaii"] .noise>button svg{display:none}
 `;
 
 /* 萌系·可盐可甜（第三轮）：媒介是现代手机聊天 + 交换日记的手账感。
    翅膀轮廓取自 IGS dialog-theme-yume-kawaii-art.js 的 YK_CREST；三瓣云取翅膀下缘的三段弧 */
   export const text = {
-    scene:'那边的样子',
-    busy:t=>String(t).replace(/[\[\]]/g,'').replace('正忙','暂时离开')+' · 一会儿回来',
-    time:t=>t,
-    noise1:'信号只剩一格',
-    noise2:'滋滋，听不清楚',
-    draft:'输入栏反复拉扯半天'
+    scene: '那边的样子',
+    busy: (t) => { const s = String(t || '').trim(); return s ? `暂时离开 · ${s}` : '对方暂时离开'; },
+    time: (t) => t,
+    noise1: '信号只剩一格',
+    noise2: '滋滋，听不清楚',
+    draft: '打完字又删掉了',
+    recall: '悄悄撤回了一条消息'
   };
   const R=':root[data-skin="kawaii"]';
   const K=`${R} .card:not(.busy)`;
@@ -158,7 +160,7 @@ ${K} + .card.pop{animation:yk-line .3s ease-out both;transform-origin:50% 0}
 ${R} .time::before,${R} .time::after{height:12px;opacity:1;border-radius:0;background:${STAR_PINK} left center/11px 11px no-repeat,linear-gradient(${LINE},${LINE}) 14px center/calc(100% - 14px) 2px no-repeat}
 ${R} .time::after{background:${STAR_PINK} right center/11px 11px no-repeat,linear-gradient(${LINE},${LINE}) 0 center/calc(100% - 14px) 2px no-repeat}
 /* 杂音：信号格打头 */
-${R} .noise button::before{content:"";flex:none;width:15px;height:12px;background:${SIGNAL} center/contain no-repeat}
+${R} .noise>button::before{content:"";flex:none;width:15px;height:12px;background:${SIGNAL} center/contain no-repeat}
 /* 选中：粉底白字，前缀白翅膀 */
 ${R} .opt.on::before{content:"";flex:none;width:22px;height:20px;margin:0 6px 0 0;background:${wing('#ffffff','#f2c4d5',PINK)} center/contain no-repeat}
 /* 场景播报：顶沿三瓣云 */
@@ -169,8 +171,8 @@ ${R} .foot::before{content:"";position:absolute;left:0;right:0;top:-11px;height:
 ${R} .input div{background-image:${STAR_SOFT};background-repeat:no-repeat;background-position:14px center;background-size:14px 14px}
 ${R} .gear{background:${BADGE('#ffffff','#c8d4e4')} center/contain no-repeat}
 ${R} .gear:hover,${R} .gear[aria-expanded="true"]{background:${BADGE(PINK,'#e9adc3')} center/contain no-repeat}
-${R} .noise button::after,${R} .hes button::after{content:"偷看";display:inline-block;margin-left:4px;padding:3px 9px 3px 19px;border-radius:999px;background:${STAR_S(PINK)} 7px center/9px 9px no-repeat,#f6e4eb;color:#b9557d;font:700 10.5px/1.25 var(--font);letter-spacing:.1em}
-${R} .noise.open button::after,${R} .hes.open button::after{content:"合上";background:${STAR_S(ICE)} 7px center/9px 9px no-repeat,#e4eaf2;color:#566d93}
+${R} .noise>button::after,${R} .hes button::after{content:"偷看";display:inline-block;margin-left:4px;padding:3px 9px 3px 19px;border-radius:999px;background:${STAR_S(PINK)} 7px center/9px 9px no-repeat,#f6e4eb;color:#b9557d;font:700 10.5px/1.25 var(--font);letter-spacing:.1em}
+${R} .noise.open>button::after,${R} .hes.open button::after{content:"合上";background:${STAR_S(ICE)} 7px center/9px 9px no-repeat,#e4eaf2;color:#566d93}
 @media (prefers-reduced-motion:reduce){${R} .dots i,${R} .pop{animation:none!important}${R} .opt{transition:none}}
 `;
   export const jsCss = cssText;

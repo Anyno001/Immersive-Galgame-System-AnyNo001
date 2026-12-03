@@ -61,7 +61,7 @@ export const css = `/* ========== 深海人鱼（第三轮）==========
 
 /* ---------- 撤回 / 杂音 / 草稿 / 旁白 ---------- */
 :root[data-skin="mermaid"] .recall,:root[data-skin="mermaid"] .time{letter-spacing:.12em}
-:root[data-skin="mermaid"] .noise button{letter-spacing:.1em;gap:10px}
+:root[data-skin="mermaid"] .noise>button{letter-spacing:.1em;gap:10px}
 /* 旁白 / 杂音 / 草稿：都对齐主线（左内边距 20px），右侧留同样的 20px；避免孤字 */
 :root[data-skin="mermaid"] .narr{padding:2px 20px}
 :root[data-skin="mermaid"] .noise{padding:0 20px}
@@ -75,7 +75,7 @@ export const css = `/* ========== 深海人鱼（第三轮）==========
 :root[data-skin="mermaid"] .hes button i b{width:4px;height:4px;background:none;opacity:.8;box-shadow:inset 0 0 0 1px currentColor}
 :root[data-skin="mermaid"] .hes .raw{padding:2px 0 4px}
 /* 折叠键的位置、尺寸见 mermaid.js（贴耳细听 / 收起） */
-:root[data-skin="mermaid"] .noise button svg{display:none}
+:root[data-skin="mermaid"] .noise>button svg{display:none}
 
 /* ---------- 场景播报：一段更深的水，不加线 ---------- */
 :root[data-skin="mermaid"] .cast{border:0;padding:14px 20px 18px;border-radius:var(--radius);background:rgba(6,16,28,.72)}
@@ -103,10 +103,13 @@ export const css = `/* ========== 深海人鱼（第三轮）==========
 /* 深海人鱼（第三轮）：海螺 / 水中回声。
    尾鳍路径取自 IGS 源码 dialog-theme-mermaid.js（FLUKE）；水波线只给时间条。 */
   export const text = {
-    scene:'海底所见',
-    busy:t=>String(t).replace(/^\[|\]$/g,'').replace(/(.+)正忙/,'$1游向了深处，海螺静了下来'),
-    time:t=>String(t).replace(/^(\d+)小时后$/,'潮水退了又涨，$1小时后'),
-    noise1:'海螺里水声太大，听不清楚',noise2:'一阵暗流，声音断了',draft:'潮汐送来半句低语'
+    scene: '海底所见',
+    busy: (t) => { const s = String(t || '').trim(); return s ? `游向了深处 · ${s}` : '游向了深处，海螺静了下来'; },
+    time: (t) => String(t).replace(/^(\d+)小时后$/, '潮水退了又涨，$1小时后'),
+    noise1: '海螺里水声太大，听不清楚',
+    noise2: '一阵暗流，声音断了',
+    draft: '潮汐送来半句低语',
+    recall: '海流卷走了方才那句低语'
   };
   const U=s=>`url("data:image/svg+xml,${encodeURIComponent(s)}")`;
   const S='svg xmlns="http://www.w3.org/2000/svg"';
@@ -166,11 +169,11 @@ ${R} .card:not(.busy):not(.photo) + .card:not(.busy):not(.photo)::before{top:-4p
 ${R} .pic{position:relative;z-index:1}
 
 /* 折叠键：一枚浅珠光小底，水泡往上浮 =「贴耳细听」，往下沉 =「收起」；不加描边 */
-${R} .noise button::after,${R} .hes button::after{content:"贴耳细听";display:inline-block;padding:3px 9px 3px 22px;border-radius:999px;
+${R} .noise>button::after,${R} .hes button::after{content:"贴耳细听";display:inline-block;padding:3px 9px 3px 22px;border-radius:999px;
   background:${BUB_UP} 8px 50%/10px 12px no-repeat,rgba(219,230,243,.13);color:#dbe6f3;
   font:11px/1.35 var(--font-sys);letter-spacing:.12em;text-decoration:none}
-${R} .noise.open button::after,${R} .hes.open button::after{content:"收起";background:${BUB_DN} 8px 50%/10px 12px no-repeat,rgba(219,230,243,.13)}
-${R} .noise button:hover::after,${R} .hes button:hover::after{background-color:rgba(219,230,243,.22)}
+${R} .noise.open>button::after,${R} .hes.open button::after{content:"收起";background:${BUB_DN} 8px 50%/10px 12px no-repeat,rgba(219,230,243,.13)}
+${R} .noise>button:hover::after,${R} .hes button:hover::after{background-color:rgba(219,230,243,.22)}
 
 ${R} .scene::before,${R} .scene::after{content:"";position:absolute;left:0;right:0;bottom:0;pointer-events:none}
 ${R} .scene::before{height:460px;background:${FAR} left bottom/520px 460px repeat-x}
@@ -327,7 +330,7 @@ ${R} .opt.on::before{content:"";display:inline-block;width:17px;height:12px;marg
     linear-gradient(90deg,transparent,rgba(7,22,46,.52) 20%,rgba(7,22,46,.52) 80%,transparent)!important;
 }
 :root[data-skin="mermaid"] .choices.done .opt:not(.on)::before{opacity:.25}
-:root[data-skin="mermaid"] .noise button::after,:root[data-skin="mermaid"] .hes button::after{
+:root[data-skin="mermaid"] .noise>button::after,:root[data-skin="mermaid"] .hes button::after{
   border-radius:0!important;padding:4px 10px!important;background:rgba(200,220,246,.1)!important;
   box-shadow:inset 0 1px 0 rgba(200,220,246,.34),inset 0 -1px 0 rgba(200,220,246,.18);
 }`;

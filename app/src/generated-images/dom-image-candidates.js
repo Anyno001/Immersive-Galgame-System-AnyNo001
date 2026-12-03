@@ -91,7 +91,7 @@ export function detectExternalImageAdapter(context = {}) {
 
     const summary = [];
     if (chatu8Images || chatu8Buttons) {
-        summary.push(`智绘姬: 图片 ${chatu8Images}，按钮 ${chatu8Buttons}`);
+        summary.push(`智绘姬：检测到 ${chatu8Images} 张图片、${chatu8Buttons} 个按钮`);
     }
 
     return {
@@ -102,8 +102,8 @@ export function detectExternalImageAdapter(context = {}) {
             chatu8Buttons,
         },
         message: adapter === 'none'
-            ? `未检测到智绘姬等插图插件，未安装时请改用「IGS 内置 NAI API」。${summary.length ? ` 当前探测：${summary.join('；')}` : ''}`
-            : `已检测到${adapter === 'chatu8' ? '智绘姬（st-chatu8）' : ` ${adapter} `}插图插件。${summary.length ? ` ${summary.join('；')}` : ''}`,
+            ? `未检测到智绘姬等插图插件，如未安装可在「API 配置 › 生图 API」改用内置 NAI。${summary.length ? ` 当前探测：${summary.join('；')}` : ''}`
+            : `已检测到${adapter === 'chatu8' ? '智绘姬' : adapter}插图插件。${summary.length ? ` ${summary.join('；')}` : ''}`,
     };
 }
 

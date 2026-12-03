@@ -122,20 +122,20 @@ export function createCgConsistencyService(deps) {
     };
     const capability = (selectedModel = model(), meta = {}) => {
         if (nai?.describe?.(undefined, meta).mode && nai.describe(undefined, meta).mode !== 'nai')
-            return failure('consistency-builtin-only', '角色一致性模板重绘属于内置 NAI 功能，当前外部来源的普通生成不受影响');
+            return failure('consistency-builtin-only', '角色一致性重绘仅支持内置 NAI，当前外部来源的普通生成不受影响');
         if (!isConsistencyModelValid(selectedModel)) return failure('consistency-model-invalid',
             '重绘模型必须为 V4.5 Inpainting 或 V5 Inpainting，请在「画师与模型 › 局部重绘」中重新选择');
         const cap = nai?.describeEdit?.(undefined, inheritImageTaskLease(meta, { model: selectedModel }));
         if (cap?.supported && (cap.infillModelNegotiation !== 1 || cap.model !== selectedModel))
-            return failure('dbgen-infill-model-required', '内置图像来源未确认所选重绘模型');
+            return failure('dbgen-infill-model-required', '内置生图服务未确认所选重绘模型');
         if (cap?.supported && cap.via !== 'nai')
-            return failure('consistency-builtin-only', '角色一致性模板重绘使用内置 NAI；外部生成保持原有功能');
+            return failure('consistency-builtin-only', '角色一致性重绘仅支持内置 NAI，外部生成保持原有功能');
         if (!cap?.supported || cap.via !== 'nai') return failure(cap?.reason || 'image-edit-unsupported',
             cap?.message || '请使用支持所选模型局部重绘的内置 NAI');
         if (cap.infillImg2imgStrength !== 1) return failure('dbgen-infill-strength-required',
-            '内置图像来源未提供所需的局部重绘强度控制');
+            '内置生图服务未提供所需的局部重绘强度控制');
         if (cap.via === 'nai' && cap.providedPromptContext !== 1)
-            return failure('provided-context-required', '内置写词未接入提供资料模式，未开始一致性任务');
+            return failure('provided-context-required', '当前写词服务不支持一致性重绘，任务未开始');
         if (!codec?.available) return failure('no-canvas', '当前环境不支持图片画布');
         if (typeof store.updateSlot !== 'function' || typeof resolveReference !== 'function'
             || typeof writePrompt !== 'function' || typeof nai.getEditConfig !== 'function')
@@ -154,7 +154,7 @@ export function createCgConsistencyService(deps) {
         if (!cap.ok) return cap;
         task.builtin = nai.describe?.(undefined, task.options).mode === 'nai';
         if (task.builtin && (typeof deps.readReferenceImage !== 'function' || typeof deps.captureAppearanceScope !== 'function'))
-            return failure('consistency-unavailable', '内置一致性预检来源未接入，未发送请求');
+            return failure('consistency-unavailable', '当前无法读取角色参考图，一致性重绘未开始');
         task.strength = captured ? normalizeConsistencyStrength(captured.consistencyStrength) : strength();
         if (!isConsistencyStrengthValid(task.strength)) return failure('consistency-strength-invalid',
             '重绘强度必须为 0.1–1，请在「画师与模型 › 局部重绘」中重新选择；原设置未被改写');
@@ -254,7 +254,7 @@ export function createCgConsistencyService(deps) {
             const field = actualCount !== 1 ? 'captions.length'
                 : result.captions[0]?.slotId !== expected.slotId ? 'captions.slotId' : '';
             if (field) return {
-                ...failure('DNA_TEMPLATE_BINDING', `一致性绑定校验失败：slotid ${expected.slotId} ${field} 不符合本次任务；原图保持不变`),
+                ...failure('DNA_TEMPLATE_BINDING', `一致性重绘校验未通过：第 ${expected.slotId} 组返回结果与本次任务不匹配，原图保持不变`),
                 diagnostics: { phase: 'binding', field, slotId: expected.slotId,
                     expectedCount: 1, actualCount },
             };
@@ -359,7 +359,7 @@ export function createCgConsistencyService(deps) {
             const edited = await collect(task, task.characters.map((binding, i) => async () => {
                 await unchanged(task);
                 const plan = task.plans[i], round = task.rounds[i];
-                report(task, 'info', `开始局部重绘 ${i + 1}/${task.characters.length}；slotid ${round.slotId}`);
+                report(task, 'info', `正在局部重绘第 ${i + 1}/${task.characters.length} 位角色`);
                 const work = buildReferencePixels(baseline, task.references[i], plan);
                 const sourceDataUrl = await wait(task, codec.encodePixels(work.image));
                 const maskDataUrl = await wait(task, codec.encodePixels(work.mask));
@@ -395,7 +395,7 @@ export function createCgConsistencyService(deps) {
             task.dataUrl = await wait(task, codec.encodePixels(pixels));
             await unchanged(task);
             task.state = 'candidate';
-            report(task, 'info', '候选已生成，尚未保存；请在预览中接受或取消');
+            report(task, 'info', '重绘预览已生成（尚未保存），请在预览中决定是否采用');
             return { ok: true, reason: 'candidate', candidateId: task.id, dataUrl: task.dataUrl,
                 originalDataUrl: task.originalDataUrl, width: pixels.width, height: pixels.height };
         } catch (error) {
@@ -482,7 +482,7 @@ export function createCgConsistencyService(deps) {
                 return result;
             });
         }
-        if (active) return Promise.resolve(failure('consistency-busy', '已有一致性任务或候选，请先停止或取消'));
+        if (active) return Promise.resolve(failure('consistency-busy', '当前已有正在进行或待确认的重绘任务，请先处理或取消'));
         const task = { id: `cg-consistency-${++serial}`, target, options, controller: new AbortController(), state: 'running', phase: 'prepare' };
         active = task;
         const abort = () => cancel(task.id);
@@ -500,7 +500,7 @@ export function createCgConsistencyService(deps) {
         if (!task || task.id !== candidateId || task.state !== 'candidate') return failure('candidate-unavailable');
         task.state = 'accepting';
         task.phase = 'commit';
-        report(task, 'info', '正在保存已接受的候选');
+        report(task, 'info', '正在保存采用的重绘结果');
         let committed = false;
         try {
             let attemptedRevision, attemptedToken;
@@ -529,7 +529,7 @@ export function createCgConsistencyService(deps) {
                     return { changed: Boolean(latest && (latest.revision !== attemptedRevision
                         || latest.revisionToken !== attemptedToken)) };
                 },
-                onRecover: () => report(task, 'info', '正在自动续存同一候选') });
+                onRecover: () => report(task, 'info', '正在自动重试保存重绘结果') });
             if (result?.cancelled || result?.ok === false) return result;
             committed = true;
             const notified = await recoverOperation(async () => {
@@ -538,7 +538,7 @@ export function createCgConsistencyService(deps) {
                 return { ok: true };
             }, { repeatable: 'save', signal: task.controller.signal, isActive: () => live(task) });
             if (notified?.ok === false) return notified;
-            report(task, 'success', '已接受并保存');
+            report(task, 'success', '已采用并保存');
             return { ok: true, reason: 'accepted' };
         } catch (error) {
             const result = error?.result || failure('candidate-save-failed', error?.message);
@@ -552,7 +552,7 @@ export function createCgConsistencyService(deps) {
     function cancel(candidateId) {
         const task = active;
         if (!task || (candidateId && task.id !== candidateId)) return { ok: true, reason: 'no-task' };
-        report(task, 'info', '已请求停止或取消；未接受的候选将丢弃，上游已发请求可能仍在执行');
+        report(task, 'info', '已取消重绘，未采用的预览将丢弃');
         task.controller.abort();
         if (task.state !== 'accepting') release(task);
         return { ok: true, reason: 'cancelled' };

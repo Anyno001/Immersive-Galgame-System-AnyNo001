@@ -119,7 +119,7 @@ export function createStoryOutfitService(deps) {
             && row.status !== 'done' && (row.saved || !handled(row)))
             .map(row => ({ ...row, choices: [
                 { value: 'save', label: '仅入库衣柜' },
-                { value: 'sprite', label: row.imageId ? '入库并采用已生成立绘' : '入库并用保存 DNA 生成立绘' },
+                { value: 'sprite', label: row.imageId ? '入库并采用已生成立绘' : '入库并按外貌设定生成立绘' },
                 ...aliasChoices(row),
             ] }));
     }

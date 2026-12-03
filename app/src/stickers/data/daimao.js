@@ -364,7 +364,7 @@ export const DAIMAO_ITEMS = Object.freeze([
     {"file":"dm-e9a3be0ec6.webp","desc":"灰猫眯眼流泪张大嘴大笑，张开双手","tags":["大笑","开心"],"emotions":["happy"],"persona":["沙雕"]},
     {"file":"dm-2eeb856eec.webp","desc":"棕熊惊讶张着嘴，身后一排速度线","tags":["震惊"],"emotions":["shock"]},
     {"file":"dm-285166e7dc.webp","desc":"灰猫满头汗对着试卷发愣，上面写我以前会做这种题","text":"我以前会做这种题?!","tags":["懵","崩溃"],"emotions":["breakdown"],"persona":["沙雕"]},
-    {"file":"dm-ecc8afd7bb.webp","desc":"灰猫周围黑雾瞪眼，写才没有睡着呢我很敬业的，起床气","text":"才没有睡着呢/我很敬业的/(起床气","tags":["生气","起床气"],"emotions":["angry"],"persona":["傲娇"]},
+    {"file":"dm-ecc8afd7bb.webp","desc":"灰猫周围黑雾瞪眼，写才没有睡着呢我很敬业的，起床气","text":"才没有睡着呢/我很敬业的/(起床气)","tags":["生气","起床气"],"emotions":["angry"],"persona":["傲娇"]},
     {"file":"dm-a803f1941f.webp","desc":"灰猫坐着头顶问号，上面写你还看什么这次我真的要睡了","text":"你还看什么/这次我真的要睡了","tags":["疑问","睡觉"],"emotions":["question"],"persona":["傲娇"]},
     {"file":"dm-b74e03d6d2.webp","desc":"灰猫系着绿领带拎着公文包，被大人们的腿夹在中间挤地铁","tags":["无奈","上班"],"emotions":["speechless"],"persona":["丧"]},
     {"file":"dm-0f568642ee.webp","desc":"灰猫躲在被窝里抱着手机，旁边放着零食饮料和风扇","tags":["摆烂","宅"],"emotions":["slack"],"persona":["佛系"]},

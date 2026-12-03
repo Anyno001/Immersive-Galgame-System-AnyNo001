@@ -12,7 +12,7 @@ const MOUNT_SELECTORS = Object.freeze([
 
 export function createExtensionPanel(options = {}) {
     const globalObject = options.global || globalThis.window || globalThis;
-    const label = options.label || '沉浸式Galgame系统';
+    const label = options.label || '沉浸式 Galgame 系统';
     const openSettings = typeof options.openSettings === 'function' ? options.openSettings : null;
     const openReader = typeof options.openReader === 'function' ? options.openReader : null;
     const getEntryConfig = typeof options.getEntryConfig === 'function' ? options.getEntryConfig : () => ({ magic: true });

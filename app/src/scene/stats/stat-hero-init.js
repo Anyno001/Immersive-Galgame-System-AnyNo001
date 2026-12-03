@@ -231,9 +231,9 @@ export function heroInitRequestFailure(error) {
 const HERO_INIT_STAGES = Object.freeze({
     request: '请求',
     parse: '解析',
-    'result-saved': '意图保存',
-    attributes: '六维写入',
-    'currency-config': '货币定义保存',
+    'result-saved': '保存记录',
+    attributes: '属性写入',
+    'currency-config': '货币设置保存',
     'currency-seed': '初始金额入账',
     seed: '初始化',
     recover: '恢复',
@@ -241,17 +241,17 @@ const HERO_INIT_STAGES = Object.freeze({
 });
 
 const HERO_INIT_FAILURES = Object.freeze({
-    'stats-hero-init-request-failed': '请求失败，发送状态未知',
+    'stats-hero-init-request-failed': '模型请求失败，请检查网络或配置',
     'stats-hero-init-reply-empty': '回复为空',
-    'stats-hero-init-not-json': '回复不是有效 JSON',
-    'stats-hero-init-attributes-invalid': '主角六维不完整或超出合法范围',
-    'stats-hero-init-intent-invalid': '本地主角初始化待恢复记录不合法',
-    'stats-hero-init-intent-read-failed': '本地主角初始化待恢复记录读取失败',
-    'stats-hero-init-intent-save-failed': '本地主角初始化待恢复记录保存未确认',
+    'stats-hero-init-not-json': '模型返回格式异常',
+    'stats-hero-init-attributes-invalid': '主角六维不完整或超出有效范围',
+    'stats-hero-init-intent-invalid': '主角初始化保存记录无效',
+    'stats-hero-init-intent-read-failed': '主角初始化保存记录读取失败',
+    'stats-hero-init-intent-save-failed': '主角初始化保存记录尚未确认',
     'stats-attribute-conflict': '主角六维已发生变化，未覆盖现有数据',
     'stats-attribute-save-pending': '存在未确认的属性修改，请先恢复',
     'combat-attribute-table-missing': '属性表暂不可用',
-    'igs-layout-unconfirmed': '当前聊天存储布局尚未确认',
+    'igs-layout-unconfirmed': '当前聊天数据表尚未就绪',
 });
 
 export function describeHeroInitFailure({ stage = 'recover', reason = '', status, done = false } = {}) {

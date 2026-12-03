@@ -131,21 +131,50 @@ export function buildReviewPayload({ floors, tables, chars, catalog, defs, N, ns
 
 // 顺带识别的事件（不新增正文标签）：恩仇类由调用方注入类型表（bond-rules 的 EVENT_TYPES），其余为评定事件。
 export const REVIEW_EVENT_TYPES = Object.freeze(['夸奖', '批评', '拒绝', '背叛', '求助', '耳语', '信仰质疑']);
-const JSON_SHAPE_BASE = '{"results":[{"name":"角色名","tags":["标签"],"add":["特质名"],"basis":{"特质名":["依据标签"]},"waive":["免掉的捆绑特质名"],"remove":["特质名"],"status":[{"name":"状态名","on":true,"src":"setting或story","toward":"对象名（关系状态才写）"}]}],"events":[{"name":"角色名","type":"事件","dir":"ta或me"}]}';
-const shapeOf = (genres) => (genres && genres.length ? JSON_SHAPE_BASE.slice(0, -1) + ',"worlds":["题材"]}' : JSON_SHAPE_BASE);
+function shapeOf({ mode, hasWaivable, hasStatus, hasGenres }) {
+    const resultFields = [
+        '"name":"角色名"',
+        '"tags":["标签"]',
+        '"add":["特质名"]',
+        '"basis":{"特质名":["依据标签"]}',
+    ];
+    if (hasWaivable) resultFields.push('"waive":["免掉的捆绑特质名"]');
+    if (mode !== 'initial') resultFields.push('"remove":["特质名"]');
+    if (hasStatus) resultFields.push('"status":[{"name":"状态名","on":true,"src":"setting或story","toward":"对象名（关系状态才写）"}]');
+    const rootFields = [`"results":[{${resultFields.join(',')}}]`];
+    if (mode !== 'initial') rootFields.push('"events":[{"name":"角色名","type":"事件","dir":"ta或me"}]');
+    if (hasGenres) rootFields.push('"worlds":["题材"]');
+    return `{${rootFields.join(',')}}`;
+}
 
 // 3. 提示词：只列「特质名：评定依据」，不列倍率；NSFW 关时不列 nsfw 项。mode：'initial' | 'story'。
 // statusDefs：状态定义表（stat-status-defs 的 STATUS_DEFS，由调用方注入）；给出时附状态名单与 status 字段说明。
 export function buildReviewPrompt(payload, defs, mode = 'story', eventTypes = [], statusDefs = null, genres = null) {
     const p = payload || {};
-    const JSON_SHAPE = shapeOf(genres);
     const worldLine = genres && genres.length ? `worlds 写世界书与人设体现的世界观题材，只能从这些里选：${genres.join('、')}；没有明确依据就留空。` : '';
     const defList = (Array.isArray(defs) ? defs : []).filter((d) => d && !d.boundOnly && (p.nsfw || !d.nsfw));
+    const hasWaivable = defList.some((d) => d.bundle && d.bundle.waivable);
+    const statusList = Array.isArray(statusDefs) ? statusDefs.filter((d) => d && d.name) : [];
+    const JSON_SHAPE = shapeOf({ mode, hasWaivable, hasStatus: statusList.length > 0, hasGenres: Boolean(genres && genres.length) });
     const lines = [];
     lines.push(mode === 'initial'
         ? '任务：为下列角色评定初始特质。可以依据人设与正文概括得出，不要求字面一致；与人设不符的不给，不要凑数。每个角色最多给 3 项。'
         : '任务：复核下列角色的特质是否因近期剧情发生变化。每个角色最多变动 1 项（获得或失去均算），必须有明确的剧情依据才改；没有依据就不改。上次刚变动过的特质这次不能改回。');
-    lines.push('', '评定分两步：', '1. 先为每个角色从人设与正文概括 3–8 个标签，涵盖性格、身份、能力、种族，如「强者为尊」「冷酷」「妖族」「龙族」「掌权者」；', '2. 再按这些标签到特质表里挑最贴近的特质，并写明依据的标签。');
+    if (mode === 'initial') {
+        lines.push(
+            '',
+            '评定分两步：',
+            '1. 先为每个角色从人设与正文概括 3–8 个标签，涵盖性格、身份、职业、能力或种族，如「慢热」「医生」「冷酷」「掌权者」「妖族」；',
+            '2. 再按这些标签到特质表里挑最贴近的特质，并写明依据的标签。',
+        );
+    } else {
+        lines.push(
+            '',
+            '复核分两步：',
+            '1. 先对照角色当前特质与近期剧情，只为出现明显性格转变、新身份或重大经历的角色概括 3–8 个标签，如「慢热」「医生」「冷酷」「掌权者」「妖族」；',
+            '2. 再按这些标签核对特质表，决定是否新增或移除特质，并写明依据的标签；没有实质变化的角色直接省略。',
+        );
+    }
     lines.push('', '「用户注明」由用户亲自填写，优先级高于人设与正文推断：与用户注明相反的特质不给。');
     lines.push('', '可选特质（只能从下表选择，表外一律不要输出）：');
     const reqText = (d) => (d.req ? `（需 ${Object.entries(d.req).map(([k, v]) => `${k} ≥${v}`).join('、')}）` : '');
@@ -158,8 +187,7 @@ export function buildReviewPrompt(payload, defs, mode = 'story', eventTypes = []
         for (const d of list) lines.push(`- ${d.name}：${clean(d.judge)}${reqText(d)}${bundleText(d)}`);
     }
     lines.push('', '意思相近的特质只取最贴近的一项，不要同时给；拿不准就不给。只凭名字相似不算依据，必须符合冒号后的判定标准。');
-    if (defList.some((d) => d.bundle && d.bundle.waivable)) lines.push('', '附带特质与人设或用户注明的性格相反时，可在 waive 里写上该附带特质名免掉；标为不可免除的不能免掉。');
-    const statusList = Array.isArray(statusDefs) ? statusDefs.filter((d) => d && d.name) : [];
+    if (hasWaivable) lines.push('', '附带特质与人设或用户注明的性格相反时，可在 waive 里写上该附带特质名免掉；标为不可免除的不能免掉。');
     if (statusList.length) {
         lines.push('', '可选状态（只能从下表选择）：');
         for (const d of statusList) lines.push(`- ${d.name}${d.relation ? '（关系状态，需写 toward）' : ''}：${clean(d.desc)}`);
@@ -184,11 +212,11 @@ export function buildReviewPrompt(payload, defs, mode = 'story', eventTypes = []
         p.floors.forEach((f) => lines.push(`【${f.role === 'user' ? '用户' : 'AI'}${f.no != null ? ` 第${f.no}楼` : ''}】${f.text}`));
     }
     if (mode === 'initial') {
-        lines.push('', `只输出一段 JSON，不要任何解释或代码块标记，格式：${JSON_SHAPE}`, '每个角色都写 tags；没有合适特质时 add 留空；不写 remove，events 留空；特质名必须与上表完全一致。', ...(worldLine ? [worldLine] : []));
+        lines.push('', `只输出一段 JSON，不要任何解释或代码块标记，格式：${JSON_SHAPE}`, '每个角色都写 tags；没有合适特质时 add 留空；特质名必须与上表完全一致。', ...(worldLine ? [worldLine] : []));
         return lines.join('\n');
     }
     const kinds = [...(Array.isArray(eventTypes) ? eventTypes : []), ...REVIEW_EVENT_TYPES];
-    lines.push('', `另外，最近正文里若有明确发生的下列事件，在 events 里记一条（name 为受事角色，dir 写 ta 表示主角对 TA、me 表示 TA 对主角，可省）：${kinds.join('、')}。没有就留空。`);
+    lines.push('', `另外，最近正文里若有明确发生的下列事件，在 events 里记一条（name 填涉及的非主角角色名，dir 写 ta 表示主角对 TA、me 表示 TA 对主角，可省）：${kinds.join('、')}。没有就留空。`);
     lines.push('', `只输出一段 JSON，不要任何解释或代码块标记，格式：${JSON_SHAPE}`, '没有变化的角色可以省略；add 为获得、remove 为失去；特质名必须与上表完全一致。', ...(worldLine ? [worldLine] : []));
     return lines.join('\n');
 }

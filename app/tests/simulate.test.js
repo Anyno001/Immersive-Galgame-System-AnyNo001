@@ -366,15 +366,15 @@ test('G8 小游戏回执：失败只显示未入账，明确重试后才显示�
     const node = h.board.querySelector('.igs-ws-points');
     const text = node.querySelector('span'), retry = node.querySelector('button');
     assert.match(text.textContent, /未入账/);
-    assert.doesNotMatch(text.textContent, /实发/);
+    assert.doesNotMatch(text.textContent, /获得 \d+ 积分/);
     assert.equal(retry.hidden, false);
     retry.click(); retry.click();
     await waitPointsFlush();
     assert.equal(retryCalls, 1);
     release({ ok: true, settled: true, approved: 2, amount: 1, limitReason: 'points-game-limit' });
     await waitPointsFlush();
-    assert.match(text.textContent, /核准 2，实发 1/);
-    assert.match(text.textContent, /额度限制/);
+    assert.match(text.textContent, /获得 1 积分/);
+    assert.match(text.textContent, /已达奖励上限/);
     assert.equal(retry.hidden, true);
     assert.equal(finishCalls, 1);
 });

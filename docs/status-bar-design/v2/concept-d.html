@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>合并状态栏</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="concept-d.css">
+</head>
+<body>
+  <header class="pg-head">
+    <h1>概念 D · 素笺装帧版</h1>
+    <p>无卡素笺整页版面：顶部双弧小花藤饰眉，收起态玉玦断口细环头像配护边比例小花与菱点间隔、紧凑居中；展开态整页四角回纹花角，角色间以细枝菱花线分隔，微弧花枝带微蕊与花萼、负好感用柔和褪墨反色，下方三格为钥匙（信任）、露珠（了解）、弯刺（芥蒂）配尖尾细针分隔；主角区落底部微角素带配顶缘居中微饰，按启用项自适应列数，底部弧翼花苞开关。</p>
+  </header>
+  <nav class="pg-ctl" id="skins"></nav>
+  <main id="board"></main>
+
+  <script src="skins.js"></script>
+  <script src="data.js"></script>
+  <!-- 本地私人预览头像：文件存在才生效，缺失时静默退回楷体首字 -->
+  <script src="avatars.local.js" onerror="void 0"></script>
+  <script src="shell.js"></script>
+  <script src="concept-d-art.js"></script>
+  <script src="concept-d-icons.js"></script>
+  <script src="concept-d.js"></script>
+  <script>IGSShell.mount(IGSConcept);</script>
+</body>
+</html>

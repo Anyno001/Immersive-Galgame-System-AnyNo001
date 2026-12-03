@@ -273,7 +273,7 @@ function cgStage(doc, { lead = [], tail = [] } = {}) {
             img.alt = current.caption || '';
             panel.textContent = '';
             const prompt = current.prompt || {};
-            const parts = [['正向提示词', prompt.positive], ['负向提示词', prompt.negative], ['交给写词的要求', current.request || prompt.request]]
+            const parts = [['正向提示词', prompt.positive], ['负向提示词', prompt.negative], ['生图补充要求', current.request || prompt.request]]
                 .filter(([, text]) => String(text || '').trim());
             for (const [label, text] of parts) {
                 panel.appendChild(dom(doc, 'b', '', label));
@@ -322,7 +322,7 @@ function albumSheet(ctx, list, onClose) {
         if (entry.nsfw) item.appendChild(dom(doc, 'span', 'igs-mj-album-tag', '成人向'));
         const load = () => Promise.resolve(ctx.penalty.read(entry.id)).then((got) => {
             if (!got || !got.ok || !got.url) {
-                pic.textContent = 'CG 库里已经没有这张';
+                pic.textContent = '这张 CG 已从图库移除';
                 return;
             }
             urls.set(entry.id, got.url);
@@ -675,7 +675,7 @@ export function createMahjongTable(ctx, kit) {
         };
         const others = who.targets.filter((name) => name !== '你');
         let label = `惩罚${others.join('、')}`;
-        if (who.targets.includes('你')) label = others.length ? `和${others.join('、')}一起接受${who.punisher}的惩罚` : `接受${who.punisher}的惩罚`;
+        if (who.targets.includes('你')) label = others.length ? '一起接受惩罚' : `接受${who.punisher}的惩罚`;
         const open = button(doc, 'igs-ws-chip igs-mj-punish', label);
         open.addEventListener('click', () => openSheet(card, who, { api, nsfw: status.nsfw === true }, spec));
         if (foot) foot.appendChild(open);
@@ -709,7 +709,7 @@ export function createMahjongTable(ctx, kit) {
             safe.addEventListener('click', () => pick(false));
             adult.addEventListener('click', () => pick(true));
             adult.disabled = !nsfwAllowed;
-            if (!nsfwAllowed) adult.title = '主程序生图设置里的 NSFW 插图没有开启';
+            if (!nsfwAllowed) adult.title = '尚未在生图设置中开启 NSFW 插图';
             modes.appendChild(safe);
             modes.appendChild(adult);
             form.appendChild(modes);
@@ -747,7 +747,7 @@ export function createMahjongTable(ctx, kit) {
             } catch (error) {
                 result = { ok: false, error: (error && error.message) || String(error) };
             }
-            if (!result || !result.ok || !result.url) return { ok: false, error: (result && result.error) || '图像来源没有交回图片' };
+            if (!result || !result.ok || !result.url) return { ok: false, error: (result && result.error) || '生图服务未返回图片' };
             if (result.id) {
                 rememberCg(shelf(host), {
                     id: result.id,
@@ -759,7 +759,7 @@ export function createMahjongTable(ctx, kit) {
             if (strip.length && spec.onStrip) spec.onStrip(strip);
             return result;
         };
-        const noteFor = (result, brief) => [result.id ? '已存进 CG 库。' : 'CG 库没有接上，这张只在这里看得到。',
+        const noteFor = (result, brief) => [result.id ? '已存进 CG 库。' : '未能存入 CG 库，这张图仅可在当前界面查看。',
             brief.strip.length ? `再来一局时${brief.strip.join('、')}换裸体立绘。` : ''].join('');
         go.addEventListener('click', async () => {
             const request = input.value.trim();
@@ -769,7 +769,7 @@ export function createMahjongTable(ctx, kit) {
             back.disabled = true;
             input.disabled = true;
             status.className = 'igs-mj-penalty-status';
-            status.textContent = '正在写词和出图，一般要一两分钟。可以先收起牌桌，画好了回来看。';
+            status.textContent = '正在生成惩罚 CG，大约需要一两分钟；可先收起牌桌，完成后再回来查看。';
             const worn = typeof spec.outfits === 'function' ? spec.outfits() : (spec.outfits || {});
             const brief = pictureBrief({ ...who, request, nsfw, outfits: worn, scene: spec.scene || '' });
             const result = await paintOnce(brief);
@@ -779,18 +779,18 @@ export function createMahjongTable(ctx, kit) {
             go.disabled = !ready();
             if (!result.ok) {
                 status.className = 'igs-mj-penalty-status is-error';
-                status.textContent = `没画成：${result.error}`;
+                status.textContent = `生成失败：${result.error}`;
                 return;
             }
             status.textContent = '';
             sheet.hidden = true;
             const viewer = cgStage(doc, {
                 lead: [
-                    { icon: ICONS.rerollCg, title: '重画这张（要求不变，重新写词出图）', async run() {
-                        viewer.busy('正在重画，一般要一两分钟。');
+                    { icon: ICONS.rerollCg, title: '重新生成（保持当前要求）', async run() {
+                        viewer.busy('正在重新生成，大约需要一两分钟。');
                         const again = await paintOnce(brief);
                         if (again.ok) viewer.show({ ...again, caption: brief.caption, note: noteFor(again, brief) });
-                        else viewer.fail(`没画成：${again.error}`);
+                        else viewer.fail(`生成失败：${again.error}`);
                     } },
                     { icon: ICONS.pencil, title: '改要求', run() {
                         viewer.node.remove();

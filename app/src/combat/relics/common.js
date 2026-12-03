@@ -4,7 +4,7 @@ import { P, X, aoe, ap, blk, cnt, draw, energy, heal, mod, op, relic, st, when }
 const r = (...args) => relic('c', ...args);
 
 export const COMMON_RELICS = Object.freeze([
-    r(1, '紫晶果', 'c', 't', X('win-points', { add: 5 }, '战斗胜利多得 5 金钱'), P('kill', [blk(4)], '击倒敌人时获得 4 点格挡'), { approx: true }),
+    r(1, '紫晶果', 'c', 't', X('win-points', { add: 5 }, '战斗胜利额外获得 5 积分'), P('kill', [blk(4)], '击倒敌人时获得 4 点格挡'), { approx: true }),
     r(2, '沉船铁锚', 'c', 't', P('battle-start', [blk(10)], '开战获得 10 点格挡'), P('battle-start', [blk(5), ap('plated', 2)], '开战获得 5 点格挡与 2 层甲层')),
     r(3, '琉璃弹袋', 'c', 't', P('battle-start', [st('vulnerable', 1, 'all-enemies')], '开战使全体敌人易伤 1 层'), P('turn-start', [when('turn-eq', 2, [st('vulnerable', 1, 'all-enemies')])], '第 2 回合开始使全体敌人易伤 1 层')),
     r(4, '行囊', 'c', 't', P('battle-start', [draw(2)], '开战多抽 2 张牌'), P('battle-start', [draw(1), energy(1)], '开战多抽 1 张牌并获得 1 点能量')),
@@ -22,6 +22,6 @@ export const COMMON_RELICS = Object.freeze([
     r(17, '山莓', 'c', 't', X('pickup', { hpMax: 7 }, '获得时最大生命 +7'), P('battle-start', [heal(3)], '开战回复 3 点生命')),
     r(18, '木桩靶', 'c', 'g', P('battle-start', [mod('damage-add', 3, { name: '击' })], '本场牌名含「击」的牌造成的伤害 +3'), P('card-played', [cnt('turn-first', 0, [blk(3)])], '每回合第一次打出攻击牌获得 3 点格挡', { cardType: 'attack' }), { approx: true }),
     r(19, '降魔杵', 'c', 't', P('battle-start', [st('strength', 1, 'self')], '开战获得 1 层攻击力'), P('battle-start', [ap('vigor', 4)], '开战获得 4 层蓄势')),
-    r(20, '战纹油彩', 'c', 't', X('pickup', { upgrade: { cardType: 'skill', count: 2 } }, '获得时随机升级卡组中的 2 张技能牌'), P('battle-start', [op('upgrade-pile', { from: 'draw', amount: 2 })], '开战本场随机升级抽牌堆中的 2 张牌')),
+    r(20, '战纹油彩', 'c', 't', X('pickup', { upgrade: { cardType: 'skill', count: 2 } }, '获得时随机升级卡组中的 2 张技能牌'), P('battle-start', [op('upgrade-pile', { from: 'draw', amount: 2 })], '开战时随机升级抽牌堆中的 2 张牌（仅本场生效）')),
     r(21, '磨刀砺石', 'c', 't', X('pickup', { upgrade: { cardType: 'attack', count: 2 } }, '获得时随机升级卡组中的 2 张攻击牌'), P('battle-start', [mod('damage-add', 2, { upgraded: true })], '本场已升级的牌造成的伤害 +2')),
 ]);

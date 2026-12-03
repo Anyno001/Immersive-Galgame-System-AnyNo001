@@ -527,8 +527,8 @@ export function createAutoIllustrationService(deps) {
                 const matched = Number.isFinite(found.anchorIndex);
                 if (matched) unsafeAnchors++; else unmatchedAnchors++;
                 report('warn', `第 ${messageId} 楼第 ${item.slotId} 张${matched
-                    ? '生成点已命中正文，但无法在完整结构之后安全插入'
-                    : '没有能对上正文的生成点'}，跳过`);
+                    ? '插图位置已命中正文，但暂时无法安全插入到合适段落'
+                    : '未能在正文中找到对应的插图位置'}，已跳过`);
                 continue;
             }
             const slot = Number(item.slotId);
@@ -558,9 +558,9 @@ export function createAutoIllustrationService(deps) {
         }
         if (!slots.length) {
             const error = unsafeAnchors
-                ? unmatchedAnchors ? `生成点均不可用（正文未命中 ${unmatchedAnchors} 个，无法安全插入 ${unsafeAnchors} 个）`
-                    : '生成点已命中正文，但没有安全的独占行插入位置'
-                : '数据库生图插件没有返回能对上正文的生成点';
+                ? unmatchedAnchors ? `插图位置均不可用（正文未匹配 ${unmatchedAnchors} 个，无法安全插入 ${unsafeAnchors} 个）`
+                    : '插图位置已命中正文，但找不到合适的段落插入位置'
+                : '数据库生图插件未返回能与正文对应的插图位置';
             await store.putFloor(key, { ...base, status: 'failed', error, updatedAt: now() });
             report('error', `第 ${messageId} 楼插图规划失败，未发送生图请求：${error}`);
             progress(floor, { phase: 'done' });
@@ -904,7 +904,7 @@ export function createAutoIllustrationService(deps) {
         }
         const outfits = todayOutfits(messageId, floor.text, numbered.characters);
         if (backend.via === 'dbgen') return planDbgenCg(messageId, floor, key, s, expected, decision, base, outfits);
-        report('info', `第 ${messageId} 楼开始规划插图（${decision.kind === 'nsfw' ? 'NSFW' : '过场'}），正在请求副 LLM…`);
+        report('info', `第 ${messageId} 楼开始规划插图（${decision.kind === 'nsfw' ? 'NSFW' : '过场'}），正在请求备用模型…`);
         progress(floor, { phase: 'write' });
         await store.putFloor(key, { ...base, status: 'planning', updatedAt: now() });
         let plan;
@@ -989,11 +989,11 @@ export function createAutoIllustrationService(deps) {
                 plan.slots = plan.slots.map((slot) => ({ ...slot, scene: [extra, slot.scene].filter(Boolean).join(', ') }));
             }
         } catch (error) {
-            plan = { ok: false, error: `副 LLM 规划失败：${(error && error.message) || error}` };
+            plan = { ok: false, error: `备用模型规划失败：${(error && error.message) || error}` };
         }
-        // 张数不符时多则截断、少则照用，不再整层作废（NSFW 楼层副 LLM 常少给一张）。
+        // 张数不符时多则截断、少则照用，不再整层作废（NSFW 楼层备用模型常少给一张）。
         if (plan.ok && decision.exact && plan.slots.length !== decision.want) {
-            report('warn', `第 ${messageId} 楼副 LLM 返回了 ${plan.slots.length} 张，与设定的 ${decision.want} 张不符，按 ${Math.min(plan.slots.length, decision.want)} 张生成`);
+            report('warn', `第 ${messageId} 楼备用模型返回了 ${plan.slots.length} 张，与设定的 ${decision.want} 张不符，按 ${Math.min(plan.slots.length, decision.want)} 张生成`);
             plan.slots = plan.slots.slice(0, decision.want);
         }
         if (!plan.ok) {
@@ -1012,10 +1012,10 @@ export function createAutoIllustrationService(deps) {
         const markedText = insertMarkers(floor.text, numbered.paragraphs, plan.slots);
         const placedSlots = slotsInText(markedText, plan.slots);
         for (const slot of plan.slots.filter(item => !placedSlots.includes(item))) {
-            report('warn', `第 ${messageId} 楼第 ${slot.slot} 张已选中第 ${slot.at} 段，但无法在完整结构之后安全插入，本张不出图`);
+            report('warn', `第 ${messageId} 楼第 ${slot.slot} 张已选中第 ${slot.at} 段，但找不到合适的插图插入位置，本张暂不出图`);
         }
         if (!placedSlots.length) {
-            const error = '生成点已选中正文段落，但没有安全的独占行插入位置';
+            const error = '已选中正文段落，但找不到合适的插图插入位置';
             await store.putFloor(key, { ...base, status: 'failed', error, updatedAt: now() });
             report('error', `第 ${messageId} 楼插图规划失败，未发送生图请求：${error}`);
             progress(floor, { phase: 'done' });
@@ -1379,7 +1379,7 @@ export function createAutoIllustrationService(deps) {
             const oldSlots = await store.getSlots(key, { deferImages: true });
             const oldFloor = await store.getFloor(key);
             const removed = await removeMarkers(floor, null);
-            if (!removed.ok) return { ...removed, error: '无法改写本楼的 CG 挂载点' };
+            if (!removed.ok) return { ...removed, error: '无法更新本楼的 CG 标记' };
             const latest = withAnyFloor(messageHost.readFloor(messageId), true) || { ...floor, text: stripIllustrationMarkers(floor.text) };
             let result;
             try { result = await run(Number(messageId), latest, key, captured, true); }
@@ -1467,7 +1467,7 @@ export function createAutoIllustrationService(deps) {
         if (!written?.ok) return { ok: false, ...written, error: written?.error || 'CG 写词失败' };
         const entries = written.captions || [written];
         const entry = entries.find(item => Number(item.slotId) === 1) || entries[0];
-        if (!entry?.caption) return { ok: false, error: 'CG 写词没有交回画面' };
+        if (!entry?.caption) return { ok: false, error: 'CG 写词未返回可用画面描述' };
         const checked = template ? preflightCgCaption(entry, task.promptTask, context) : { ok: true };
         if (!checked.ok) return checked;
         const request = template
@@ -1475,7 +1475,7 @@ export function createAutoIllustrationService(deps) {
             : inheritImageTaskLease(entry, { caption: entry.caption, ...(backend.mode === 'nai' && { captionMode: 'final' }) });
         const result = await generateCaption({ ...request, size, imageKind: 'cg', promptKind: nsfw ? 'nsfwCg' : 'cg',
             description: text, signal: guarded.signal, shouldStart: guarded.shouldStart });
-        if (!result?.ok || !hasSlotImage(result)) return { ok: false, ...result, error: result?.error || '图像来源没有交回图片' };
+        if (!result?.ok || !hasSlotImage(result)) return { ok: false, ...result, error: result?.error || '图像来源未返回图片' };
         const sent = result.prompt || {};
         return { ok: true, dataUrl: result.dataUrl, size, request: description,
             prompt: { positive: String(sent.positive || ''), negative: String(sent.negative || '') } };

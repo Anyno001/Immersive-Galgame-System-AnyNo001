@@ -5,6 +5,7 @@ import { normalizePromptEntries } from '../../scene/prompt-entries.js';
 import { normalizeDlcFxSettings } from '../../scene/fx-registry.js';
 // 设置快照的规范化（bridge 配置与阅读器设置）：纯函数，阅读器和设置器共用。
 import { MERMAID_ACCENT_DEFAULT, MERMAID_TONE_DEFAULT, normalizeMermaidAccent, normalizeMermaidTone } from './dialog-theme-mermaid.js';
+import { FOLIO_ACCENT_DEFAULT, FOLIO_TONE_DEFAULT, normalizeFolioAccent, normalizeFolioTone } from './dialog-theme-folio.js';
 import { normalizeEventCgs } from '../../scene/event-cg.js';
 import { normalizeSourceFilter, normalizeVirtualRegex } from '../../scene/message-source.js';
 import { normalizeSpriteEnhance } from './sprite-enhance.js';
@@ -329,6 +330,8 @@ export function normalizeReaderSettings(settings, legacyTheme) {
         underwaterSkin: true,
         mermaidTone: MERMAID_TONE_DEFAULT,
         mermaidAccent: MERMAID_ACCENT_DEFAULT,
+        folioTone: FOLIO_TONE_DEFAULT,
+        folioAccent: FOLIO_ACCENT_DEFAULT,
         cinemaBars: false,
         typewriter: { ...TYPEWRITER_DEFAULTS },
         stageShake: normalizeStageShakeSettings(null),
@@ -409,6 +412,8 @@ export function normalizeReaderSettings(settings, legacyTheme) {
     normalized.underwaterSkin = normalizeBoolean(normalized.underwaterSkin, true);
     normalized.mermaidTone = normalizeMermaidTone(normalized.mermaidTone);
     normalized.mermaidAccent = normalizeMermaidAccent(normalized.mermaidAccent);
+    normalized.folioTone = normalizeFolioTone(normalized.folioTone);
+    normalized.folioAccent = normalizeFolioAccent(normalized.folioAccent);
     normalized.cinemaBars = normalizeBoolean(normalized.cinemaBars, false);
     normalized.typewriter = normalizeTypewriterSettings(normalized.typewriter);
     normalized.stageShake = normalizeStageShakeSettings(normalized.stageShake);

@@ -17,13 +17,13 @@ export function normalizeLive2dConfig(raw = {}) {
         if (!name.trim() || !entry || entry.enabled === false) continue;
         const moods = Object.create(null);
         for (const [mood, action] of Object.entries(entry.moods || {})) {
-            if (!action || typeof action !== 'object') throw new Error('每个情绪映射必须是对象');
+            if (!action || typeof action !== 'object') throw new Error('情绪映射配置格式无效');
             const out = {};
             if (typeof action.expression === 'string') out.expression = action.expression;
             if (typeof action.motion === 'string' && action.motion) {
                 out.motion = action.motion;
                 out.index = Number(action.index == null ? 0 : action.index);
-                if (!Number.isInteger(out.index) || out.index < 0) throw new Error('动作 index 必须是非负整数');
+                if (!Number.isInteger(out.index) || out.index < 0) throw new Error('动作序号必须是非负整数');
             }
             moods[mood] = out;
         }

@@ -136,9 +136,9 @@ export function completeTask(st, t, cx) {
 const doneCount = (st) => st.tasks.filter((t) => t.status === 'done').length;
 export const ACHIEVEMENTS = [
     { id: 'first', name: '初出茅庐', desc: '完成第一个任务', cond: (st) => doneCount(st) >= 1 },
-    { id: 'five', name: '渐入佳境', desc: '完成5个任务', cond: (st) => doneCount(st) >= 5 },
-    { id: 'fifteen', name: '任务达人', desc: '完成15个任务', cond: (st) => doneCount(st) >= 15 },
-    { id: 'rich', name: '腰缠万贯', desc: '积分累积到300', legacyDesc: '积分累积到1000', cond: (st, cx) => pointBalance(st, cx) >= (cx.s.legacyPrice ? 1000 : 300) },
+    { id: 'five', name: '渐入佳境', desc: '完成 5 个任务', cond: (st) => doneCount(st) >= 5 },
+    { id: 'fifteen', name: '任务达人', desc: '完成 15 个任务', cond: (st) => doneCount(st) >= 15 },
+    { id: 'rich', name: '腰缠万贯', desc: '积分累积到 300', legacyDesc: '积分累积到 1000', cond: (st, cx) => pointBalance(st, cx) >= (cx.s.legacyPrice ? 1000 : 300) },
 ];
 const hasAch = (st, id) => st.achievements.some((a) => a.id === id);
 
@@ -148,7 +148,7 @@ export function unlockAch(st, id, name, desc, bonus, cx) {
     st.achievements.push(stamp(cx, { id, name, desc: desc || '' }));
     const granted = bonus ? withOriginSource(cx, { sourceId: `achievement:${id}`, sourceType: 'origin-achievement' },
         () => creditOrigin(st, bonus, cx)) : 0;
-    cx.events.push('宿主解锁成就「' + name + '」' + (desc ? '（' + desc + '）' : '') + (bonus ? '，实发积分' + granted : ''));
+    cx.events.push('宿主解锁成就「' + name + '」' + (desc ? '（' + desc + '）' : '') + (bonus ? '，获得 ' + granted + ' 积分' : ''));
     cx.notes = (cx.notes || []).concat([{ kind: 'achieve', name, desc: desc || '' }]);
     pushLog(st, '解锁成就「' + name + '」' + (bonus ? '　+' + granted : ''), '★', cx);
     return true;
@@ -335,7 +335,7 @@ const TYPES = ['主线', '支线', '日常'];
 const taskById = (st, op) => {
     const t = st.tasks.find((x) => String(x.id) === String(op.id));
     if (!t) return { err: fail('no-task', '没有这个任务' + (op.expectTitle ? '「' + op.expectTitle + '」' : '')) };
-    if (op.expectTitle != null && t.title !== op.expectTitle) return { err: fail('task-changed', '任务「' + op.expectTitle + '」在当前版本里不是同一个') };
+    if (op.expectTitle != null && t.title !== op.expectTitle) return { err: fail('task-changed', '任务「' + op.expectTitle + '」在当前剧情分支里已变更') };
     return { t };
 };
 
@@ -385,7 +385,7 @@ function useOriginLot(st, item, lot, cx) {
 }
 function mUse(st, op, cx) {
     const b = st.bag.find((x) => x.name === op.name);
-    if (!b) return fail('no-item', '当前版本的背包里没有「' + op.name + '」');
+    if (!b) return fail('no-item', '当前剧情分支的背包里没有「' + op.name + '」');
     const isTicket = /签|抽奖/.test(b.name);
     if (cx.economy) {
         for (const lot of takeOriginItem(st, b, 1)) useOriginLot(st, b, lot, cx);
@@ -402,7 +402,7 @@ function mUse(st, op, cx) {
 function mBuy(st, op, cx) {
     const it = st.shop.find((x) => x.name === op.name);
     if (!it) return fail('no-goods', '商城里没有「' + op.name + '」');
-    if (pointBalance(st, cx) < it.price) return fail('no-points', '积分不够购买「' + it.name + '」（需' + it.price + '，现有' + pointBalance(st, cx) + '）');
+    if (pointBalance(st, cx) < it.price) return fail('no-points', '积分不够购买「' + it.name + '」（需 ' + it.price + '，现有 ' + pointBalance(st, cx) + '）');
     const consumeId = chargeOrigin(st, it.price, cx);
     putOriginItem(st, { name: it.name, desc: it.desc, effect: it.effect || '' }, 1, cx,
         consumeId ? { sourceId: consumeId, sourceType: 'origin-item', consumeId } : originSource(cx));
@@ -441,7 +441,7 @@ function mChat(st, op, cx) {
     switch (op.type) {
         case 'chatMe': {
             const requestId = typeof op.requestId === 'string' && op.requestId ? op.requestId : null;
-            if (requestId && st.chat.some(row => row.requestId === requestId)) return fail('origin-chat-request-conflict', '提问标识已存在');
+            if (requestId && st.chat.some(row => row.requestId === requestId)) return fail('origin-chat-request-conflict', '该提问已提交，请勿重复发送');
             st.chat.push(chatRow(cx, { who: 'me', text: String(op.text || ''), ...(requestId && { requestId }) }));
             capChat(st);
             return OK;
@@ -500,7 +500,7 @@ export function applyManual(st, op, cx) {
         case 'use': r = mUse(st, op, cx); break;
         case 'draw':
             if (!st.gachaPool.length) r = fail('empty-pool', '奖池是空的');
-            else if (!op.free && pointBalance(st, cx) < drawCostOf(cx)) r = fail('no-points', '积分不够（需' + drawCostOf(cx) + '）');
+            else if (!op.free && pointBalance(st, cx) < drawCostOf(cx)) r = fail('no-points', '积分不够（需 ' + drawCostOf(cx) + '）');
             else { drawCore(st, !!op.free, cx); r = OK; }
             break;
         case 'addTask': case 'editTask': case 'completeTask': case 'deleteTask': r = mTask(st, op, cx); break;
@@ -510,8 +510,8 @@ export function applyManual(st, op, cx) {
             r = n ? OK : fail('nothing', '没有可生效的内容');
             break;
         }
-        case 'setShop': st.shop = (op.items || []).map((x) => ({ ...x })); st.lastShopTurn = cx.turn; pushLog(st, '商城已刷新（' + st.shop.length + '件）', '·', cx); r = OK; break;
-        case 'setGacha': st.gachaPool = (op.items || []).map((x) => ({ ...x })); pushLog(st, '奖池已重出（' + st.gachaPool.length + '件）', '·', cx); r = OK; break;
+        case 'setShop': st.shop = (op.items || []).map((x) => ({ ...x })); st.lastShopTurn = cx.turn; pushLog(st, '商城已刷新（' + st.shop.length + ' 件）', '·', cx); r = OK; break;
+        case 'setGacha': st.gachaPool = (op.items || []).map((x) => ({ ...x })); pushLog(st, '奖池已刷新（' + st.gachaPool.length + ' 件）', '·', cx); r = OK; break;
         default: r = mList(st, op, cx) || mChat(st, op, cx) || fail('unknown-op', '未知操作 ' + op.type);
     }
     if (r.ok) { checkExpiry(st, cx); checkAchievements(st, cx); }

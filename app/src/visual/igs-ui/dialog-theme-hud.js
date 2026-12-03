@@ -4,6 +4,8 @@ import { DIALOG_SKIN_QINGLV, QINGLV_HUD_THEME } from './dialog-theme-guofeng.js'
 import { DIALOG_SKIN_XIANXIA_INK, XIANXIA_HUD_THEME } from './dialog-theme-xianxia.js';
 import { DIALOG_SKIN_WUXIA_INK, WUXIA_HUD_THEME } from './dialog-theme-wuxia.js';
 import { DIALOG_SKIN_MERMAID, MERMAID_HUD_THEME } from './dialog-theme-mermaid.js';
+import { DIALOG_SKIN_FOLIO, FOLIO_HUD_THEME } from './dialog-theme-folio.js';
+import { DIALOG_SKIN_CHAMPAGNE, CHAMPAGNE_HUD_THEME } from './dialog-theme-champagne.js';
 import { DIALOG_SKIN_FAIRY_TALE, FAIRY_HUD_THEME } from './dialog-theme-fairytale.js';
 import { DIALOG_SKIN_HORROR_GORE, GORE_HUD_THEME } from './dialog-theme-horror-blood.js';
 import { DIALOG_SKIN_HORROR_MONITOR, MONITOR_HUD_THEME } from './dialog-theme-horror-monitor.js';
@@ -166,6 +168,8 @@ const HUD_THEMES = Object.freeze({
     [DIALOG_SKIN_XIANXIA_INK]: XIANXIA_HUD_THEME,
     [DIALOG_SKIN_WUXIA_INK]: WUXIA_HUD_THEME,
     [DIALOG_SKIN_MERMAID]: MERMAID_HUD_THEME,
+    [DIALOG_SKIN_FOLIO]: FOLIO_HUD_THEME,
+    [DIALOG_SKIN_CHAMPAGNE]: CHAMPAGNE_HUD_THEME,
     [DIALOG_SKIN_FAIRY_TALE]: FAIRY_HUD_THEME,
     [DIALOG_SKIN_HORROR_GORE]: GORE_HUD_THEME,
     [DIALOG_SKIN_HORROR_MONITOR]: MONITOR_HUD_THEME,

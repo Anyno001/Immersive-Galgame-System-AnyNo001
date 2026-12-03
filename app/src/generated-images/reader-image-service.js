@@ -228,7 +228,12 @@ export function createReaderImageService(options = {}) {
                 if (result.ok === false) return result;
                 return {
                     ok: true,
-                    message: { dbgen: '数据库生图插件真实生成测试成功', baibai: `柏宝绘真实生成测试成功${result.providerId === 'vn.provider.nai' ? '（未检测到柏宝绘或出图失败，由内置 NAI 兜底）' : ''}` }[imageApi.mode] || '图像 API 真实生成测试成功',
+                    message: {
+                        dbgen: '数据库生图插件真实生成测试成功',
+                        baibai: result.providerId === 'vn.provider.nai'
+                            ? '未检测到柏宝绘或柏宝绘出图失败，本次测试已改由内置 NAI 完成出图'
+                            : '柏宝绘真实生成测试成功',
+                    }[imageApi.mode] || '图像 API 真实生成测试成功',
                     url: result.url,
                     providerId: result.providerId,
                 };

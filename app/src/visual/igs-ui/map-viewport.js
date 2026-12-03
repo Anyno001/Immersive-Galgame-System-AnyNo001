@@ -31,15 +31,21 @@ export function panMapCamera(camera, dx, dy) {
     return { k: camera.k, tx: camera.tx + dx, ty: camera.ty + dy };
 }
 
-// 把世界点 (wx, wy) 移到视口中心；世界尺寸大于视口时夹紧边缘，避免露出底图外的空白。
-export function centerMapCamera(camera, viewW, viewH, worldW, worldH, wx, wy) {
-    if (!camera || !(viewW > 0) || !(viewH > 0)) return camera;
+// 夹紧相机边缘：底图大于视口时不露出黑边，小于视口时保持居中。
+export function clampMapCamera(camera, viewW, viewH, worldW, worldH) {
+    if (!camera || !(viewW > 0) || !(viewH > 0) || !(worldW > 0) || !(worldH > 0)) return camera;
     const clamp = (value, span, view) => span <= view ? (view - span) / 2 : Math.min(0, Math.max(view - span, value));
     return {
         k: camera.k,
-        tx: clamp(viewW / 2 - wx * camera.k, worldW * camera.k, viewW),
-        ty: clamp(viewH / 2 - wy * camera.k, worldH * camera.k, viewH),
+        tx: clamp(camera.tx, worldW * camera.k, viewW),
+        ty: clamp(camera.ty, worldH * camera.k, viewH),
     };
+}
+
+// 把世界点 (wx, wy) 移到视口中心；世界尺寸大于视口时夹紧边缘，避免露出底图外的空白。
+export function centerMapCamera(camera, viewW, viewH, worldW, worldH, wx, wy) {
+    if (!camera || !(viewW > 0) || !(viewH > 0)) return camera;
+    return clampMapCamera({ k: camera.k, tx: viewW / 2 - wx * camera.k, ty: viewH / 2 - wy * camera.k }, viewW, viewH, worldW, worldH);
 }
 
 export function mapWorldToScreen(camera, x, y) {

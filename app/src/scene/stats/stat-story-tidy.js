@@ -18,7 +18,7 @@ export function buildTidyPrompt(rows, builtins = builtinSkillNames()) {
         'merge-builtin：剧情技能并入某个内置技能（to 须在内置技能清单内）。',
         'merge-story：几个剧情技能并入其中一个（to 须是上面的剧情技能）。',
         'rename：剧情技能改成更像技能的名字（to 为1到8个字，不与现有技能重名）。',
-        '只输出 JSON 数组，每项形如：{"type":"merge-builtin","from":"剧情技能名","to":"目标","reason":"一句话理由"}。from 可以是名称数组。没有建议就输出 []。',
+        '只输出 JSON 数组，每项形如：{"type":"merge-builtin","from":"剧情技能名","to":"目标","reason":"一句话理由"}。merge-builtin、merge-story 时 from 可写单个名称或名称数组，rename 时 from 写单个名称。没有建议就输出 []。',
     ].join('\n');
 }
 

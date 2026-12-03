@@ -79,8 +79,8 @@ const SETTINGS_BUSY_LABELS = Object.freeze({
 export function settingsBusyLabel(action) {
     const name = String(action || '');
     if (SETTINGS_BUSY_LABELS[name]) return SETTINGS_BUSY_LABELS[name];
-    if (/^(?:char-(?:generate|redraw)-sprite|outfit-generate-nude|status-avatar-generate|(?:char|outfit)-expression-retry|scene-variant-(?:set|retry)|wardrobe-reference):/.test(name)) return '生图中';
-    if (/^wardrobe-generate-prompt:/.test(name)) return '写词中';
+    if (/^(?:char-(?:generate|redraw)-sprite|outfit-generate-nude|status-avatar-generate|(?:char|outfit)-expression-retry|scene-variant-(?:set|retry)|wardrobe-reference):/.test(name)) return '生图中…';
+    if (/^wardrobe-generate-prompt:/.test(name)) return '写词中…';
     if (/^gen-temp-accept:/.test(name)) return '入库中…';
     return '';
 }
@@ -101,7 +101,7 @@ function progressTaskSummary() {
     const text = texts.length === 1 ? texts[0] : `${texts[texts.length - 1]}（共 ${texts.length} 项在画）`;
     const stoppable = tasks.filter((task) => task.stop && !task.stopping).length;
     const stopping = tasks.some((task) => task.stopping);
-    return { text, indeterminate: true, button: '生图中', stop: stoppable ? (tasks.length > 1 ? '全部停止' : '停止') : stopping ? '正在停止…' : '' };
+    return { text, indeterminate: true, button: '生图中…', stop: stoppable ? (tasks.length > 1 ? '全部停止' : '停止') : stopping ? '正在停止…' : '' };
 }
 
 // 进度条上的停止键：停掉所有可停的任务。排队的请求立即撤下；已发出的那张等不回来就丢弃结果。
@@ -119,7 +119,7 @@ export function beginSettingsProgress(getHost, text, { onStop } = {}) {
     const id = ++progressTaskSeq;
     const host = () => (typeof getHost === 'function' ? getHost() : getHost);
     const refresh = () => showSettingsProgress(host(), progressTaskSummary());
-    progressTasks.set(id, { text: String(text || '生图中'), stop: typeof onStop === 'function' ? onStop : null, stopping: false });
+    progressTasks.set(id, { text: String(text || '生图中…'), stop: typeof onStop === 'function' ? onStop : null, stopping: false });
     refreshProgress = refresh;
     refresh();
     return {

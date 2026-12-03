@@ -1,5 +1,5 @@
 import { createRandom, createNoise2D } from './seed-random.js';
-import { classifyMapPlace, MAP_WATER_CATEGORIES } from './place-semantics.js';
+import { classifyMapPlace, MAP_WATER_CATEGORIES, resolvePlaceWaterRole } from './place-semantics.js';
 import { dist, nearestOnPolyline, smoothPath, pointInPolygon, polylineAngle, blobPolygon } from './geometry.js';
 import { getMapTheme } from './themes.js';
 import {
@@ -8,28 +8,32 @@ import {
     createGrid, cellIndex, cellCenter, flagAt, zoneAt, urbanAt, stamp, stampPath, fineStampPath,
 } from './city-grid.js';
 import { createTensorField, createPointHash, traceLevel, joinDeadEnds, seedCandidates } from './city-roads.js';
-import { planLots, planCars, planBoats } from './city-lots.js';
-import { planParks, planWildTrees, planStreetTrees } from './city-green.js';
+import { planLots } from './city-lots.js';
+import { planParks } from './city-green.js';
 
 export { MAP_GEN_CELL };
-const ARTERIAL_WIDTH = 14;
-const LINK_WIDTH = 9;
+const ARTERIAL_WIDTH = 12;
+const LINK_WIDTH = 7.5;
 const STREET_STEP = 6;
+const EDGE_MARGIN = 54;
+const LAND_WATER_CLEARANCE = 26;
+const MIN_ANCHOR_SPACING = 72;
 
 const LANDMARK_CLEARANCE = Object.freeze({
-    school: 64, park: 16, shrine: 28, station: 40, tower: 38, castle: 72, hospital: 38,
-    public: 40, commercial: 34, residential: 26, generic: 28, sea: 18, river: 18, lake: 0,
+    school: 42, park: 24, shrine: 30, station: 36, tower: 34, castle: 46, hospital: 34,
+    public: 34, commercial: 32, residential: 28, generic: 28, sea: 20, river: 20, lake: 0,
 });
-// 地点对周边建筑密度的加成（只影响建筑，不影响路网，保证新增地点不牵动远处街道）。
+// 地点对周边建筑密度的加成（只影响建筑，不影响水系与路网，保证新增地点不牵动远处街道）。
 const ANCHOR_URBAN = Object.freeze({
-    commercial: 0.38, station: 0.4, public: 0.3, hospital: 0.3, tower: 0.32, castle: 0.26, residential: 0.2, school: 0.14, generic: 0.14,
+    commercial: 0.34, station: 0.36, public: 0.26, hospital: 0.26, tower: 0.28, castle: 0.24, residential: 0.18, school: 0.14, generic: 0.14,
 });
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const round4 = value => Math.round(Number(value) * 10000) / 10000;
 
-// 城市尺度几何：先定指针（锚点），再让水系、道路、街区与建筑绕开锚点生长。
-// 输出为纯数据，不含函数与 DOM，渲染器与光照层都只读它。
+// 城市尺度几何：先定稳定水系与基础地形，再将地点按语义安全吸附到合法地块，最后沿张量场生长路网与纯平建筑基底。
+// 输出为纯数据（含 resolvedPoints 供面板落针），不含函数与 DOM。
 export function generateCityScene(input) {
     const steps = generateCitySteps(input);
     let step = steps.next();
@@ -43,34 +47,49 @@ function* generateCitySteps(input) {
     const root = createRandom(input.seed);
     const noise = createNoise2D(root.fork('noise').seed);
     const theme = input.theme || 'modern';
-    const anchors = (input.points || []).map((point, index) => ({
-        id: String(point.id ?? index),
-        name: String(point.name ?? ''),
-        x: clamp(Number(point.x) || 0, 0, 1) * W,
-        y: clamp(Number(point.y) || 0, 0, 1) * H,
-        category: point.category || classifyMapPlace(point.name, point.description),
-    }));
+    const pal = getMapTheme(theme, input.palette);
+    const anchors = (input.points || []).map((point, index) => {
+        const category = point.category || classifyMapPlace(point.name, point.description);
+        const role = resolvePlaceWaterRole(point.name, category);
+        const origX = clamp(Number(point.x) || 0, 0, 1) * W;
+        const origY = clamp(Number(point.y) || 0, 0, 1) * H;
+        return {
+            id: String(point.id ?? index),
+            name: String(point.name ?? ''),
+            origX, origY,
+            x: origX, y: origY,
+            auto: Boolean(point.auto),
+            manual: Boolean(point.manual),
+            snapped: false,
+            category,
+            role,
+        };
+    });
     const grid = createGrid(W, H);
     const scene = {
         width: W, height: H, theme, cell: MAP_GEN_CELL,
         sea: null, rivers: [], lakes: [], ponds: [], mainRoads: [], streets: [], lanes: [], paths: [], rails: [], bridges: [],
         ground: null, fields: [], parking: [], courts: [], buildings: [], trees: [], landmarks: [], cars: [], boats: [], lights: [],
+        resolvedPoints: [],
     };
-    const land = anchors.filter(a => !MAP_WATER_CATEGORIES.includes(a.category));
 
-    planWater(scene, anchors, land, root.fork('water'), noise, W, H);
+    planWater(scene, anchors, root.fork('water'), noise, W, H);
     yield 'water';
     rasterizeWater(scene, grid);
     yield 'water-grid';
-    for (const a of anchors) a.wet = Boolean(flagAt(grid, a.x, a.y) & F_WATER);
 
-    planZones(scene, anchors, grid, root.fork('zones'), noise, getMapTheme(theme));
+    initBaseFields(grid, root.fork('zones'), noise, pal);
+    snapAnchorsToTerrain(scene, anchors, grid, W, H);
+    finalizeZones(scene, anchors, grid, root.fork('zones-anchors'), noise);
     planRails(scene, anchors, grid, root.fork('rail'), W, H);
     yield 'zones';
 
     const field = createTensorField(W, H, root.fork('field'), noise, scene);
     const roads = planRoadNetwork(scene, grid, field, root.fork('roads'), W, H);
     yield 'roads';
+
+    refineAnchorsWithRoads(scene, anchors, grid, W, H);
+    for (const a of anchors) a.wet = Boolean(flagAt(grid, a.x, a.y) & F_WATER);
 
     planLandmarks(scene, anchors, grid, field, root.fork('landmarks'));
     const entrances = cutStreets(scene, grid, roads.streets, scene.mainRoads);
@@ -81,46 +100,52 @@ function* generateCitySteps(input) {
 
     planParks(scene, grid, entrances, root.fork('parks'), noise, field);
     yield 'parks';
-    planLots(scene, grid, root.fork('lots'), getMapTheme(theme));
+    planLots(scene, grid, root.fork('lots'), pal);
     yield 'lots';
-    planStreetTrees(scene, grid, root.fork('street-trees'));
-    planWildTrees(scene, grid, root.fork('trees'), noise);
-    planCars(scene, grid, root.fork('cars'));
-    planBoats(scene, grid, root.fork('boats'));
     planLights(scene, root.fork('lights'));
     scene.ground = { cols: grid.cols, rows: grid.rows, zone: Array.from(grid.zone), urban: Array.from(grid.urban, v => Math.round(v * 100) / 100) };
+    scene.resolvedPoints = anchors.map(a => ({
+        id: a.id,
+        x: round4(clamp(a.x / W, 0, 1)),
+        y: round4(clamp(a.y / H, 0, 1)),
+        wx: Math.round(a.x * 10) / 10,
+        wy: Math.round(a.y * 10) / 10,
+        snapped: a.snapped,
+        category: a.category,
+        role: a.role,
+    }));
     return scene;
 }
 
-// ---------- 水系 ----------
+// ---------- 水系（只由种子与水域地点宏观方位决定，不再被陆地坐标拉偏或强压成豁口） ----------
 
-function planWater(scene, anchors, land, rng, noise, W, H) {
+function planWater(scene, anchors, rng, noise, W, H) {
     const seaAnchors = anchors.filter(a => a.category === 'sea');
-    const riverAnchors = anchors.filter(a => a.category === 'river');
-    if (seaAnchors.length) scene.sea = planSea(seaAnchors, land, rng.fork('sea'), noise, W, H);
-    const wantRiver = riverAnchors.length > 0 || (scene.sea ? rng.chance(0.3) : rng.chance(0.72));
+    const riverAnchors = anchors.filter(a => a.category === 'river' || a.role === 'bridge');
+    if (seaAnchors.length) scene.sea = planSea(seaAnchors, rng.fork('sea'), noise, W, H);
+    const wantRiver = riverAnchors.length > 0 || (scene.sea ? rng.chance(0.35) : rng.chance(0.75));
     if (wantRiver) {
-        const river = planRiver(riverAnchors, land, rng.fork('river'), noise, W, H, scene.sea?.side);
+        const river = planRiver(riverAnchors, rng.fork('river'), noise, W, H, scene.sea?.side);
         if (river) scene.rivers.push(river);
     }
-    for (const lake of anchors.filter(a => a.category === 'lake')) scene.lakes.push(planLake(lake, anchors, rng.fork(`lake:${lake.id}`), noise));
+    for (const lake of anchors.filter(a => a.category === 'lake')) {
+        scene.lakes.push(planLake(lake, anchors, rng.fork(`lake:${lake.id}`), noise));
+    }
 }
 
 const SIDES = Object.freeze(['top', 'bottom', 'left', 'right']);
-const BEACH_WORDS = /沙滩|海滩|海边|海岸|浜/;
+const BEACH_WORDS = /沙滩|海滩|海边|海岸|海滨|浜/;
 const depthFromSide = (side, x, y, W, H) => side === 'top' ? y : side === 'bottom' ? H - y : side === 'left' ? x : W - x;
 
-function planSea(seaAnchors, land, rng, noise, W, H) {
+function planSea(seaAnchors, rng, noise, W, H) {
     const side = SIDES.map(s => ({ s, d: seaAnchors.reduce((sum, a) => sum + depthFromSide(s, a.x, a.y, W, H), 0) / seaAnchors.length }))
         .sort((a, b) => a.d - b.d)[0].s;
     const span = side === 'top' || side === 'bottom' ? H : W;
     const along = side === 'top' || side === 'bottom' ? W : H;
-    // 沙滩、码头类地点落在岸上，泛称“海”的地点落在水面。
-    const shoreline = a => depthFromSide(side, a.x, a.y, W, H) + (BEACH_WORDS.test(a.name) || /港|码头|灯塔/.test(a.name) ? -20 : 8);
+    const shoreline = a => depthFromSide(side, a.x, a.y, W, H) + (a.role === 'shore' ? -18 : 14);
     const seaDepth = seaAnchors.reduce((sum, a) => sum + shoreline(a), 0) / seaAnchors.length;
-    const landDepth = land.length ? Math.min(...land.map(a => depthFromSide(side, a.x, a.y, W, H))) - 50 : Infinity;
-    const shore = clamp(Math.min(seaDepth, landDepth), span * 0.1, span * 0.45);
-    const amp = rng.range(14, 30);
+    const shore = clamp(seaDepth, span * 0.14, span * 0.34);
+    const amp = rng.range(14, 28);
     const offset = rng.range(0, 100);
     const coast = [];
     for (let t = -40; t <= along + 40; t += 16) {
@@ -133,71 +158,50 @@ function planSea(seaAnchors, land, rng, noise, W, H) {
     return { side, coast, polygon: [...coast, ...far], beach };
 }
 
-function planRiver(riverAnchors, land, rng, noise, W, H, seaSide) {
+function planRiver(riverAnchors, rng, noise, W, H, seaSide) {
     const scale = Math.min(W, H) / 900;
     let best = null;
-    for (let c = 0; c < 28; c++) {
-        // 有海时河道垂直于海岸、流入大海，而不是与海岸平行。
+    for (let c = 0; c < 18; c++) {
         const horizontal = seaSide ? seaSide === 'left' || seaSide === 'right' : rng.chance(W >= H ? 0.68 : 0.32);
-        let start = horizontal ? [-60, rng.range(0.12, 0.88) * H] : [rng.range(0.12, 0.88) * W, -60];
-        let end = horizontal ? [W + 60, rng.range(0.12, 0.88) * H] : [rng.range(0.12, 0.88) * W, H + 60];
+        let start = horizontal ? [-60, rng.range(0.18, 0.82) * H] : [rng.range(0.18, 0.82) * W, -60];
+        let end = horizontal ? [W + 60, rng.range(0.18, 0.82) * H] : [rng.range(0.18, 0.82) * W, H + 60];
         if (seaSide === 'top' || seaSide === 'left') [start, end] = [end, start];
         const control = [start];
-        const through = riverAnchors.length && rng.chance(0.6) ? rng.pick(riverAnchors) : null;
+        const through = riverAnchors.length && rng.chance(0.7) ? rng.pick(riverAnchors) : null;
         for (let k = 1; k <= 3; k++) {
             const t = k / 4;
             const bx = start[0] + (end[0] - start[0]) * t;
             const by = start[1] + (end[1] - start[1]) * t;
-            const swing = rng.range(-0.2, 0.2) * (horizontal ? H : W);
-            control.push(horizontal ? [bx, clamp(by + swing, 0.06 * H, 0.94 * H)] : [clamp(bx + swing, 0.06 * W, 0.94 * W), by]);
+            const swing = rng.range(-0.18, 0.18) * (horizontal ? H : W);
+            control.push(horizontal ? [bx, clamp(by + swing, 0.12 * H, 0.88 * H)] : [clamp(bx + swing, 0.12 * W, 0.88 * W), by]);
         }
         if (through) {
             const k = 1 + Math.round(clamp(horizontal ? through.x / W : through.y / H, 0, 1) * 2);
-            const shift = rng.chance(0.5) ? 1 : -1;
-            control[k] = horizontal ? [through.x, through.y + shift * 60 * scale] : [through.x + shift * 60 * scale, through.y];
+            control[k] = [clamp(through.x, 0.12 * W, 0.88 * W), clamp(through.y, 0.12 * H, 0.88 * H)];
         }
         control.push(end);
         const path = smoothPath(control, 12);
-        const baseHalf = rng.range(30, 44) * scale;
+        const baseHalf = rng.range(28, 42) * scale;
         const phase = rng.range(0, 100);
-        const halfs = path.map((_, i) => baseHalf * (1 + 0.22 * noise(i * 0.04 + phase, 9.1)));
+        const halfs = path.map((_, i) => baseHalf * (1 + 0.2 * noise(i * 0.04 + phase, 9.1)));
         let score = rng.next() * 4;
-        for (const a of land) {
-            const near = nearestOnPolyline(a.x, a.y, path);
-            const clearance = halfs[near.index] + 46;
-            if (near.distance < clearance) score += 2000 + (clearance - near.distance) * 40;
-        }
         for (const a of riverAnchors) {
             const near = nearestOnPolyline(a.x, a.y, path);
-            score += Math.abs(near.distance - halfs[near.index] - 10) * 3;
+            const targetDist = a.role === 'shore' ? halfs[near.index] + 18 : 0;
+            score += Math.abs(near.distance - targetDist) * 2.5;
         }
         if (!best || score < best.score) best = { score, path, halfs };
     }
     if (!best) return null;
-    // 仍压到陆上锚点时就地收窄为溪流，而不是挪动用户指定的坐标；收窄处前后平滑过渡，不出现突变的豁口。
-    const halfs = best.halfs.map((h, i) => {
-        const [x, y] = best.path[i];
-        let value = h;
-        for (const a of land) value = Math.min(value, dist(x, y, a.x, a.y) - 38);
-        return Math.max(value, 9);
-    });
-    const eased = halfs.map((_, i) => {
-        let min = Infinity;
-        for (let k = -4; k <= 4; k++) {
-            const j = clamp(i + k, 0, halfs.length - 1);
-            min = Math.min(min, halfs[j] + Math.abs(k) * 2.5);
-        }
-        return min;
-    });
-    const narrow = eased.filter(h => h <= 9).length / eased.length;
-    if (narrow > 0.25 && !riverAnchors.length) return null;
-    return { points: best.path, halfs: eased.map(h => Math.round(h * 10) / 10) };
+    return { points: best.path, halfs: best.halfs.map(h => Math.round(h * 10) / 10) };
 }
 
 function planLake(anchor, anchors, rng, noise) {
-    let radius = rng.range(46, 78);
-    for (const other of anchors) if (other !== anchor) radius = Math.min(radius, dist(other.x, other.y, anchor.x, anchor.y) - 40);
-    radius = Math.max(radius, 22);
+    let radius = rng.range(48, 76);
+    for (const other of anchors) {
+        if (other !== anchor && other.role === 'water') radius = Math.min(radius, dist(other.x, other.y, anchor.x, anchor.y) - 44);
+    }
+    radius = clamp(radius, 28, 76);
     return { x: anchor.x, y: anchor.y, r: Math.round(radius), polygon: blobPolygon(anchor.x, anchor.y, radius, 0.82, rng.range(0, 100), noise) };
 }
 
@@ -239,45 +243,231 @@ function markBanks(grid) {
     }
 }
 
+// ---------- 地形感知安全定位（彻底杜绝陆地地点落水或重叠） ----------
+
+function isDryClear(grid, x, y, clearance) {
+    if (x < EDGE_MARGIN || y < EDGE_MARGIN || x > grid.W - EDGE_MARGIN || y > grid.H - EDGE_MARGIN) return false;
+    if (flagAt(grid, x, y) & (F_WATER | F_BANK | F_OUT)) return false;
+    if (clearance <= 0) return true;
+    for (const r of [clearance * 0.5, clearance]) {
+        for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * Math.PI * 2;
+            if (flagAt(grid, x + Math.cos(a) * r, y + Math.sin(a) * r) & (F_WATER | F_OUT)) return false;
+        }
+    }
+    return true;
+}
+
+function isShoreSpot(grid, x, y) {
+    if (x < EDGE_MARGIN * 0.7 || y < EDGE_MARGIN * 0.7 || x > grid.W - EDGE_MARGIN * 0.7 || y > grid.H - EDGE_MARGIN * 0.7) return false;
+    if (flagAt(grid, x, y) & (F_WATER | F_OUT)) return false;
+    let touchesNearWater = false;
+    for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        if (flagAt(grid, x + Math.cos(a) * 10, y + Math.sin(a) * 10) & F_WATER) return false;
+        if (flagAt(grid, x + Math.cos(a) * 26, y + Math.sin(a) * 26) & F_WATER) touchesNearWater = true;
+    }
+    return touchesNearWater;
+}
+
+function semanticTerrainBonus(grid, x, y, category) {
+    const idx = cellIndex(grid, x, y);
+    if (idx < 0) return 0;
+    const u = grid.urban[idx];
+    const g = grid.green[idx];
+    if (category === 'park' || category === 'shrine') return g * 42 - u * 16;
+    if (category === 'commercial' || category === 'station' || category === 'tower' || category === 'public' || category === 'hospital') return u * 48;
+    if (category === 'residential') return (1 - Math.abs(u - 0.56)) * 34;
+    return u * 16;
+}
+
+function minDistToPlaced(placed, x, y) {
+    if (!placed.length) return Infinity;
+    let best = Infinity;
+    for (const p of placed) {
+        const d = dist(x, y, p.x, p.y);
+        if (d < best) best = d;
+    }
+    return best;
+}
+
+function findSafePoint(grid, tx, ty, placed, options) {
+    const { role, category, auto, W, H } = options;
+    const clampedX = clamp(tx, EDGE_MARGIN, W - EDGE_MARGIN);
+    const clampedY = clamp(ty, EDGE_MARGIN, H - EDGE_MARGIN);
+
+    const hasWater = grid.flags.some(f => Boolean(f & F_WATER));
+    if (role === 'water') {
+        if (minDistToPlaced(placed, clampedX, clampedY) >= MIN_ANCHOR_SPACING * 0.75) return { x: clampedX, y: clampedY, snapped: false };
+    }
+
+    // 显式指定坐标且当前位置本来就安全不重叠：直接保留原位置，不无故挪动。
+    if (!auto && role === 'land' && isDryClear(grid, clampedX, clampedY, LAND_WATER_CLEARANCE) && minDistToPlaced(placed, clampedX, clampedY) >= MIN_ANCHOR_SPACING * 0.78) {
+        return { x: clampedX, y: clampedY, snapped: dist(clampedX, clampedY, tx, ty) > 2 };
+    }
+    if (!auto && role === 'shore' && (!hasWater || isShoreSpot(grid, clampedX, clampedY)) && minDistToPlaced(placed, clampedX, clampedY) >= MIN_ANCHOR_SPACING * 0.78) {
+        return { x: clampedX, y: clampedY, snapped: dist(clampedX, clampedY, tx, ty) > 2 };
+    }
+
+    // 1. 亲水地点优先搜最近岸线干地。
+    if ((role === 'shore' || role === 'bridge') && hasWater) {
+        let best = null;
+        for (let r = 8; r <= Math.hypot(W, H) * 0.6; r += 12) {
+            const steps = Math.max(16, Math.min(48, Math.round(r * 0.45)));
+            for (let k = 0; k < steps; k++) {
+                const a = (k / steps) * Math.PI * 2;
+                const cx = clampedX + Math.cos(a) * r;
+                const cy = clampedY + Math.sin(a) * r;
+                if (!isShoreSpot(grid, cx, cy)) continue;
+                const sep = minDistToPlaced(placed, cx, cy);
+                if (sep < MIN_ANCHOR_SPACING * 0.72) continue;
+                const score = -r - (sep < MIN_ANCHOR_SPACING ? (MIN_ANCHOR_SPACING - sep) * 2 : 0);
+                if (!best || score > best.score) best = { x: cx, y: cy, score };
+            }
+            if (best && r > 90) break;
+        }
+        if (best) return { x: best.x, y: best.y, snapped: true };
+    }
+
+    // 2. 自动排位地点：在全图安全干地网格中结合语义区位与间距选点，天然落入合适街区。
+    if (auto && role !== 'water') {
+        let best = null;
+        for (const clearance of [LAND_WATER_CLEARANCE, 12, 0]) {
+            for (let y = EDGE_MARGIN + 18; y <= H - EDGE_MARGIN - 18; y += 28) {
+                for (let x = EDGE_MARGIN + 18; x <= W - EDGE_MARGIN - 18; x += 28) {
+                    if (!isDryClear(grid, x, y, clearance)) continue;
+                    const sep = minDistToPlaced(placed, x, y);
+                    if (sep < MIN_ANCHOR_SPACING * 0.8) continue;
+                    const dOrig = dist(x, y, clampedX, clampedY);
+                    const score = semanticTerrainBonus(grid, x, y, category) + Math.min(sep, 200) * 0.32 - dOrig * 0.14;
+                    if (!best || score > best.score) best = { x, y, score };
+                }
+            }
+            if (best) return { x: best.x, y: best.y, snapped: true };
+        }
+    }
+
+    // 3. 显式坐标落水/压岸/重叠：同心螺旋搜最近合法干地（分档放宽，确保 100% 不落水）。
+    for (const [clearance, minSep] of [[LAND_WATER_CLEARANCE, MIN_ANCHOR_SPACING * 0.75], [14, MIN_ANCHOR_SPACING * 0.55], [0, 28], [0, 0]]) {
+        let best = null;
+        for (let r = 8; r <= Math.hypot(W, H) * 0.75; r += r < 140 ? 10 : 18) {
+            const steps = Math.max(16, Math.min(48, Math.round(r * 0.45)));
+            for (let k = 0; k < steps; k++) {
+                const a = (k / steps) * Math.PI * 2;
+                const cx = clampedX + Math.cos(a) * r;
+                const cy = clampedY + Math.sin(a) * r;
+                if (role !== 'water' && !isDryClear(grid, cx, cy, clearance)) continue;
+                if (role === 'water' && (cx < 24 || cy < 24 || cx > W - 24 || cy > H - 24)) continue;
+                const sep = minDistToPlaced(placed, cx, cy);
+                if (sep < minSep) continue;
+                const bonus = role === 'land' ? semanticTerrainBonus(grid, cx, cy, category) * 0.25 : 0;
+                const score = -r + bonus;
+                if (!best || score > best.score) best = { x: cx, y: cy, score };
+            }
+            if (best) return { x: best.x, y: best.y, snapped: true };
+        }
+    }
+    return { x: clampedX, y: clampedY, snapped: false };
+}
+
+function snapAnchorsToTerrain(scene, anchors, grid, W, H) {
+    // 手动拖动定位点优先，其次表格显式坐标点，最后自动排位点。
+    const ordered = [...anchors].sort((a, b) => (a.manual ? 0 : a.auto ? 2 : 1) - (b.manual ? 0 : b.auto ? 2 : 1));
+    const placed = [];
+    for (const a of ordered) {
+        const res = findSafePoint(grid, a.origX, a.origY, placed, { role: a.role, category: a.category, auto: a.auto, W, H });
+        a.x = res.x;
+        a.y = res.y;
+        a.snapped = res.snapped || dist(a.x, a.y, a.origX, a.origY) > 2;
+        placed.push(a);
+    }
+    void scene;
+}
+
+function refineAnchorsWithRoads(scene, anchors, grid, W, H) {
+    const others = target => anchors.filter(item => item !== target);
+    for (const a of anchors) {
+        if (a.role === 'bridge' && scene.bridges.length) {
+            let best = null;
+            for (const bridge of scene.bridges) {
+                if (bridge.kind !== 'road' || bridge.points.length < 2) continue;
+                const mid = bridge.points[Math.floor(bridge.points.length / 2)];
+                const d = dist(a.origX, a.origY, mid[0], mid[1]);
+                if (minDistToPlaced(others(a), mid[0], mid[1]) < 46) continue;
+                if (!best || d < best.d) best = { x: mid[0], y: mid[1], d };
+            }
+            if (best) {
+                a.x = best.x;
+                a.y = best.y;
+                a.snapped = true;
+                continue;
+            }
+        }
+        // 非车站陆地地点恰好压在铁轨上时，就近微挪开铁轨。
+        if (a.role === 'land' && a.category !== 'station' && (flagAt(grid, a.x, a.y) & F_RAIL)) {
+            for (let r = 14; r <= 44; r += 10) {
+                let moved = false;
+                for (let k = 0; k < 16; k++) {
+                    const ang = (k / 16) * Math.PI * 2;
+                    const cx = a.x + Math.cos(ang) * r;
+                    const cy = a.y + Math.sin(ang) * r;
+                    if (!isDryClear(grid, cx, cy, 18)) continue;
+                    if (flagAt(grid, cx, cy) & F_RAIL) continue;
+                    if (minDistToPlaced(others(a), cx, cy) < 56) continue;
+                    a.x = cx; a.y = cy; a.snapped = true; moved = true; break;
+                }
+                if (moved) break;
+            }
+        }
+    }
+    void W; void H;
+}
+
 // ---------- 用地分区 ----------
 
-// 城区强度 urban 与绿意 green 只由种子决定（路网据此加密或放疏）；地点只在分区时额外加成建筑密度、圈出公园与神社林。
-function planZones(scene, anchors, grid, rng, noise, pal) {
+// 基础城区强度与绿意场只由种子决定（不依赖锚点，保证吸附定位和主路网都稳定）。
+function initBaseFields(grid, rng, noise, pal) {
     const W = grid.W;
     const H = grid.H;
-    const reach = 0.5 * Math.hypot(W, H) * (pal.urban || 0.9);
+    const reach = 0.5 * Math.hypot(W, H) * (pal.urban || 0.86);
     const cores = [{ x: W * rng.range(0.36, 0.64), y: H * rng.range(0.36, 0.64), r: reach * rng.range(0.85, 1.1) }];
-    if (rng.chance(0.65)) cores.push({ x: W * rng.range(0.12, 0.88), y: H * rng.range(0.15, 0.85), r: reach * rng.range(0.35, 0.6) });
+    if (rng.chance(0.65)) cores.push({ x: W * rng.range(0.14, 0.86), y: H * rng.range(0.16, 0.84), r: reach * rng.range(0.35, 0.6) });
     const uo = rng.range(0, 100);
     const go = rng.range(0, 100);
+    for (let i = 0; i < grid.flags.length; i++) {
+        const [x, y] = cellCenter(grid, i);
+        let u = 0;
+        for (const core of cores) u = Math.max(u, 1.08 - dist(x, y, core.x, core.y) / core.r);
+        grid.urban[i] = clamp(u + 0.24 * noise.fbm(x * 0.0028 + uo, y * 0.0028 - uo, 3), 0, 1);
+        grid.green[i] = noise.fbm(x * 0.0021 - go, y * 0.0021 + go, 3);
+    }
+}
+
+function finalizeZones(scene, anchors, grid, rng, noise) {
     const discs = [];
     for (const a of anchors) {
-        if (a.wet) continue;
+        if (a.role === 'water') continue;
         const local = rng.fork(`disc:${a.id}`);
         if (a.category === 'park') discs.push({ x: a.x, y: a.y, r: local.range(80, 125), zone: Z_PARK, phase: local.range(0, 50) });
         if (a.category === 'shrine') discs.push({ x: a.x, y: a.y, r: local.range(58, 84), zone: Z_GROVE, phase: local.range(0, 50) });
         if (a.category === 'castle') discs.push({ x: a.x, y: a.y, r: local.range(86, 104), zone: Z_PARK, phase: local.range(0, 50) });
     }
-    const beachBand = scene.sea ? (scene.sea.beach ? 30 : 10) : 0;
+    const beachBand = scene.sea ? (scene.sea.beach ? 28 : 10) : 0;
     for (let i = 0; i < grid.flags.length; i++) {
         const [x, y] = cellCenter(grid, i);
-        let u = 0;
-        for (const core of cores) u = Math.max(u, 1.08 - dist(x, y, core.x, core.y) / core.r);
-        u = clamp(u + 0.24 * noise.fbm(x * 0.0028 + uo, y * 0.0028 - uo, 3), 0, 1);
-        const g = noise.fbm(x * 0.0021 - go, y * 0.0021 + go, 3);
-        grid.urban[i] = u;
-        grid.green[i] = g;
+        const u = grid.urban[i];
+        const g = grid.green[i];
         if (grid.flags[i] & F_WATER) { grid.zone[i] = Z_WATER; continue; }
         if (beachBand && nearestOnPolyline(x, y, scene.sea.coast).distance < beachBand) { grid.zone[i] = Z_SAND; continue; }
         const disc = discs.find(d => dist(x, y, d.x, d.y) < d.r * (1 + 0.22 * noise(Math.atan2(y - d.y, x - d.x) * 1.2 + d.phase, 3.1)));
         if (disc) { grid.zone[i] = disc.zone; continue; }
-        const nearAnchor = anchors.some(a => !a.wet && dist(x, y, a.x, a.y) < 70);
+        const nearAnchor = anchors.some(a => a.role !== 'water' && dist(x, y, a.x, a.y) < 64);
         if (isWild(u, g) && !nearAnchor) { grid.zone[i] = Z_FOREST; continue; }
         if (isCityPark(u, g) || riversideGreen(scene, x, y, u)) { grid.zone[i] = Z_PARK; continue; }
         let v = u;
         for (const a of anchors) {
             const boost = ANCHOR_URBAN[a.category];
-            if (boost && !a.wet) v += boost * Math.exp(-((dist(x, y, a.x, a.y) / 170) ** 2));
+            if (boost && a.role !== 'water') v += boost * Math.exp(-((dist(x, y, a.x, a.y) / 160) ** 2));
         }
         grid.zone[i] = v >= 0.72 ? Z_DENSE : v >= 0.34 ? Z_SUBURB : v >= 0.17 ? Z_VILLAGE : Z_RURAL;
     }
@@ -554,15 +744,23 @@ function finishRoads(scene, grid) {
 function planLandmarks(scene, anchors, grid, field, rng) {
     for (const a of anchors) {
         const local = rng.fork(`landmark:${a.id}`);
-        if (a.category === 'lake' || a.wet) continue;
-        const kind = a.category === 'sea' || a.category === 'river'
-            ? (/港|码头|渡口/.test(a.name) ? 'pier' : 'shore') : a.category;
+        const kind = a.role === 'bridge' ? 'bridge'
+            : a.category === 'sea' || a.category === 'river'
+                ? (/港|码头|渡口/.test(a.name) ? 'pier' : 'shore')
+                : a.category;
         const angle = kind === 'station' ? (scene.rails[0]?.angle ?? 0) : field.angle(a.x, a.y);
-        const landmark = { kind, id: a.id, x: a.x, y: a.y, angle: Math.round(angle * 1000) / 1000, variant: local.int(0, 2) };
+        const landmark = {
+            kind, id: a.id, x: a.x, y: a.y,
+            angle: Math.round(angle * 1000) / 1000,
+            variant: local.int(0, 2),
+            role: a.role,
+        };
         if (kind === 'pier') landmark.angle = pierAngle(grid, a.x, a.y);
         scene.landmarks.push(landmark);
-        const clearance = LANDMARK_CLEARANCE[a.category] ?? LANDMARK_CLEARANCE.generic;
-        if (clearance) stamp(grid, a.x, a.y, clearance, F_CLEAR);
+        if (!a.wet && a.role !== 'water') {
+            const clearance = LANDMARK_CLEARANCE[a.category] ?? LANDMARK_CLEARANCE.generic;
+            if (clearance) stamp(grid, a.x, a.y, clearance, F_CLEAR);
+        }
     }
 }
 
@@ -577,39 +775,25 @@ function pierAngle(grid, x, y) {
     return best.angle;
 }
 
-// ---------- 灯光（供夜间光照层使用） ----------
+// ---------- 灯光（克制的暖金微光，供暗夜平面图叠加） ----------
 
 function planLights(scene, rng) {
     const push = (x, y, r, a) => scene.lights.push({ x: Math.round(x), y: Math.round(y), r, a });
     for (const road of scene.mainRoads) {
-        for (let i = 0; i < road.points.length; i += road.kind === 'link' ? 5 : 3) {
-            const angle = polylineAngle(road.points, i);
-            const side = (i % 2) ? 1 : -1;
-            const off = road.width / 2 + 1;
-            push(road.points[i][0] - Math.sin(angle) * off * side, road.points[i][1] + Math.cos(angle) * off * side, 14, 0.75);
+        for (let i = 0; i < road.points.length; i += road.kind === 'link' ? 8 : 6) {
+            push(road.points[i][0], road.points[i][1], 14, 0.28);
         }
-    }
-    for (const street of scene.streets) {
-        for (let i = 3; i < street.points.length; i += 8) push(street.points[i][0], street.points[i][1], 10, 0.5);
     }
     for (const bridge of scene.bridges) {
-        for (let i = 0; i < bridge.points.length; i += 3) {
-            const angle = polylineAngle(bridge.points, i);
-            for (const side of [-1, 1]) {
-                const off = bridge.width / 2 + 2;
-                push(bridge.points[i][0] - Math.sin(angle) * off * side, bridge.points[i][1] + Math.cos(angle) * off * side, 14, 0.9);
-            }
+        for (let i = 0; i < bridge.points.length; i += 4) {
+            push(bridge.points[i][0], bridge.points[i][1], 18, 0.48);
         }
-    }
-    for (const building of scene.buildings) {
-        if (rng.chance(building.dense ? 0.5 : 0.28)) push(building.x + rng.range(-2, 2), building.y + rng.range(-2, 2), rng.range(4, 7), building.dense ? 0.7 : 0.55);
     }
     for (const landmark of scene.landmarks) {
-        for (let k = 0; k < 4; k++) {
-            const angle = landmark.angle + (k / 4) * Math.PI * 2 + Math.PI / 4;
-            push(landmark.x + Math.cos(angle) * 24, landmark.y + Math.sin(angle) * 24, 14, 0.7);
-        }
+        push(landmark.x, landmark.y, 46, 0.68);
+        push(landmark.x, landmark.y, 22, 0.85);
     }
+    void rng;
 }
 
 export { generateCitySteps };

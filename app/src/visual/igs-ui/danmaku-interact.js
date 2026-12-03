@@ -49,9 +49,9 @@ function buildControls(doc, live, layout) {
     root.setAttribute('data-layout', layout);
     root.setAttribute('data-view', live.view);
     const bar = el(doc, 'div', 'igs-live-ctl-bar');
-    const pill = button(doc, 'igs-live-ctl-pill', 'compose', host ? '和观众说点什么' : '发个弹幕呗~');
+    const pill = button(doc, 'igs-live-ctl-pill', 'compose', host ? '和观众说点什么' : '发个弹幕呗～');
     const compose = el(doc, 'div', 'igs-live-ctl-compose');
-    const field = textField(doc, host ? '和观众说点什么' : '发个弹幕呗~');
+    const field = textField(doc, host ? '和观众说点什么' : '发个弹幕呗～');
     compose.append(field, button(doc, 'igs-live-ctl-send', 'send-text', '发送'));
     bar.append(pill, compose);
     let panel = null;

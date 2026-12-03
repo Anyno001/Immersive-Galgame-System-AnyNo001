@@ -1,7 +1,5 @@
-import { SOURCE_RULE } from './common.js';
-
 export const BACKGROUND_TASK = '绘制本轮指定地点的视觉小说背景空镜，不新增剧情人物。';
-const rules = [SOURCE_RULE,
+const rules = [
     '连贯描述建筑风格、空间结构、陈设地标、相对位置、时间、天气和必要光影。同一连续道路、墙面或列车不拆为多个互斥对象；区分固有颜色与光照。',
     '已提供前文只帮助延续同一空间的标志物位置和合理光影，明确换地点或时间推进才改变状态。不搬用旧镜头，不凭空消除持续痕迹。',
     '不添加人物、剪影、动物或文字，不输出人物身份、衣装与表情字段。按本次 writingRequirements/userPrompts 写明尺寸、镜头、质量、UC 和底色。',

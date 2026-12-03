@@ -22,7 +22,7 @@ export function renderCombatGenerationForm(form, busy = false) {
             ${form.error ? `<p role="alert">${esc(form.error)}</p>` : ''}
             ${field('useMvu', '', form.selection.useMvu, `MVU：${statusText(p?.mvuStatus)}${p?.mvuFloor != null ? ` · ${p.mvuFloor === 'chat' ? '聊天变量' : `第 ${p.mvuFloor + 1} 楼快照`}` : ''}`, disabled)}
             ${candidates || '<p>未识别到技能等路径，可在下面手动指定。</p>'}
-            <label>额外 MVU 路径（每行一个，使用 / 分隔；~1 表示名称中的 /）<textarea rows="2" data-generation-field="paths" placeholder="/主角/技能"${attr}>${esc(form.paths)}</textarea></label>
+            <label>额外 MVU 路径（每行一条，用 / 分隔层级；若名称本身含 / 请改写为 ~1）<textarea rows="2" data-generation-field="paths" placeholder="/主角/技能"${attr}>${esc(form.paths)}</textarea></label>
             ${field('useTables', '', form.selection.useTables, `数据库技能表：${statusText(p?.tableStatus)}`, disabled)}
             ${tables || '<p>没有发现技能／能力类表。</p>'}
             <label>资料冲突时优先参考 <select data-generation-field="priority"${attr}><option value="mvu"${form.selection.priority !== 'tables' ? ' selected' : ''}>MVU 变量</option><option value="tables"${form.selection.priority === 'tables' ? ' selected' : ''}>数据库技能表</option></select></label>

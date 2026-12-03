@@ -24,7 +24,7 @@ export function detectMissedAssets(input = {}) {
     return none;
 }
 
-export const MISSED_HINT_TEXT = '本楼有素材没生成，点此补发';
+export const MISSED_HINT_TEXT = '本楼有素材未生成，点此补全';
 
 export function createMissedHint(options = {}) {
     const handled = new Set();

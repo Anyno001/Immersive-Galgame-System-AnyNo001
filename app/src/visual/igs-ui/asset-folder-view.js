@@ -25,7 +25,7 @@ export function renderAssetFolderSelect(kind, name, kindState, { menu = false, m
     const where = current || '未分类';
     const select = `<select class="igs-folder-pick-select" ${moveAttribute}="${kind}" data-asset-name="${esc(name)}" aria-label="移到文件夹，现在在 ${esc(where)}">${opts}</select>`;
     if (menu) return `<label class="igs-add-menu-item igs-folder-pick-item" role="menuitem">移到文件夹<span class="igs-folder-pick-where">${esc(where)}</span>${select}</label>`;
-    return `<label class="igs-folder-pick${current ? ' is-set' : ''}" title="文件夹：${esc(where)}（点一下移动）">${FOLDER_ICON}`
+    return `<label class="igs-folder-pick${current ? ' is-set' : ''}" title="文件夹：${esc(where)}（点击移动）">${FOLDER_ICON}`
         + select + '</label>';
 }
 
@@ -35,12 +35,12 @@ function tile(kind, name, url, kindState, raw, select = null) {
     if (select) {
         // 批量选择：整张卡片就是一个勾选按钮，不弹大图、不开菜单。
         const on = select.has(name);
-        const img = u ? `<img loading="lazy" decoding="async" class="igs-asset-tile-thumb" src="${esc(u)}" alt="" onerror="this.classList.add('igs-sprite-thumb-broken')">` : '<div class="igs-asset-tile-thumb igs-asset-tile-empty">未配置</div>';
+        const img = u ? `<img loading="lazy" decoding="async" class="igs-asset-tile-thumb" src="${esc(u)}" alt="" onerror="this.classList.add('igs-sprite-thumb-broken')">` : '<div class="igs-asset-tile-thumb igs-asset-tile-empty">暂无图片</div>';
         return `<button type="button" class="igs-asset-tile is-selectable${on ? ' is-picked' : ''}" data-action="asset-pick:${kind}:${encSeg(name)}" aria-pressed="${on}">${img}<span class="igs-asset-tile-check" aria-hidden="true"></span><div class="igs-asset-tile-head"><div class="igs-asset-tile-name" title="${esc(name)}">${esc(name)}</div></div></button>`;
     }
     const thumb = u
         ? `<img loading="lazy" decoding="async" class="igs-asset-tile-thumb" src="${esc(u)}" alt="${esc(name)}" data-action="sprite-preview" onerror="this.classList.add('igs-sprite-thumb-broken')">`
-        : '<div class="igs-asset-tile-thumb igs-asset-tile-empty">未配置</div>';
+        : '<div class="igs-asset-tile-thumb igs-asset-tile-empty">暂无图片</div>';
     const stored = String(raw || '').trim();
     const id = stored.startsWith('igs-gen:') ? stored.slice('igs-gen:'.length) : '';
     // 「修改」由 asset-edit 动作切回列表并展开该条目，不改动素材数据。
@@ -89,7 +89,7 @@ export function renderAssetFolderView(kind, entries, options = {}) {
               + `<button type="button" class="igs-btn-mgr-icon" data-action="${prefix}-folder-remove:${kind}:${seg}" title="删除文件夹（条目移回未分类）" aria-label="删除文件夹">${TRASH}</button>`
             : '';
         return `<div class="igs-asset-folder"><div class="igs-asset-folder-head">`
-            + `<button type="button" class="igs-btn-mgr-icon" data-action="${prefix}-folder-toggle:${kind}:${seg}" aria-expanded="${open}" title="展开/折叠">${open ? DOWN : RIGHT}</button>`
+            + `<button type="button" class="igs-btn-mgr-icon" data-action="${prefix}-folder-toggle:${kind}:${seg}" aria-expanded="${open}" title="${open ? '收起' : '展开'}">${open ? DOWN : RIGHT}</button>`
             + `<span class="igs-asset-folder-name">${esc(g.folder || '未分类')}</span><span class="igs-asset-folder-count">${g.items.length}</span>${tools}</div>`
             + `${open ? body(g.items) : ''}</div>`;
     }).join('');

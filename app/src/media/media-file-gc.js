@@ -178,8 +178,9 @@ export function mediaFileGcFor(globalObject = globalThis) {
                     await state.put({ ...task, protected: false, attempts, paused: attempts >= RECOVERY_ATTEMPTS, error: lastError });
                 }
                 const rows = await state.all(), retryable = rows.filter(eligible);
+                const gcErr = lastError && !/^[a-z0-9_.:-]+$/i.test(String(lastError).trim()) ? lastError : '清理服务暂不可用';
                 if (rows.some(row => row.kind === 'gc' && row.paused)) recoveryNotice.update({ phase: 'failed',
-                    message: `服务端文件回收连续失败，已停止自动尝试：${lastError}。回收队列保留，现有图片继续保留。`,
+                    message: `闲置图片文件清理连续失败，已暂停自动清理：${gcErr}。待清理列表已保留，现有图片不受影响。`,
                     page: 'data', actionLabel: '打开备份与缓存' });
                 if (retryable.length) schedule(Math.min(60000, 5000 * 2 ** Math.max(...retryable.map(row => row.attempts || 0))));
                 else clearTimer();

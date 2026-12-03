@@ -41,7 +41,7 @@ export function renderAssetReviewPanel(container, items = [], handlers = {}) {
     }
     const title = doc.createElement('div');
     title.className = 'igs-asset-review-title';
-    title.textContent = items.length ? `本层待确认素材 ${items.length}${handlers.hasMore ? '+' : ''} 项，是否入库？` : '正文出现了衣柜里没有的衣服';
+    title.textContent = items.length ? `本楼有 ${items.length}${handlers.hasMore ? '+' : ''} 项新素材，是否入库？` : '正文出现了衣柜里没有的衣服';
     container.appendChild(title);
     // 多件新衣服时一键全部稍后：逐件走与单行「稍后」相同的回调，全部留在「待确认」。
     if (outfitAsks.length > 1) {
@@ -50,7 +50,7 @@ export function renderAssetReviewPanel(container, items = [], handlers = {}) {
         const deferAll = doc.createElement('button');
         deferAll.type = 'button';
         deferAll.className = 'is-wide';
-        deferAll.textContent = '全部稍后';
+        deferAll.textContent = '暂不处理';
         deferAll.setAttribute('data-outfit-ask-act', 'later-all');
         deferAll.addEventListener('click', (event) => {
             event.stopPropagation();
@@ -126,8 +126,8 @@ export function renderAssetReviewPanel(container, items = [], handlers = {}) {
         actions.className = 'igs-asset-review-actions is-triple';
         // 立绘经统一采用入口核验并保存身份；「入库并编辑 DNA」打开采用后的景别资料。
         // 「重画」丢掉这张并按本楼补全素材重新出图，DNA 与衣装保留。
-        const acts = [['library', item.type === 'background' ? '入库到场景' : '入库到角色'], ['chat', '仅本聊天'], ['reroll', '重画'], ['discarded', '丢弃']];
-        if (item.type === 'sprite') acts.splice(1, 0, ['library-dna', '入库并编辑 DNA']);
+        const acts = [['library', item.type === 'background' ? '存入场景库' : '存入角色库'], ['chat', '仅本聊天'], ['reroll', '重画'], ['discarded', '丢弃']];
+        if (item.type === 'sprite') acts.splice(1, 0, ['library-dna', '入库并改外貌']);
         for (const [act, text] of acts) {
             const button = doc.createElement('button');
             button.type = 'button';

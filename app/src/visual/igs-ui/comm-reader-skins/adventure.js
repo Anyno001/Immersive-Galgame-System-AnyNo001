@@ -113,18 +113,19 @@ export const css = `/* 省略号单独走中文宋体字形，居中不贴底 */
 
 /* ---------- 杂音：信纸被水洇了，一枚墨渍；墨渍挂在主对齐线左侧 ---------- */
 :root[data-skin="adventure"] .noise{padding:0 0 0 var(--adv-line)}
-:root[data-skin="adventure"] .noise button{position:relative;letter-spacing:.14em;gap:0}
-:root[data-skin="adventure"] .noise button::before{content:"";position:absolute;left:-19px;top:50%;width:11px;height:11px;margin-top:-6px;
+:root[data-skin="adventure"] .noise>button{position:relative;letter-spacing:.14em;gap:0}
+:root[data-skin="adventure"] .noise>button::before{content:"";position:absolute;left:-19px;top:50%;width:11px;height:11px;margin-top:-6px;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .8C8 1 8.4 2.6 9.8 3.2C11.4 4 11.2 6 10.4 7.2C9.6 8.6 10 10.4 8 10.8C6.6 11.2 5.6 10.2 4.2 10.6C2.4 11 1.2 9.6 1.4 8C1.6 6.8.4 6 .9 4.6C1.4 3 2.8 3.2 3.6 2C4.2 1.2 4.8.7 6 .8Z' fill='%23cbbf9f'/%3E%3Ccircle cx='11' cy='1.6' r='.9' fill='%23cbbf9f'/%3E%3C/svg%3E") center/100% no-repeat}
 :root[data-skin="adventure"] .noise .raw,:root[data-skin="adventure"] .narr{color:var(--narr-ink);text-wrap:pretty}
 /* 窄屏：旁白字号略收、右侧借 6px，常见长度的一句能单行放下，不挤出孤字 */
 :root[data-skin="adventure"] .noise .raw,:root[data-skin="adventure"] .narr{margin-right:-6px;font-size:13.5px;letter-spacing:.01em}
 :root[data-skin="adventure"] .narr{padding:2px 0 2px var(--adv-line)}
 /* 折叠键：信笺语言，收起时「展信 ▾」，展开后「折回 ▴」；浅反白小底，不描边，点击区仍是整行按钮 */
-:root[data-skin="adventure"] .noise button svg{display:none}
-:root[data-skin="adventure"] .noise button::after,:root[data-skin="adventure"] .hes button::after{content:"展信 ▾";margin-left:10px;padding:4px 7px 4px 8px;
+:root[data-skin="adventure"] .noise>button svg{display:none}
+:root[data-skin="adventure"] .noise>button::after,:root[data-skin="adventure"] .hes button::after{content:"展信 ▾";margin-left:10px;padding:4px 7px 4px 8px;
   background:rgba(239,230,210,.1);color:#d9c792;font:500 10.5px/1 var(--font);letter-spacing:.14em;white-space:nowrap}
-:root[data-skin="adventure"] .noise.open button::after,:root[data-skin="adventure"] .hes.open button::after{content:"折回 ▴"}
+:root[data-skin="adventure"] .noise.open>button::after,:root[data-skin="adventure"] .hes.open button::after{content:"折回 ▴"}
+:root[data-skin="adventure"] .noise.opts .raw{margin-left:calc(-1 * var(--adv-line));margin-right:0}
 
 /* 草稿：不再居中，和正文同一条线；菱形三点挂在线左侧 */
 :root[data-skin="adventure"] .hes{align-self:stretch;max-width:none;text-align:left;padding-left:var(--adv-line)}
@@ -214,6 +215,7 @@ export const css = `/* 省略号单独走中文宋体字形，居中不贴底 */
   box-shadow:inset 0 0 0 1px rgba(214,186,126,.78),inset 0 0 0 3px #253044,inset 0 0 0 4px rgba(214,186,126,.28)!important;color:#fbf4e2!important;
 }
 :root[data-skin="adventure"] .opt.on{
+  margin:0!important;
   background:var(--adv-orn-dark) left 7px center/20px 17px no-repeat,linear-gradient(180deg,#cbb17a,#b3965b)!important;
   box-shadow:inset 0 0 0 1px rgba(246,232,196,.65),inset 0 0 0 3px #bda166,inset 0 0 0 4px rgba(27,34,48,.28),0 4px 14px rgba(0,0,0,.35)!important;color:#181f2c!important;font-weight:600;
 }
@@ -223,10 +225,21 @@ export const css = `/* 省略号单独走中文宋体字形，居中不贴底 */
 
   var NUM=['零','一','两','三','四','五','六','七','八','九','十','十一','十二'];
   export const text = {
-    scene:'旅途见闻',
-    busy:function(){return '信鸽还在路上'},
-    time:function(t){var m=/^(\d+)小时后$/.exec(t);if(m){var n=+m[1];return '隔了'+(NUM[n]||n)+'个钟头，下一封才到'}return t},
-    noise1:'信纸洇了一块',
-    noise2:'信角沾了水渍',
-    draft:'信笺回归了原处'
+    scene: '旅途见闻',
+    busy: function (t) {
+      var s = String(t || '').trim();
+      return s ? '信鸽还在路上 · ' + s : '信鸽还在路上';
+    },
+    time: function (t) {
+      var m = /^(\d+)小时后$/.exec(t);
+      if (m) {
+        var n = +m[1];
+        return '隔了' + (NUM[n] || n) + '个小时，下一封才到';
+      }
+      return t;
+    },
+    noise1: '信纸洇了一块',
+    noise2: '信角沾了水渍',
+    draft: '信笺回归了原处',
+    recall: '刚才那行字被墨迹涂掉了'
   };

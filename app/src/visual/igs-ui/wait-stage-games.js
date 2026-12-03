@@ -298,7 +298,7 @@ function startWhoSaid(ctx, rounds) {
     chipRow(ctx, 'igs-ws-choices', round.options.map((name) => ({ id: name, label: name })), (item) => {
         if (ctx.isSettled()) return;
         const right = item.id === round.answer;
-        say(ctx, status, right ? `是${round.answer}。` : `是${round.answer}说的。`, right ? 'right' : 'wrong');
+        say(ctx, status, right ? `是${round.answer}。` : `是${round.answer}说的。`, right ? 'quoteRight' : 'quoteWrong');
         ctx.markDone();
         void points.finish({ win: right, first: true });
     });
@@ -375,12 +375,12 @@ function startMemory(ctx, rounds) {
                     if (pairs < total) return;
                     ctx.setNote(waitStageGameLine('right', ctx.random));
                     if (level + 1 >= levels) {
-                        status.textContent = `全部通关，最后一关 ${moves} 手。`;
+                        status.textContent = `全部通关，最后一关 ${moves} 步。`;
                         ctx.markDone();
                         void points.finish({ win: true, levels });
                         return;
                     }
-                    status.textContent = `第 ${level + 1} 关通过，${moves} 手。`;
+                    status.textContent = `第 ${level + 1} 关通过，${moves} 步。`;
                     const row = mountNode(ctx.doc, 'igs-ws-next');
                     const next = ctx.doc.createElement('button');
                     next.type = 'button';

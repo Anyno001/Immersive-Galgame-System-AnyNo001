@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>花枝状态栏</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="concept-a.css">
+</head>
+<body>
+  <header class="pg-head">
+    <h1>概念 A · 花枝</h1>
+    <p>每位角色一枝小花枝。好感每 20 开一朵，满 10 半开；负值时花不开，枝下落瓣。本楼新开的那一朵用纯主色并垫柔光。展开后信任、了解是叶，芥蒂是刺。</p>
+  </header>
+  <nav class="pg-ctl" id="skins"></nav>
+  <main id="board"></main>
+
+  <script src="skins.js"></script>
+  <script src="data.js"></script>
+  <!-- 本地私人预览头像：文件存在才生效，缺失时静默退回楷体首字 -->
+  <script src="avatars.local.js" onerror="void 0"></script>
+  <script src="shell.js"></script>
+  <script src="concept-a.js"></script>
+  <script>IGSShell.mount(IGSConcept);</script>
+</body>
+</html>

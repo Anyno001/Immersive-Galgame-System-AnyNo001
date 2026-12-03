@@ -143,7 +143,7 @@ export function createIgsModal({ getHost = () => null, getTheme = () => '', glob
                 card.className += ' igs-page-modal-card-comparison';
                 const comparison = doc.createElement('div');
                 comparison.className = 'igs-page-modal-comparison';
-                for (const [src, label] of [[entry.originalImageUrl, '本次原图'], [entry.imageUrl, '重绘候选（尚未保存）']]) {
+                for (const [src, label] of [[entry.originalImageUrl, '原图'], [entry.imageUrl, '重绘预览（尚未保存）']]) {
                     const figure = doc.createElement('figure');
                     const caption = doc.createElement('figcaption');
                     caption.textContent = label;
@@ -152,7 +152,7 @@ export function createIgsModal({ getHost = () => null, getTheme = () => '', glob
                     comparison.appendChild(figure);
                 }
                 card.appendChild(comparison);
-            } else card.appendChild(preview(entry.imageUrl, '尚未保存的一致性重绘候选'));
+            } else card.appendChild(preview(entry.imageUrl, '尚未保存的重绘预览'));
         }
         let input = null;
         let summary = null;

@@ -10,11 +10,10 @@ export function checkCharacterMeta(raw, caption, allowedKeys) {
         const diagnostic = { code: reason, field, issue,
             ...(Number.isInteger(captionIndex) && captionIndex >= 0 && captionIndex < 16 && { captionIndex }),
             ...(detail && { detail }) };
-        const details = [`code=${reason}`, `字段=${field}`, `原因=${issue}`,
-            ...(diagnostic.captionIndex !== undefined ? [`captionIndex=${diagnostic.captionIndex}`] : []),
-            ...(detail ? [`detail=${detail}`] : [])];
+        const issueLabels = { invalid: '格式有误', duplicate: '存在重复绑定', mismatch: '与当前角色信息不一致' };
+        const reasonText = issueLabels[issue] || '资料异常';
         return { ok: false, reason, diagnostic,
-            error: `角色资料无法可靠绑定，原图保持不变 [${details.join('；')}]` };
+            error: `角色资料校验失败（${reasonText}），原图保持不变` };
     };
     if (!plain(raw) || raw.version !== 1 || !Array.isArray(raw.characters) || raw.characters.length > 16)
         return fail('character-meta-shape', 'characterMeta');

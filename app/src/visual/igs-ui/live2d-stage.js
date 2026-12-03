@@ -64,7 +64,7 @@ export function syncLive2dStage(root, sprite, current, binding, layout) {
         observer?.observe(root, { attributes: true, attributeFilter: ['class', 'data-igs-paused', 'data-igs-stage-covered', 'data-igs-stage-rest'] });
         win.addEventListener('message', receive); doc.addEventListener('visibilitychange', state.update);
         current.live2dStage = state; current.live2dStatus = { type: 'loading', message: '正在加载模型…' };
-        timer = win.setTimeout(() => fail('加载超过 45 秒，请检查模型 CORS、网络和 SDK 地址；关闭阅读器后重开可重试。'), 45000);
+        timer = win.setTimeout(() => fail('加载超时（超过 45 秒），请检查网络连接、跨域设置及运行库地址；关闭阅读器后重新打开可重试'), 45000);
         sprite.append(frame);
         if (binding.modelId && !localPackage) readModelPackage(win, binding.modelId).then(pkg => {
             if (disposed) return; localPackage = pkg; packageReady = true; state.update();

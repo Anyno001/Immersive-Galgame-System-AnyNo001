@@ -193,7 +193,7 @@ registerMechanic({
             },
             value: (e) => -e.stacks,
             describe: (e, kit) => `移除自身 ${e.stacks} 层${kit.statusName(e.status)}`,
-            brief: (e, kit) => `去${kit.statusName(e.status)}${e.stacks}`,
+            brief: (e, kit) => `移除${kit.statusName(e.status)}${e.stacks}`,
         },
         // 连击成长：首用段数受档案段数上限约束，之后按使用次数或回合增长；静态伤害上限按首用段数计（同力量成长，属运行时成长）。
         'foe-volley': {
@@ -260,7 +260,7 @@ registerMechanic({
             damage: (e) => e.amount * e.hits,
             estimateDamage: (e, kit) => kit.estimate([surgeStrike(e, surgeAmount(kit.state, kit.attacker, e, kit.aimId ?? kit.target?.id))]),
             describe: (e, kit) => (e.source === 'target-hp'
-                ? `${kit.on(e.target)}造成（目标回合开始生命 ÷ ${e.div} + ${e.amount}）点伤害${e.hits > 1 ? ` ×${e.hits}` : ''}`
+                ? `${kit.on(e.target)}造成（目标回合初生命 ÷ ${e.div} + ${e.amount}）点伤害${e.hits > 1 ? ` ×${e.hits}` : ''}`
                 : `${kit.on(e.target)}造成 ${kit.fmt(e.amount)} 点伤害${e.hits > 1 ? ` ×${e.hits}` : ''}；${SURGE_TEXT[e.source]}伤害 +${e.per}${e.cap !== undefined ? `，至多 ${e.cap}` : ''}`),
             brief: (e) => `伤害成长${e.per ? `+${e.per}` : ''}`,
         },

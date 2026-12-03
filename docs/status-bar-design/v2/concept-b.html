@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>环绕状态栏</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="concept-b.css">
+</head>
+<body>
+  <header class="pg-head">
+    <h1>概念 B · 环绕</h1>
+    <p>头像是花心，十片花瓣绕成一圈，每片 10 好感；底部留一道缺口，数字落在缺口里。正值从左下顺时针开瓣，负值从右下逆时针转为褪墨色。本楼新开的那一片更亮更长，带一道小光。</p>
+  </header>
+  <nav class="pg-ctl" id="skins"></nav>
+  <main id="board"></main>
+
+  <script src="skins.js"></script>
+  <script src="data.js"></script>
+  <!-- 本地私人预览头像：文件存在才生效，缺失时静默退回楷体首字 -->
+  <script src="avatars.local.js" onerror="void 0"></script>
+  <script src="shell.js"></script>
+  <script src="concept-b.js"></script>
+  <script>IGSShell.mount(IGSConcept);</script>
+</body>
+</html>

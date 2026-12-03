@@ -35,7 +35,7 @@ export function pickAvatarCrop({ host, imageUrl, initial = null, radius = '50%',
         root.setAttribute('aria-modal', 'true');
         root.setAttribute('aria-label', '调整状态栏头像');
         const tip = el('div', 'igs-avatar-crop-tip');
-        tip.textContent = title || '拖动大图调整位置，滚轮、双指或下方拉杆缩放。右边是状态栏里的实际大小。';
+        tip.textContent = title || '拖动调整位置，滚轮、双指或滑块缩放，右侧为状态栏实际大小';
         const wrap = el('div', 'igs-avatar-crop-wrap');
         const frames = ['is-big', 'is-small'].map((size) => {
             const box = el('div', `igs-avatar-crop-box ${size}`);
@@ -61,7 +61,7 @@ export function pickAvatarCrop({ host, imageUrl, initial = null, radius = '50%',
             actions.appendChild(b);
             return b;
         };
-        const reset = button('reset', '复位');
+        const reset = button('reset', '重置');
         const cancel = button('cancel', '取消');
         const ok = button('ok', '确认');
         root.append(tip, wrap, zoomRow, actions);

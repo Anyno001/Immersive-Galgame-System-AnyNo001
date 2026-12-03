@@ -1,10 +1,10 @@
 import { FICTION_FRAME, CG_COMPOSITION_GUIDE, TAG_WRITING_RULES, SOFT_MODE_NOTE } from './prompt-kit.js';
+import { SOURCE_RULE } from '../prompt-tasks/common.js';
 import { CG_TASK, CG_TEMPLATE } from '../prompt-tasks/cg.js';
 
-// 普通内置 CG 的兼容入口复用同一任务协议，避免混入立绘或一致性字段。
+// 普通内置 CG 的兼容入口复用同一任务协议，不拼接旧版纯 tag 构图规则，避免与自然语言模板冲突。
 export const CG_TEMPLATE_PLANNER_SYSTEM = [
-    ...FICTION_FRAME, CG_TASK, CG_TEMPLATE,
-    ...CG_COMPOSITION_GUIDE,
+    ...FICTION_FRAME, SOURCE_RULE, CG_TASK, CG_TEMPLATE,
 ].join('\n');
 
 // 两条 CG 写词链消费同一份约束；发送端不再追加这些语义正文。

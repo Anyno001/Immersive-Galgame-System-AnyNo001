@@ -10,7 +10,7 @@ const minionStrikeCard = () => ({
     upgraded: { effects: [{ op: 'damage', amount: 9, hits: 1, target: 'enemy' }, { op: 'draw', amount: 1 }, { op: 'exhaust-self' }] },
 });
 const handChoices = (state, unit) => state.piles[unit.id].hand.slice();
-const label = { 'strike-auto': '狂徒', 'dex-decay': '敏捷衰减', 'focus-decay': '专注衰减', 'retain-save': '保留降费', 'deva-flow': '天神能量', reality: '实境' };
+const label = { 'strike-auto': '狂徒', 'dex-decay': '防御衰减', 'focus-decay': '专注衰减', 'retain-save': '保留降费', 'deva-flow': '天神能量', reality: '实境' };
 
 registerMechanic({
     key: 'card-signatures', family: 'general', archetypes: [], unitKinds: ['deck'],
@@ -38,7 +38,7 @@ registerMechanic({
                 kit.emit(ctx, { type: 'transform', unitId: unit.id, inst, from, cardId: MINION_STRIKE_ID });
             },
             value: e => 7 + (e.upgraded ? 3 : 0),
-            describe: e => `选一张其余手牌，本场变为${e.upgraded ? '升级的' : ''}仆从打击（0 费，造成 ${e.upgraded ? 9 : 6} 伤害，抽 1 张，然后消耗）`,
+            describe: e => `选 1 张其他手牌，本场变为${e.upgraded ? '已升级的' : ''}「仆从打击」（0 费，造成 ${e.upgraded ? 9 : 6} 点伤害，抽 1 张牌，然后消耗）`,
             brief: () => '仆从变牌',
         },
         'on-event': {
@@ -53,7 +53,7 @@ registerMechanic({
                 unit.buffs.push({ id: source.id, trigger: e.trigger, permanent: true, then: e.then });
             },
             value: (e, sum) => sum(e.then) * (e.trigger === 'card-played' ? 4 : 3),
-            describe: (e, kit) => `本场每${e.trigger === 'exhaust' ? '真正消耗一张牌' : e.trigger === 'create' ? '生成一张牌（含状态与诅咒）' : e.trigger === 'radiance-shift' ? '次获得或消耗圣辉' : '打出一张牌'}：${kit.sub(e.then)}`,
+            describe: (e, kit) => `本场每${e.trigger === 'exhaust' ? '消耗一张牌' : e.trigger === 'create' ? '生成一张牌（含状态与诅咒）' : e.trigger === 'radiance-shift' ? '次获得或消耗圣辉' : '打出一张牌'}：${kit.sub(e.then)}`,
             brief: () => '持续触发',
         },
         'exhaust-strike': {
@@ -128,7 +128,7 @@ registerMechanic({
                 if (inst) kit.autoPlayCard(ctx, unit, inst, e.times, true);
             },
             value: e => e.times * 9,
-            describe: e => `从抽牌堆选 1 张牌，免费打出 ${e.times} 次，然后消耗它（内层选牌由程序选择）`,
+            describe: e => `从抽牌堆选 1 张牌，免费打出 ${e.times} 次，然后消耗（附带的选牌效果自动完成）`,
             brief: () => '选牌连出',
         },
         'extra-turn': {
@@ -158,7 +158,7 @@ registerMechanic({
                 kit.drawCards(ctx, unit, e.amount);
             },
             value: e => e.amount * 4 + 2,
-            describe: e => `把其余手牌、弃牌和消耗堆全部洗回抽牌堆，然后抽 ${e.amount} 张牌`,
+            describe: e => `将其他手牌、弃牌堆与消耗堆全部洗回抽牌堆，再抽 ${e.amount} 张牌`,
             brief: () => '全堆洗回',
         },
         'finale-hit': {

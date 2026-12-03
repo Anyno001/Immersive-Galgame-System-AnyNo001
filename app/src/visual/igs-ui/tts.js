@@ -960,7 +960,7 @@ export function decideTts(state, line, settings, { sceneAssets, voices = [], rec
         skipWith(`「${voice.name}」的性别未定`);
         return record ? { skip: true, undecided: voice.name } : null;
     }
-    if (voice.volume <= 0) return skipWith(voice.apiSource === 'narrator' ? '旁白独立接口没有填写声音' : '这个角色设为不朗读');
+    if (voice.volume <= 0) return skipWith(voice.apiSource === 'narrator' ? '旁白独立接口没有填写声音' : (!voice.voice && (voice.provider || config.provider) === 'api') ? '尚未设置默认声音' : '这个角色设为不朗读');
     if (record) lastSkip = null;
     const assetsMoodGroups = plainObject(sceneAssets) ? sceneAssets.moodGroups : null;
     const moodWord = String(line.mood || '').replace(LEVEL_DEGREE_RE, '') || String(line.mood || '');
@@ -1415,7 +1415,7 @@ export function buildTtsRequest(api, { text, voice, rate = 1, lang = 'zh', style
 
 function decodeHex(value) {
     const hex = String(value || '').trim().replace(/^0x/i, '');
-    if (!hex || hex.length % 2 || /[^0-9a-f]/i.test(hex)) throw new Error('接口返回的音频不是合法的 hex');
+    if (!hex || hex.length % 2 || /[^0-9a-f]/i.test(hex)) throw new Error('接口返回的音频格式异常（hex 解码失败）');
     const bytes = new Uint8Array(hex.length / 2);
     for (let i = 0; i < bytes.length; i += 1) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
     return bytes.buffer;
@@ -1427,7 +1427,7 @@ function decodeBase64(value) {
     try {
         binary = globalThis.atob(raw);
     } catch {
-        throw new Error('接口返回的音频不是合法的 base64');
+        throw new Error('接口返回的音频格式异常（base64 解码失败）');
     }
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < bytes.length; i += 1) bytes[i] = binary.charCodeAt(i);
@@ -1475,7 +1475,7 @@ export async function parseTtsResponse(api, res, guard = null) {
     try {
         audio = await fetch(proxied(value, api.transport), guard && guard.signal ? { signal: guard.signal } : undefined);
     } catch {
-        throw new Error('下载接口返回的音频地址失败');
+        throw new Error('无法下载接口返回的音频');
     }
     if (!audio.ok) throw new Error(`下载音频失败 ${audio.status}`);
     return audio.arrayBuffer();
@@ -1490,13 +1490,13 @@ export function ttsMixedContentRisk(api, protocol = globalThis.location && globa
     return !/^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i.test(match[1]);
 }
 
-const MIXED_CONTENT_MESSAGE = '浏览器拦截了 http 接口，请改用酒馆转发或 https';
+const MIXED_CONTENT_MESSAGE = '浏览器拦截了 HTTP 接口，请改用「酒馆 CORS 代理」或 HTTPS';
 
 function connectErrorMessage(api, error) {
     if (error && error.name === 'TypeError' && ttsMixedContentRisk(api)) return MIXED_CONTENT_MESSAGE;
     return api.transport === 'st-proxy'
-        ? '连不上接口（酒馆转发需在 config.yaml 打开 enableCorsProxy，也可能是接口本身不可达）'
-        : '连不上接口（网络不通或不允许跨域，可以试试「酒馆转发」）';
+        ? '连不上接口（「酒馆 CORS 代理」需在 config.yaml 开启 enableCorsProxy，也可能是接口本身不可达）'
+        : '连不上接口（网络不通或不允许跨域，可以试试「酒馆 CORS 代理」）';
 }
 
 // 每个请求一个守卫：到点（默认 25 秒）或外部中止就 abort；用完必须 dispose 清掉计时器。
@@ -1530,7 +1530,7 @@ async function sendTtsRequest(api, request, guard = null) {
         throw new Error(connectErrorMessage(api, error));
     }
     if (!res.ok) {
-        if (api.transport === 'st-proxy' && res.status === 404) throw new Error('酒馆的转发没开：请在酒馆 config.yaml 里设 enableCorsProxy: true 后重启');
+        if (api.transport === 'st-proxy' && res.status === 404) throw new Error('「酒馆 CORS 代理」未开启：请在酒馆 config.yaml 中设置 enableCorsProxy: true 后重启');
         let raw = '';
         try { raw = await res.text(); } catch { /* ignore */ }
         const error = new Error(ttsErrorMessage(res.status, raw, api));
@@ -1603,9 +1603,9 @@ export async function fetchTtsVoices(settings, { narrator = false } = {}) {
             }
             return { ok: true, voices };
         }
-        if (api.format !== 'openai') return { ok: false, voices: [], error: '这种接口格式不支持获取音色列表' };
+        if (api.format !== 'openai') return { ok: false, voices: [], error: '这种接口格式不支持获取声音列表' };
     } catch (error) {
-        return { ok: false, voices: [], error: (error && error.message) || '获取音色列表失败' };
+        return { ok: false, voices: [], error: (error && error.message) || '获取声音列表失败' };
     }
     const base = voiceListBase(api);
     if (base) {
