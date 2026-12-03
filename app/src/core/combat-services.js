@@ -1411,6 +1411,7 @@ export function createCombatServices(options = {}) {
             const flushed = await tables.flush();
             if (flushed?.ok !== true) return { ok: false, reason: 'combat-profile-write-pending', write: flushed };
         }
+        const deckExists = (s) => (role === 'protagonist' ? hasProtagonistDeck(s, target) : hasDeckCharacter(s, target));
         const commitContentIntent = async (initialIntent) => {
             let intent = initialIntent;
             let profileFailure = '';
@@ -1419,7 +1420,7 @@ export function createCombatServices(options = {}) {
                 const stateBefore = await (readState ? readState() : ledgerImpl.effectiveState());
                 if (!alive()) return { ok: false, reason: 'request-stale' };
                 if (!stateBefore.ok) return { ok: false, reason: stateBefore.reason };
-                if (!hasDeckCharacter(stateBefore, target)) {
+                if (!deckExists(stateBefore)) {
                     const written = await tables.append('profile', intent.profiles, { signal, shouldStart: alive });
                     if (!alive()) return { ok: false, reason: 'request-stale' };
                     if (written?.ok !== true) profileFailure = 'combat-profile-write-failed';
@@ -1427,7 +1428,7 @@ export function createCombatServices(options = {}) {
                 const after = await (readState ? readState() : ledgerImpl.effectiveState());
                 if (!alive()) return { ok: false, reason: 'request-stale' };
                 if (!after.ok) return { ok: false, reason: after.reason };
-                if (!hasDeckCharacter(after, target)) profileFailure ||= 'combat-profile-unverified';
+                if (!deckExists(after)) profileFailure ||= 'combat-profile-unverified';
                 if (profileFailure) return { ok: false, reason: profileFailure, id: characterId, contentStage: 'profile' };
                 const advanced = { ...intent, stage: 'gear' };
                 const saved = combatContentIntents.save(chatId, advanced, { allowUpdate: true });
@@ -1461,8 +1462,9 @@ export function createCombatServices(options = {}) {
         const state = await (readState ? readState() : ledgerImpl.effectiveState());
         if (!alive()) return { ok: false, reason: 'request-stale' };
         if (!state.ok) return { ok: false, reason: state.reason };
-        const deckReady = prepareMissing ? hasDeckCharacter(state, target) : state.characters.get(characterId)?.kind === 'deck-character';
-        if (deckReady) return prepareMissing ? { ok: true, id: characterId, contentReady: true } : { ok: false, reason: 'combat-profile-exists', id: characterId };
+        const deckReady = prepareMissing ? deckExists(state) : (role === 'protagonist' ? hasProtagonistDeck(state, target) : state.characters.get(characterId)?.kind === 'deck-character');
+        const resolvedId = role === 'protagonist' ? (state.attributes?.heroId || characterId) : characterId;
+        if (deckReady) return prepareMissing ? { ok: true, id: resolvedId, contentReady: true } : { ok: false, reason: 'combat-profile-exists', id: resolvedId };
 
         if (typeof request !== 'function') return { ok: false, reason: 'combat-llm-unavailable' };
         const llm = resolveCombatLlm(getLlm());
@@ -1542,7 +1544,7 @@ export function createCombatServices(options = {}) {
         const after = await (readState ? readState() : ledgerImpl.effectiveState());
         if (!alive()) return { ok: false, reason: 'request-stale' };
         if (!after.ok) return { ok: false, reason: after.reason, requested: true };
-        if (!hasDeckCharacter(after, target)) return { ok: false, reason: 'combat-profile-unverified', requested: true, id: characterId };
+        if (!deckExists(after)) return { ok: false, reason: 'combat-profile-unverified', requested: true, id: characterId };
         const gearDiagnostics = [];
         if (gearAccepted.length && alive()) {
             await grantGeneratedGear(ledgerImpl, { accepted: gearAccepted }, (owner) => (owner === target ? characterId : null), {
@@ -1947,6 +1949,12 @@ export function createCombatServices(options = {}) {
         }
         return false;
     };
+    // 主角卡组是否已就绪：优先认账本解析出的 heroId（防止中途切换人设名后重复生成第二个主角）
+    const hasProtagonistDeck = (state, name) => {
+        const heroId = state?.attributes?.heroId;
+        if (heroId && state.characters?.get(heroId)?.kind === 'deck-character') return true;
+        return hasDeckCharacter(state, name);
+    };
 
     async function readProtagonistState(task, alive) {
         for (let attempt = 0; ; attempt += 1) {
@@ -2028,8 +2036,8 @@ export function createCombatServices(options = {}) {
                 const hasPendingContent = Boolean(pendingContent.intent);
                 const facts = {
                     attributesReady: abilitiesForName(state, name, getUserName())?.initialized === true,
-                    deckReady: hasDeckCharacter(state, name),
-                    contentReady: hasDeckCharacter(state, name) && !hasPendingContent,
+                    deckReady: hasProtagonistDeck(state, name),
+                    contentReady: hasProtagonistDeck(state, name) && !hasPendingContent,
                 };
                 const publishReady = async () => {
                     lifeStamp = null;
@@ -2040,8 +2048,8 @@ export function createCombatServices(options = {}) {
                     const cached = lifeCache?.chatId === getChatId() ? lifeCache.state : null;
                     const confirmed = {
                         attributesReady: cached?.ok === true && abilitiesForName(cached, name, getUserName())?.initialized === true,
-                        deckReady: cached?.ok === true && hasDeckCharacter(cached, name),
-                        contentReady: cached?.ok === true && hasDeckCharacter(cached, name) && !combatContentIntents.read(chatId).intent,
+                        deckReady: cached?.ok === true && hasProtagonistDeck(cached, name),
+                        contentReady: cached?.ok === true && hasProtagonistDeck(cached, name) && !combatContentIntents.read(chatId).intent,
                     };
                     if (life?.ok !== true || growth?.ok !== true || !confirmed.attributesReady || !confirmed.contentReady) {
                         const reason = life?.reason || growth?.reason || (!confirmed.attributesReady ? 'combat-attributes-waiting' : 'combat-init-unverified');
@@ -2079,8 +2087,8 @@ export function createCombatServices(options = {}) {
                 const stillPending = Boolean(combatContentIntents.read(chatId).intent);
                 const confirmed = {
                     attributesReady: after?.ok === true && abilitiesForName(after, name, getUserName())?.initialized === true,
-                    deckReady: after?.ok === true && hasDeckCharacter(after, name),
-                    contentReady: after?.ok === true && hasDeckCharacter(after, name) && !stillPending,
+                    deckReady: after?.ok === true && hasProtagonistDeck(after, name),
+                    contentReady: after?.ok === true && hasProtagonistDeck(after, name) && !stillPending,
                 };
                 if (confirmed.contentReady && confirmed.attributesReady) return await publishReady();
                 if (confirmed.contentReady && !confirmed.attributesReady) {
