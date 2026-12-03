@@ -1,9 +1,8 @@
 import { COMM_TAGS } from './comm-reader-lines.js';
-import { parseChoiceItems } from '../../choices/choice-parser.js';
 
 // 通讯模式：把楼层的 log 行和原文里的标签整理成条目。
 // 条目类型：card 消息 / photo 照片 / choices 回复选项（含留痕）/ busy 忙碌 / time 时间跨度 / narr 旁白 / cast 场景播报 / draft 草稿 / recall 撤回。
-// 标签与正则来自 comm-reader-lines.js 的 COMM_TAGS（gap / busy / photo / draft / recall / scene）；回复选项沿用选项解析器的写法。
+// 标签与正则来自 comm-reader-lines.js 的 COMM_TAGS（gap / busy / photo / draft / recall / scene）；回复选项用 [igs-comm-opt:文字]，不兼容旧写法。
 // 剧情 1 小时约等 1 秒，卡在 1.5 到 8 秒之间。
 export const COMM_WAIT_MIN_MS = 1500;
 export const COMM_WAIT_MAX_MS = 8000;
@@ -48,10 +47,14 @@ function norm(text) {
     return String(text || '').replace(/\s+/g, '').replace(/^[“”"'「」『』*]+|[“”"'「」『』*]+$/g, '');
 }
 
-// 楼层原文里的回复选项文字（沿用选项解析器的写法）。
+// 楼层原文里的回复选项文字：只认 [igs-comm-opt:文字]。
 export function commChoicesOf(source) {
-    const plain = String(source || '').replace(/\[igs-comm-[^\]]*\]/gi, '');
-    return parseChoiceItems(plain).map((x) => x.text).slice(0, 6);
+    const out = [];
+    for (const m of String(source || '').matchAll(new RegExp(COMM_TAGS.opt.re.source, 'g'))) {
+        const text = String(m[1] || '').trim();
+        if (text) out.push(text);
+    }
+    return out.slice(0, 6);
 }
 
 // 选项留痕：比对下一条用户楼层。对得上的高亮那一项，对不上的（用户自己打字）显示成单个「已选中」。
@@ -90,8 +93,6 @@ function rowItem(row, ctx) {
     return { t: 'card', text };
 }
 
-const CHOICE_LINE_RE = /^\s*(?:[（(]\d{1,2}[）)]|\d{1,2}[.、)]|[-*•]\s|(?:选项|选择)\s*\d{0,2}\s*[:：])/;
-
 // rows：log 行；ctx：{ source（楼层原文）, next（下一条用户楼层原文，最新一楼不传）, narration, thought }。
 // 返回按行号分组的条目：byRow[i] 是该行出现时一起出现的条目（行前的标签、该行本身）；回复选项放最后一行之后。
 export function commPlanOf(rows, ctx = {}) {
@@ -100,7 +101,6 @@ export function commPlanOf(rows, ctx = {}) {
     if (!list.length) return byRow;
     const tags = commTagsOf(ctx.source);
     const opts = commChoicesOf(ctx.source);
-    const optKeys = new Set(opts.map(norm));
     const text = String(ctx.source || '');
     // 行在原文里的位置：用行首几个字顺序往后找。
     let cursor = 0;
@@ -122,7 +122,7 @@ export function commPlanOf(rows, ctx = {}) {
         });
         // 选项行与残留的标签文字不当消息显示。
         const raw = String(row.text || '');
-        if (optKeys.has(norm(raw)) || CHOICE_LINE_RE.test(raw) && opts.length || /\[igs-comm-/i.test(raw)) return;
+        if (/\[igs-comm-/i.test(raw)) return;
         const item = rowItem(row, ctx);
         if (item) byRow[i].push({ ...item, row: i });
     });
