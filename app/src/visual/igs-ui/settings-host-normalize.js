@@ -44,6 +44,7 @@ import { normalizePromptPlacement } from './tag-grammar.js';
 import { normalizeImageCacheCount } from '../../media/tavern-image-cache.js';
 import { normalizeStatsSettings } from '../../scene/stats/stat-settings.js';
 import { normalizeOriginSettings } from './origin-settings.js';
+import { normalizeSceneMapSettings } from '../../scene/scene-map-settings.js';
 
 export const SENTENCE_PAGING_MIGRATION_VERSION = 1;
 
@@ -95,6 +96,7 @@ export function normalizeBridgeConfig(bridge) {
     normalized.autoIllustration = normalizeAutoIllustrationSettings(normalized.autoIllustration);
     normalized.stats = normalizeStatsSettings(normalized.stats);
     normalized.origin = normalizeOriginSettings(normalized.origin);
+    normalized.sceneMap = normalizeSceneMapSettings(normalized.sceneMap);
     return normalized;
 }
 

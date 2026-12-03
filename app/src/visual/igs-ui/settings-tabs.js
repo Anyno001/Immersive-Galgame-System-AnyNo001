@@ -144,6 +144,17 @@ const IMAGE_LLM_TEMPLATE = `
       <div class="igs-settings-full">{{autoLlmJailbreakTailField}}</div>
     </details>
   </div>
+  <div class="igs-source-filter" data-image-feature="scene-map-scribe">
+    <div class="igs-source-filter-title">近景地图实时测绘</div>
+    <div class="igs-source-filter-note">参考四方世界「测绘书记」机制：由副模型解析剧情空间、门窗陈设与人物站位生成手绘水彩平面图；新出现的场景可自动写入地点表，让大地图同步长出新地点。</div>
+    <div class="igs-source-filter-grid">
+      {{sceneMapModeField}}{{sceneMapRouteField}}
+    </div>
+    <div class="igs-settings-sub"{{sceneMapProfileHidden}}>
+      <div class="igs-source-filter-grid">{{sceneMapProfileField}}</div>
+    </div>
+    <div class="igs-settings-section">{{sceneMapAutoAddField}}</div>
+  </div>
 </div>
 `.trim();
 
