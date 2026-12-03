@@ -439,9 +439,10 @@ function scheduleAuto(state) {
     const typing = state.settings.typingIndicator && !state.replay && next.kind === 'msg' && next.side === 'left' && !hasReducedMotion();
     const holdMs = previous && previous.kind === 'typing' ? TYPING_HOLD_MS + 300
         : previous && previous.kind === 'recall' && previous.original ? RECALL_HOLD_MS + 400 : 0;
-    const delay = previous
+    const baseDelay = previous
         ? Math.max(holdMs, chatRevealDelayMs(state.replay ? '' : previous.text, state.settings.autoSpeed))
         : typing ? FIRST_TYPING_DELAY_MS : FIRST_AUTO_DELAY_MS;
+    const delay = typing && previous && previous.kind !== 'msg' ? Math.max(baseDelay, TYPING_MIN_DELAY_MS) : baseDelay;
     const fire = () => {
         state.timer = null;
         state.waitToken = null;
