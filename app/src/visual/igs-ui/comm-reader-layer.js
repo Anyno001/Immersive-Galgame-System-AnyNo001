@@ -185,7 +185,7 @@ function itemNode(doc, item, view) {
         case 'mgap': return el(doc, 'div', 'mgap');
         case 'mine': return el(doc, 'div', 'card me', stripTextFxMarkup(item.text));
         case 'choices': return choicesNode(doc, item, T);
-        default: return el(doc, 'div', 'card', stripTextFxMarkup(item.text));
+        default: return el(doc, 'div', item.me ? 'card me' : 'card', stripTextFxMarkup(item.text));
     }
 }
 

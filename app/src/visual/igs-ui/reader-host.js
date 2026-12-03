@@ -3720,7 +3720,7 @@ ${row.key}`;
             const chat = getSillyTavernContext(options.global || globalThis)?.chat;
             if (Array.isArray(chat) && messageId < chat.length - 1) next = chat[messageId + 1] && chat[messageId + 1].is_user ? String(chat[messageId + 1].mes || '') : '';
         } catch (_) { next = undefined; }
-        const byRow = commPlanOf(log.rows, { source: floor.source, next, narration: settings.narration, thought: settings.thought });
+        const byRow = commPlanOf(log.rows, { source: floor.source, next, userNames: [floor.userName, '{{user}}'].filter(Boolean), narration: settings.narration, thought: settings.thought });
         // 照片：读本页的 CG（生成插图 / 绑定槽位 / CG 库），图还没读回时先显示占位。
         const photoUrls = new Map();
         for (const items of byRow) for (const item of items) {
