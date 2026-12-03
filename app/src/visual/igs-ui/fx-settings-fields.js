@@ -15,7 +15,7 @@ import { FORUM_PALETTES } from './forum-reader-palettes.js';
 import { FORUM_PER_POST_MAX, FORUM_PER_POST_MIN } from './forum-reader-settings.js';
 import { renderForumRegistryFields } from './forum-reader-fields.js';
 import { FORUM_FX_GROUPS } from './forum-fx-block.js';
-import { COMM_SKIN_LIST } from './comm-reader-settings.js';
+import { COMM_SKIN_CHOICES } from './comm-reader-settings.js';
 import { commDefaultPromptText } from './comm-reader-lines.js';
 
 // 纵向阅读模式的头像样式：按钮图标画出底框外形；破框的头从底框里伸出来（底框淡色、头实色）。
@@ -229,7 +229,9 @@ export function renderFxFeatureFields(reader, more = collapsible, fontOptions = 
         + checkbox(`${p}.commReader.noFx`, cm.noFx, '屏蔽演出')
         + collapsible('comm-fx-keep', '屏蔽演出时保留', FORUM_FX_GROUPS.map((g) => checkbox(`${p}.commReader.keepFx.${g.id}`, cm.keepFx[g.id], g.label)).join(''))
         + perfSubhead('外观')
-        + field(`${p}.commReader.skin`, '皮肤', selectInput(`${p}.commReader.skin`, cm.skin, COMM_SKIN_LIST))
+        + field(`${p}.commReader.skin`, '皮肤', selectInput(`${p}.commReader.skin`, cm.skin, COMM_SKIN_CHOICES))
+        + field(`${p}.commReader.bgFill`, '背景底', segmentedInput(`${p}.commReader.bgFill`, cm.bgFill, [['scene', '透出场景图'], ['skin', '皮肤底色']], '背景底'), '没有场景图时，选「皮肤底色」会铺上该皮肤的底色，不再是纯黑。')
+        + field(`${p}.commReader.bgVeil`, '背景压暗', rangeInput(`${p}.commReader.bgVeil`, cm.bgVeil, '背景压暗'), '调低后场景图更清楚；只影响压暗层，对没有压暗层的皮肤无效。')
         + field(`${p}.commReader.fontSize`, '正文字号', segmentedInput(`${p}.commReader.fontSize`, cm.fontSize, [13, 14, 15, 16, 17, 18, 19].map((n) => [n, String(n)]), '正文字号'))
         + field(`${p}.commReader.lineHeight`, '行距', segmentedInput(`${p}.commReader.lineHeight`, cm.lineHeight, [[140, '紧凑'], [160, '标准'], [185, '稍松'], [215, '宽松']], '行距'))
         + field(`${p}.commReader.paraGap`, '消息间距', segmentedInput(`${p}.commReader.paraGap`, cm.paraGap, [[4, '紧凑'], [8, '稍紧'], [11, '标准'], [14, '稍松'], [16, '宽松']], '消息间距'))

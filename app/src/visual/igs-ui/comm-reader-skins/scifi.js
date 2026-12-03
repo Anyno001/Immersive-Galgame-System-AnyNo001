@@ -20,6 +20,9 @@ export const css = `/* ========== 科幻：冷青蓝、细线、四角折线、�
 }
 :root[data-skin="scifi"] .stage{background:radial-gradient(110% 70% at 80% 0%,var(--bg-glow),transparent 62%)}
 :root[data-skin="scifi"] .card.busy{border-color:#17293b}
+:root[data-skin="scifi"] .time{justify-content:center;text-align:center}
+:root[data-skin="scifi"] .noise button{justify-content:center;width:100%}
+:root[data-skin="scifi"] .noise .raw{text-align:center}
 :root[data-skin="scifi"] .dots i{background:#78e8ff}
 :root[data-skin="scifi"] .pic{border-radius:2px;background:linear-gradient(155deg,#2c5f86 0%,#2e3f7a 55%,#6d5aa6 100%)}
 :root[data-skin="scifi"] .pic::before{background:#14223a}

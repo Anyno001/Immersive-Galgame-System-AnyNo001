@@ -269,6 +269,8 @@ function applyAttrs(overlay, root, view) {
     setStyleVar(root, '--fs', `${st.fontSize}px`);
     setStyleVar(root, '--lh', String(st.lineHeight / 100));
     setStyleVar(root, '--gap', `${st.paraGap}px`);
+    setStyleVar(root, '--veil', st.bgVeil === 1 ? '' : String(st.bgVeil));
+    if (root.getAttribute('data-fill') !== st.bgFill) root.setAttribute('data-fill', st.bgFill);
     setStyleVar(root, '--edge', `${COMM_EDGE_PX[st.edge] || 16}px`);
     if (root.getAttribute('data-skin') !== st.skin || s.skin !== st.skin) {
         root.setAttribute('data-skin', st.skin);

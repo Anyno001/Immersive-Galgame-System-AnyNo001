@@ -96,7 +96,8 @@ export const css = `/* ========== 萌系·可盐可甜（第三轮）
    主左对齐线 = 消息正文起点（白边 3 + 内边距 18 = 21px）。旁白、杂音标题、原文都落在这条线上，
    信号格、点线这些行首记号挂在线左侧；选项、草稿、时间条、撤回明确居中。 */
 :root[data-skin="kawaii"] .narr,:root[data-skin="kawaii"] .noise{padding-left:21px;padding-right:4px}
-:root[data-skin="kawaii"] .noise button{margin-left:-21px}
+:root[data-skin="kawaii"] .noise button{margin-left:-21px;width:calc(100% + 25px);justify-content:center}
+:root[data-skin="kawaii"] .noise .raw{text-align:center}
 :root[data-skin="kawaii"] .noise button::before{margin-right:0}
 :root[data-skin="kawaii"] .narr,:root[data-skin="kawaii"] .noise .raw,:root[data-skin="kawaii"] .hes .raw,:root[data-skin="kawaii"] .cast p{text-wrap:pretty}
 :root[data-skin="kawaii"] .noise button svg{display:none}

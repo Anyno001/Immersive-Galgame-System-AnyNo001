@@ -15,7 +15,7 @@ export const css = `/* 西文用 Cormorant，只接管拉丁字母、数字和�
   --font:"Cormorant Garamond","LXGW Neo ZhiSong",serif;
   --font-sys:"Cormorant Garamond","LXGW Neo ZhiSong",serif;
   --radius:0;--card-pad:2px 0 2px 24px;--card-bd:0px;
-  --gap:5px;--gap-block:24px;--time-gap:18px;--edge:30px;
+  --gap:5px;--gap-block:24px;--time-gap:18px;--edge:40px;
   --lh:1.8;--ls:.03em;--fs:16px;--fs-s:14.5px;--fs-sys:12.5px;
   --cast-line:transparent;--cast-ink:#e6e3f0;
   --scene-sky:#0b0b11;--scene-tower:#040406;--scene-glow:#8f8aa3;--scene-op:1;

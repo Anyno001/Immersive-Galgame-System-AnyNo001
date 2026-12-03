@@ -80,7 +80,7 @@ export const css = `/* 省略号单独走中文字形 */
 :root[data-skin="cafe"] .card.busy::before{position:absolute;left:1px;top:4px;width:18px;height:18px;flex:none;border-radius:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f605a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 20h7'/%3E%3Cpath d='M7 16L18 5l2.5 2.5L9.5 18.5 6 19z'/%3E%3C/svg%3E") center/contain no-repeat}
 
 /* ---------- 时间条：空一行，靠右写一个时间，前面一小截随手的波线 ---------- */
-:root[data-skin="cafe"] .time{justify-content:flex-end;gap:8px;margin:var(--time-gap) 0 6px;padding-right:2px;color:var(--pencil);letter-spacing:.08em}
+:root[data-skin="cafe"] .time{justify-content:center;gap:8px;margin:var(--time-gap) 0 6px;color:var(--pencil);letter-spacing:.08em}
 :root[data-skin="cafe"] .time.mk::before{flex:none;width:30px;height:8px;opacity:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 8' fill='none'%3E%3Cpath d='M1 5c3-3 5-3 7 0s4 3 7 0 5-3 7 0 4 2 7-1' stroke='%23a3938b' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
 :root[data-skin="cafe"] .time.mk::after{display:none}
 

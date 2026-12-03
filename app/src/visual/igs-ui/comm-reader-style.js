@@ -32,12 +32,13 @@ ${ON} #igs-option-bubbles{display:none!important;}
 ${PANEL_OPEN} ${R}{visibility:hidden;}
 ${R} *{box-sizing:border-box;}
 ${R} button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;margin:0;padding:0;}
-${R} .stage{position:absolute;inset:0;pointer-events:none;}
+${R} .stage{position:absolute;inset:0;pointer-events:none;opacity:var(--veil,1);}
+${R}[data-fill="skin"]::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--bg-a,#14161d),var(--bg-b,#14161d));}
 ${R} .stage::after{content:"";position:absolute;inset:0;background:var(--dim);}
 ${R} .app{position:relative;z-index:1;height:100%;width:min(100%,var(--col-w));margin:0 auto;display:flex;flex-direction:column;padding-bottom:var(--igs-log-foot,64px);}
 ${R} .scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 var(--edge);display:flex;flex-direction:column;pointer-events:auto;cursor:pointer;}
 ${R} .scroll::-webkit-scrollbar{display:none;}
-${R} .list{margin-top:auto;display:flex;flex-direction:column;gap:var(--gap);padding:56px 0 12px;}
+${R} .list{margin-top:auto;display:flex;flex-direction:column;gap:var(--gap);padding:56px 0 36px;}
 ${R} .card{position:relative;padding:var(--card-pad);border:var(--card-bd) solid transparent;border-radius:var(--radius);background:var(--card);color:var(--card-ink);font-size:var(--fs);line-height:var(--lh);letter-spacing:var(--ls);text-align:left;word-break:break-word;overflow-wrap:anywhere;cursor:default;}
 ${R} .card .hide{visibility:hidden;}
 ${R} .card.photo,${R}[data-skin] .card.photo{padding:6px;}
@@ -96,7 +97,8 @@ export function commSkinCss(name) {
     // 皮肤原样取自效果图，选择器以 :root[data-skin="名"] 开头；这里换成图层根节点，并带上总开关前缀，让皮肤变量压过基底变量。
     const css = resolveSkinAssetUrls(skins[name]).replace(/:root\[data-skin="([a-z]+)"\]/g, `${ON} ${R}[data-skin="$1"]`);
     return `${css}
-${COMM_SKIN_STAGE_FIX[name] || ''}`.trim();
+${COMM_SKIN_STAGE_FIX[name] || ''}
+${ON} ${R}[data-skin] .list{padding-bottom:44px}`.trim();
 }
 
 // 效果图里 .stage 自带整屏底色或去掉压暗层，实装里背景是页面自己的场景图：这几套改回透明并保留压暗。

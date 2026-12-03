@@ -1,6 +1,6 @@
 import { handleTtsVoiceLibraryAction } from './tts-voice-library-actions.js';
 import { isMatteUnlocked } from '../../media/matte-unlock.js';
-import { isPopupBridgeOn, tryTogglePopupBridge } from '../../media/popup-bridge-unlock.js';
+import { isPopupBridgeOn, setPopupBridge } from '../../media/popup-bridge-unlock.js';
 import { BUILD_CUSTOM_MAX, BUILD_PICK_SLOTS, normalizeBuild, pickCandidates, validCustomSkillName } from '../../scene/stats/stat-build.js';
 import { BASE_ATTRIBUTES } from '../../scene/stats/stat-state.js';
 
@@ -1189,7 +1189,7 @@ export async function handleSettingsAction(action, ctx) {
 
     if (normalizedAction === 'popup-bridge-off') {
         const hostGlobal = options.global || globalThis;
-        if (isPopupBridgeOn(hostGlobal)) tryTogglePopupBridge('空山新雨', hostGlobal);
+        setPopupBridge(!isPopupBridgeOn(hostGlobal), hostGlobal);
         return rerenderSettings();
     }
 
