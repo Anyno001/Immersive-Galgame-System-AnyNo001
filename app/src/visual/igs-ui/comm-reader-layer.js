@@ -9,7 +9,7 @@ import { commSkinCss, commSkinHooks } from './comm-reader-style.js';
 const states = new WeakMap();
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 // 皮肤没提供文案时的默认写法；皮肤钩子的 text 可整体或部分覆盖：{ scene, noise1, noise2, recall, draft, busy(t), time(t) }。
-const DEFAULT_TEXT = Object.freeze({ scene: '— 场景 —', noise1: '沙沙，信号杂音', noise2: '滋，信号不稳', recall: '对方撤回了一条消息', draft: '对方编辑了半天', busy: (t) => t, time: (t) => t });
+const DEFAULT_TEXT = Object.freeze({ scene: '— 场景 —', noise1: '沙沙，信号杂音', noise2: '滋，信号不稳', recall: '对方撤回了一条消息', opts: '当时的选项', draft: '对方编辑了半天', busy: (t) => t, time: (t) => t });
 
 function stateOf(overlay) {
     let s = states.get(overlay);
@@ -104,13 +104,8 @@ function dotsCard(doc) {
     return c;
 }
 
-function choicesNode(doc, item) {
+function choicesNode(doc, item, T) {
     const box = el(doc, 'div', 'choices');
-    if (item.custom) {
-        box.classList.add('done');
-        box.append(el(doc, 'button', 'opt on', item.custom));
-        return box;
-    }
     item.opts.forEach((o, i) => {
         const b = el(doc, 'button', `opt${item.picked === i ? ' on' : ''}`, o);
         b.type = 'button';
@@ -118,7 +113,16 @@ function choicesNode(doc, item) {
     });
     if (item.live) box.classList.add('live');
     else box.classList.add('done');
-    return box;
+    if (!item.folded) return box;
+    const fold = el(doc, 'div', 'noise opts');
+    const b = el(doc, 'button');
+    b.type = 'button';
+    b.append(el(doc, 'span', '', T.opts));
+    b.insertAdjacentHTML('beforeend', CHEV);
+    const raw = el(doc, 'div', 'raw');
+    raw.append(box);
+    fold.append(b, raw);
+    return fold;
 }
 
 // 一个条目的节点（消息先留空，由出字写入）。
@@ -168,7 +172,9 @@ function itemNode(doc, item, view) {
             if (item.cap) c.append(el(doc, 'div', 'cap', item.cap));
             return c;
         }
-        case 'choices': return choicesNode(doc, item);
+        case 'mgap': return el(doc, 'div', 'mgap');
+        case 'mine': return el(doc, 'div', 'card me', stripTextFxMarkup(item.text));
+        case 'choices': return choicesNode(doc, item, T);
         default: return el(doc, 'div', 'card', stripTextFxMarkup(item.text));
     }
 }

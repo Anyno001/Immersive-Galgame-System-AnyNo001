@@ -132,7 +132,13 @@ export function commPlanOf(rows, ctx = {}) {
         const item = tagItem(tag, ctx);
         if (item) byRow[last].push({ ...item, row: last });
     });
-    if (opts.length) byRow[last].push({ t: 'choices', opts, ...pickedOf(opts, ctx.next), live: ctx.next === undefined, row: last });
+    if (opts.length) {
+        const pick = pickedOf(opts, ctx.next);
+        const mine = pick.custom || (pick.picked != null ? opts[pick.picked] : '');
+        // 用户已回应：先出我方的话，选项折叠成一行，点开才看当时有哪些。
+        if (mine) byRow[last].push({ t: 'mgap', row: last }, { t: 'mine', text: mine, row: last });
+        byRow[last].push({ t: 'choices', opts, ...pick, live: ctx.next === undefined, folded: !!mine, row: last });
+    }
     return byRow;
 }
 

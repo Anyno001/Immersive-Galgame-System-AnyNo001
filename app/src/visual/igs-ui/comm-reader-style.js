@@ -41,6 +41,9 @@ ${R} .scroll::-webkit-scrollbar{display:none;}
 ${R} .list{margin-top:auto;display:flex;flex-direction:column;gap:var(--gap);padding:56px 0 36px;}
 ${R} .card{position:relative;padding:var(--card-pad);border:var(--card-bd) solid transparent;border-radius:var(--radius);background:var(--card);color:var(--card-ink);font-size:var(--fs);line-height:var(--lh);letter-spacing:var(--ls);text-align:left;word-break:break-word;overflow-wrap:anywhere;cursor:default;}
 ${R} .card .hide{visibility:hidden;}
+${R} .mgap{height:8px;flex:none;}
+${R} .card.me{background:var(--me-card,var(--card));color:var(--me-ink,var(--card-ink));}
+${R} .noise.opts .raw .choices{margin:6px 0 2px;justify-content:flex-start;}
 ${R} .card.photo,${R}[data-skin] .card.photo{padding:6px;}
 ${R} .pic{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;background:var(--card-dim);overflow:hidden;}
 ${R} .pic img{display:block;width:100%;height:100%;object-fit:cover;cursor:zoom-in;}
@@ -98,8 +101,26 @@ export function commSkinCss(name) {
     const css = resolveSkinAssetUrls(skins[name]).replace(/:root\[data-skin="([a-z]+)"\]/g, `${ON} ${R}[data-skin="$1"]`);
     return `${css}
 ${COMM_SKIN_STAGE_FIX[name] || ''}
+${COMM_SKIN_ME[name] || ''}
 ${ON} ${R}[data-skin] .list{padding-bottom:44px}`.trim();
 }
+
+// 我方卡：版式沿用对方卡，每套只改一点颜色和一处装饰（不用棕黄）。放在皮肤 css 之后，靠选择器前缀压过皮肤规则。
+const ME = (name) => `${ON} ${R}[data-skin="${name}"]`;
+const COMM_SKIN_ME = Object.freeze({
+    magic: `${ME('magic')} .card.me{color:#d8d2f2}
+${ME('magic')} .list .card.me::before{background:#b9b0e6}`,
+    wuxia: `${ME('wuxia')} .card.me{--wx-ink:#a8352c}`,
+    mermaid: `${ME('mermaid')} .card.me:not(.busy){filter:hue-rotate(-42deg)}`,
+    kawaii: `${ME('kawaii')} .card.me:not(.busy){background-color:#d9d3ec;color:#463a7a}`,
+    cafe: `${ME('cafe')} .card.me{color:#2a3550}
+${ME('cafe')} .card.me::before{width:7px;height:7px;top:11px;left:6px;border-radius:50%;background:#5a6a99}`,
+    adventure: `${ME('adventure')} .card.me:not(.busy){color:#26394d}`,
+    ward: `${ME('ward')} .list>.card.me{color:#1d3a5e}
+${ME('ward')} .list>.card.me::before{content:"回"!important}`,
+    monitor: `${ME('monitor')} .card.me:not(.busy){background:#161c28;color:#e6edf4}
+${ME('monitor')} .card.me:not(.busy)::before{content:"MIC 01"!important}`,
+});
 
 // 效果图里 .stage 自带整屏底色或去掉压暗层，实装里背景是页面自己的场景图：这几套改回透明并保留压暗。
 const COMM_SKIN_STAGE_FIX = Object.freeze({
