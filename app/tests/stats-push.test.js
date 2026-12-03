@@ -233,3 +233,49 @@ test('非数值杂表或由 AI 负责建行的档案表不自动插行；insertR
     assert.ok(brokenRes.failures.some((f) => f.table === '角色数值表'));
     assert.ok(brokenRes.diagnostics.some((d) => d.code === 'stats-push-insert-failed' && d.name === '小雪'));
 });
+
+test('角色数值表主角金钱列优先写物品表剧情货币，动态货币名与积分列分开映射，未就绪时跳过且不覆写已有金额', async () => {
+    const managed = {
+        uid: 'sheet_v',
+        name: '角色数值表',
+        sourceData: { note: '角色数值表，由 IGS 程序维护。AI 不得填写、修改或删除此表。', insertNode: '禁止。' },
+        updateConfig: { updateFrequency: 0 },
+        content: [['row_id', '角色姓名', '好感度', '体力', '金钱', '积分', '铜钱', '压力']],
+        orderNo: 1,
+    };
+    const api = fakeApi([managed]);
+    const client = createShujukuClient(api);
+    const state = {
+        ...createStatsState({ money: 500 }),
+        characters: { 小雪: { ...createCharacter(1), dims: { 好感: 20, 信任: 0, 了解: 0, 芥蒂: 0 }, bars: { stamina: 90, money: 30, stress: 5 } } },
+    };
+
+    const unready = await pushStats(client, state, {
+        heroName: '阿明',
+        walletExtra: 70,
+        currency: { ready: false, name: '铜钱', balance: null },
+    });
+    assert.equal(unready.ok, true);
+    assert.equal(unready.inserted, 2);
+    assert.ok(unready.diagnostics.some((d) => d.code === 'stats-push-currency-unready' && d.table === '角色数值表'));
+    assert.deepEqual(api.raw.sheet_v.content[1], ['1', '小雪', '20%', '90', '30', '', '30', '5']);
+    assert.deepEqual(api.raw.sheet_v.content[2], ['2', '阿明', '', '100', '', '570', '', '0']);
+
+    const ready = await pushStats(client, state, {
+        heroName: '阿明',
+        walletExtra: 70,
+        currency: { ready: true, name: '铜钱', balance: 280 },
+    });
+    assert.equal(ready.ok, true);
+    assert.equal(ready.inserted, 0);
+    assert.deepEqual(api.raw.sheet_v.content[2], ['2', '阿明', '', '100', '280', '570', '280', '0']);
+
+    const unreadyAgain = await pushStats(client, state, {
+        heroName: '阿明',
+        walletExtra: 70,
+        currency: { ready: false, name: '铜钱', balance: null },
+    });
+    assert.equal(unreadyAgain.ok, true);
+    assert.equal(unreadyAgain.wrote, 0);
+    assert.deepEqual(api.raw.sheet_v.content[2], ['2', '阿明', '', '100', '280', '570', '280', '0'], '货币临时未就绪时保留已有余额不覆写');
+});

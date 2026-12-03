@@ -263,7 +263,7 @@ test('IGS 适配版模板新开局 0 行空表：运行时自动开启写回并�
     const heroRowIdx = managedEmpty.sheet_v.content.findIndex((r) => r[1] === '阿明');
     assert.ok(xueRowIdx >= 1 && heroRowIdx >= 1);
     assert.deepEqual(t.row(xueRowIdx).slice(1), ['小雪', '0%', '0%', '0%', '0%', '100', '0', '0']);
-    assert.deepEqual(t.row(heroRowIdx).slice(1), ['阿明', '', '', '', '', '100', '0', '0']);
+    assert.deepEqual(t.row(heroRowIdx).slice(1), ['阿明', '', '', '', '', '100', '', '0']);
 
     t.say('小雪递来热茶。[igs-stat:stamina|中]');
     await t.rt.pushNow();

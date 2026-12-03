@@ -197420,15 +197420,33 @@ function canAutoInsertValueRows(table, tableMappings, rawSheet = null) {
     if (insertNode && !FORBIDDEN_INSERT_NODE.test(insertNode)) return false;
     if (table.name === VALUES_TABLE_NAME) return true;
     const nameCol = tableMappings[0].nameCol;
+    const mappedCols = new Set(tableMappings.map((m) => m.col));
     return (table.columns || []).every((rawHeader, idx) => {
         const h = trim(rawHeader);
-        return !h || h === 'row_id' || idx === nameCol || isRecognizedStatHeader(h);
+        return !h || h === 'row_id' || idx === nameCol || mappedCols.has(idx) || isRecognizedStatHeader(h);
     });
 }
 
-function barColNumber(m, bars, hero, walletExtra) {
+// 角色数值表等 barcol 列的取值：主角金钱优先取物品表剧情货币余额（传入 currency 且未就绪时跳过并记诊断），主角积分取合并积分，NPC 取自身生活条。
+function barColNumber(m, bars, hero, { walletExtra = 0, currency = null, diagnostics = null } = {}) {
     if (!bars) return null;
-    const value = m.key === 'money' ? walletBalance(bars, hero ? walletExtra : 0) : bars[m.key];
+    if (hero && m.key === 'money') {
+        if (currency && typeof currency === 'object') {
+            if (currency.ready !== true) {
+                if (diagnostics) diagnostics.push({ code: 'stats-push-currency-unready', table: m.table });
+                return null;
+            }
+            const balance = Number(currency.balance);
+            return Number.isFinite(balance) ? balance : null;
+        }
+        const value = walletBalance(bars, walletExtra);
+        return Number.isFinite(Number(value)) ? Number(value) : null;
+    }
+    if (hero && m.key === 'points') {
+        const value = walletBalance(bars, walletExtra);
+        return Number.isFinite(Number(value)) ? Number(value) : null;
+    }
+    const value = m.key === 'money' ? walletBalance(bars, 0) : bars[m.key];
     return Number.isFinite(Number(value)) ? Number(value) : null;
 }
 
@@ -197496,8 +197514,10 @@ function detectStatMappings(tables, { overrides = {}, currencyName = '' } = {}) 
                 return;
             }
             const dim = DIM_RULES.find(([, re]) => re.test(header));
-            // 角色数值表里的体力、金钱、压力列：每行按姓名取该角色（含主角）的生活条。
-            const barCol = !dim && nameCol >= 0 ? BAR_RULES.find(([, re]) => re.test(header)) : null;
+            // 角色数值表里的体力、金钱（含动态货币名）、积分、压力列：每行按姓名取该角色（含主角）的生活条或主角剧情货币。
+            const barCol = !dim && nameCol >= 0
+                ? (BAR_RULES.find(([, re]) => re.test(header)) || (currencyName && header === currencyName ? ['money'] : null))
+                : null;
             if (barCol) {
                 const cells = cellsOf(table, col);
                 if (columnLooksTextual(cells)) { diagnostics.push({ code: 'stats-push-text-column-skipped', table: table.name, column: header }); return; }
@@ -197585,7 +197605,7 @@ function planStatsPush(state, tables, mappings, { characterKey = (name) => name,
                 const key = characterKey(name);
                 const hero = heroRow(name, key);
                 const bars = hero ? state.protagonist.bars : (key && state.characters[key] ? barsOf(state.characters[key]) : null);
-                const value = barColNumber(m, bars, hero, walletExtra);
+                const value = barColNumber(m, bars, hero, { walletExtra, currency, diagnostics });
                 if (value === null) return;
                 const from = String(row[m.col] ?? '');
                 push(m, i, from, cellValue(m, from, value));
@@ -197645,7 +197665,7 @@ function planStatsPush(state, tables, mappings, { characterKey = (name) => name,
             }
             const bars = barsOf(c);
             for (const m of barMappings) {
-                const value = barColNumber(m, bars, false, walletExtra);
+                const value = barColNumber(m, bars, false, { walletExtra });
                 if (value !== null) data[m.column] = cellValue(m, '', value);
             }
             if (Object.keys(data).length > 1) {
@@ -197657,7 +197677,7 @@ function planStatsPush(state, tables, mappings, { characterKey = (name) => name,
         if (heroLabel && barMappings.length && !hasHero && state && state.protagonist && state.protagonist.bars) {
             const data = { [nameHeader]: heroLabel };
             for (const m of barMappings) {
-                const value = barColNumber(m, state.protagonist.bars, true, walletExtra);
+                const value = barColNumber(m, state.protagonist.bars, true, { walletExtra, currency, diagnostics });
                 if (value !== null) data[m.column] = cellValue(m, '', value);
             }
             if (Object.keys(data).length > 1) inserts.push({ table: table.name, data });
