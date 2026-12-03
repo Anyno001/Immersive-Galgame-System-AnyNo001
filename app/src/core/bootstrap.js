@@ -654,6 +654,8 @@ export function bootstrapIGS(options = {}) {
                 return { ok: false, reason: 'stats-op-unknown' };
             }
             if ((kind === 'currency' || kind === 'hero-init') && op === 'retry') return rt.retryCurrency();
+            if ((kind === 'currency' || kind === 'hero-init') && op === 'cancel') return rt.cancelCurrency();
+            if ((kind === 'currency' || kind === 'hero-init') && op === 'restart') return rt.restartCurrency();
             if (kind === 'attrs') {
                 const owner = chatStore.get();
                 if (payload?.chatId !== owner.chatId || payload?.ownerGeneration !== owner.generation || typeof payload?.expectedRevision !== 'string')

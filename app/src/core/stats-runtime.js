@@ -311,6 +311,9 @@ export function createStatsRuntime({
     };
     const active = () => Boolean(settings().enabled && chatEnabled && ledger);
     const VISIBLE_BUSY_TASKS = new Set(['sheets', 'hero-skills', 'start-relations', 'npc-coc']);
+    const BUSY_ACTIONS = Object.freeze([['cancel', '中止'], ['retry', '重试']]);
+    const lastBusyParams = new Map();
+    let lastHeroInitOpts = null;
     const generationTasks = createGenerationTasks({
         capture: () => {
             const owner = ctx();
@@ -321,7 +324,7 @@ export function createStatsRuntime({
         onSlow: job => {
             if (VISIBLE_BUSY_TASKS.has(job.key)) {
                 if (job.key === 'hero-skills' && notices.get('hero-skills')?.kind !== 'busy') return;
-                setNotice(job.key, { kind: 'busy', text: '模型仍在处理本次请求，请稍候，无需重复提交', slow: true });
+                setNotice(job.key, { kind: 'busy', text: '模型仍在处理本次请求，请稍候，无需重复提交', slow: true, actions: BUSY_ACTIONS });
             } else {
                 diag('stats-generation-slow', { key: job.key });
             }
@@ -331,6 +334,7 @@ export function createStatsRuntime({
     function invalidateGenerations() {
         generationTasks.invalidate();
         generationFailures.clear();
+        lastBusyParams.clear();
         reviewing = false;
     }
     const generationFailureKey = key => `${chatIdOf(ctx())}|${key}`;
@@ -429,6 +433,49 @@ export function createStatsRuntime({
         currencyProgress = null;
         currencyNoticeLease = null;
         if (notices.has('currency')) setNotice('currency', null);
+    }
+
+    function raceAbort(promise, signal) {
+        if (signal?.aborted) return Promise.reject(Object.assign(new Error('request-stale'), { reason: 'request-stale' }));
+        let onAbort;
+        const stopped = new Promise((_, reject) => {
+            onAbort = () => reject(Object.assign(new Error('request-stale'), { reason: 'request-stale' }));
+            signal?.addEventListener('abort', onAbort, { once: true });
+        });
+        return Promise.race([Promise.resolve(promise), stopped]).finally(() => {
+            signal?.removeEventListener('abort', onAbort);
+        });
+    }
+
+    function cancelCurrency() {
+        const chatId = chatIdOf(ctx());
+        const hadJob = Boolean(currencyJob && currencyJob.chatId === chatId && currencyJob.epoch === currencyEpoch);
+        if (!hadJob && notices.get('currency')?.kind !== 'busy') return { ok: true, skipped: true };
+        currencyEpoch += 1;
+        currencyJob?.controller.abort();
+        currencyJob = null;
+        currencyProgress = { stage: 'request', reason: 'stats-hero-init-cancelled', slow: false };
+        currencyNoticeLease = currencyLease();
+        diag('stats-hero-init-cancelled');
+        setNotice('currency', { kind: 'onboarding', ...currencyProgress, text: '已中止主角初始化，可重试', actions: [['retry', '重试'], ['later', '关闭']] });
+        currencyChanged();
+        refreshHeroPick();
+        return { ok: true, cancelled: true };
+    }
+
+    function restartCurrency(opts = null) {
+        const chatId = chatIdOf(ctx());
+        if (currencyJob && currencyJob.chatId === chatId && currencyJob.epoch === currencyEpoch) {
+            currencyEpoch += 1;
+            currencyJob.controller.abort();
+            currencyJob = null;
+        }
+        const saved = lastHeroInitOpts || {};
+        const includeSkills = opts?.includeSkills !== undefined
+            ? Boolean(opts.includeSkills)
+            : Boolean(saved.includeSkills || (catalog.heroInitChoice === 'auto' && catalog.heroSkillsManual !== true));
+        const requireBio = opts?.requireBio !== undefined ? Boolean(opts.requireBio) : Boolean(saved.requireBio);
+        return ensureHeroInit({ force: true, requireBio, includeSkills }) || Promise.resolve({ ok: false, reason: 'stats-chat-not-enabled' });
     }
 
     function currencyChanged() {
@@ -820,6 +867,7 @@ export function createStatsRuntime({
         const alive = () => ownerAlive();
         const requestAlive = () => ownerAlive() && generationRoute() === route;
         currencyAsked.add(chatId);
+        lastHeroInitOpts = { requireBio: Boolean(requireBio), includeSkills: Boolean(includeSkills) };
         const job = {
             chatId,
             epoch: currencyEpoch,
@@ -841,7 +889,7 @@ export function createStatsRuntime({
                 : stage === 'attributes' ? '正在保存主角六维'
                 : stage === 'recover' ? '正在恢复主角初始化'
                 : '正在确认剧情货币';
-            setNotice('currency', { kind: 'busy', ...currencyProgress, text });
+            setNotice('currency', { kind: 'busy', ...currencyProgress, text, actions: BUSY_ACTIONS });
             currencyChanged();
         };
         const commitIntent = async (initialIntent) => {
@@ -1082,7 +1130,8 @@ export function createStatsRuntime({
             const names = [PROTAGONIST, ...present(currentStatsState(ledger)).slice(0, 5)];
             const view = WORLDVIEWS.find((w) => w.id === worldviewOf());
             let people = [];
-            try { people = typeof describePeople === 'function' ? await describePeople(names) : []; } catch { /* 仅使用现有剧情 */ }
+            try { people = typeof describePeople === 'function' ? await raceAbort(describePeople(names), job.controller.signal) : []; }
+            catch (error) { if (error?.reason === 'request-stale') return { ok: false, stage: 'request', reason: 'request-stale' }; /* 仅使用现有剧情 */ }
             if (!requestAlive()) return { ok: false, stage: 'request', reason: 'request-stale' };
             let extraCtx = {};
             try {
@@ -1092,9 +1141,9 @@ export function createStatsRuntime({
                     try { picked = String(userCharacter() || '').trim(); } catch { picked = ''; }
                     const protagonistCards = [...new Set([picked, c?.name2, ...(Array.isArray(c?.groupMembers) ? c.groupMembers : [])]
                         .map((name) => String(name || '').trim()).filter((name) => name && isHero(name)))];
-                    extraCtx = (await readSheetContext({ names: [heroName], protagonists: [heroName], protagonistCards })) || {};
+                    extraCtx = (await raceAbort(readSheetContext({ names: [heroName], protagonists: [heroName], protagonistCards }), job.controller.signal)) || {};
                 }
-            } catch { extraCtx = {}; }
+            } catch (error) { if (error?.reason === 'request-stale') return { ok: false, stage: 'request', reason: 'request-stale' }; extraCtx = {}; }
             if (!requestAlive()) return { ok: false, stage: 'request', reason: 'request-stale' };
             const prompt = buildHeroInitRequest({
                 protagonist: heroName,
@@ -1129,7 +1178,7 @@ export function createStatsRuntime({
                         onSlow: () => progress('request', true),
                         onRetry: ({ attempt, maxRetries }) => {
                             if (!requestAlive() || currencyJob !== job) return;
-                            setNotice('currency', { kind: 'busy', ...currencyProgress, text: `正在重试主角初始化（第 ${attempt}/${maxRetries} 次）` });
+                            setNotice('currency', { kind: 'busy', ...currencyProgress, text: `正在重试主角初始化（第 ${attempt}/${maxRetries} 次）`, actions: BUSY_ACTIONS });
                         },
                     });
                 })]);
@@ -1648,6 +1697,8 @@ export function createStatsRuntime({
             lastConfirmedHeroBase = null;
             autoSheetAttemptedFloor.clear();
             pendingAutoSheetNames.clear();
+            lastBusyParams.clear();
+            lastHeroInitOpts = null;
             sheetsDeferredByGenerating = false;
             syncTablesDeferredByGenerating = false;
         }
@@ -3823,7 +3874,8 @@ export function createStatsRuntime({
             setNotice('npc-coc', { kind: 'sheets', text: '生成调查员档需要先在「API 配置 › 备用模型」配置好备用模型', actions: [['dismiss', '知道了']] });
             return Promise.resolve({ ok: false, reason: 'no-model', created: [], skipped: [] });
         }
-        setNotice('npc-coc', { kind: 'busy', text: `正在${label}` });
+        lastBusyParams.set('npc-coc', { batches, source, label, sameJob });
+        setNotice('npc-coc', { kind: 'busy', text: `正在${label}`, actions: BUSY_ACTIONS });
         npcCocJobKey = sameJob;
         return generationTasks.start('npc-coc', async (job) => {
             const created = [];
@@ -3832,24 +3884,24 @@ export function createStatsRuntime({
             const fail = (reason) => {
                 failure = reason;
                 diag(reason);
-                setNotice('npc-coc', { kind: 'sheets', text: `${label}失败（${describeStatsReason(reason)}），可重试`, actions: [['dismiss', '知道了']] });
+                setNotice('npc-coc', { kind: 'sheets', text: `${label}失败（${describeStatsReason(reason)}），可重试`, actions: [['retry', '重试'], ['dismiss', '知道了']] });
                 return { ok: false, reason, created, skipped };
             };
             job.onFinish(() => {
                 if (job.alive() && notices.get('npc-coc')?.kind === 'busy') {
                     const code = failure || 'stats-npc-coc-unfinished';
                     diag(code);
-                    setNotice('npc-coc', { kind: 'sheets', text: `${label}未完成（${describeStatsReason(code)}），可重试`, actions: [['dismiss', '知道了']] });
+                    setNotice('npc-coc', { kind: 'sheets', text: `${label}未完成（${describeStatsReason(code)}），可重试`, actions: [['retry', '重试'], ['dismiss', '知道了']] });
                 }
             });
             try {
-                await tail;
+                await job.race(tail);
                 job.check();
                 for (const batch of batches) {
                     const known = () => JSON.stringify(batch.names ? batch.names.map((n) => catalog.npcCoc[n] || null) : Object.keys(catalog.npcCoc));
                     job.conflictSnapshot = known();
                     job.conflictCheck = () => known() === job.conflictSnapshot;
-                    const prompt = await batch.prompt();
+                    const prompt = await job.race(batch.prompt());
                     checkGeneration(job);
                     if (!prompt.ok) return fail(prompt.reason);
                     let parsed;
@@ -4065,10 +4117,10 @@ export function createStatsRuntime({
             const route = generationRoute();
             job.guard(() => generationRoute() === route);
             while (generationCommitActive > 0) {
-                await generationCommitTail;
+                await job.race(generationCommitTail);
                 job.check();
             }
-            await tail;
+            await job.race(tail);
             job.check();
             const held = generationSave.pending();
             const source = !held.ok || held.intent
@@ -4164,7 +4216,8 @@ export function createStatsRuntime({
                 if (!isHero(extra) && !catalog.sheets[extra] && npcChoices[extra] !== 'defer') pendingAutoSheetNames.add(extra);
             }
         }
-        setNotice('sheets', { kind: 'busy', text: `正在生成数值：${targets.join('、')}` });
+        lastBusyParams.set('sheets', { targets: [...targets], supersede, label: targets.join('、') });
+        setNotice('sheets', { kind: 'busy', text: `正在生成数值：${targets.join('、')}`, actions: BUSY_ACTIONS });
         const chatSeed = chatIdOf(ctx());
         const sheetTargetSnapshot = () => JSON.stringify(targets.map((name) => [name, catalog.sheets[name] || null, catalog.sheetDrops[name] || null]));
         const batchOwner = generationIdentity();
@@ -4179,7 +4232,7 @@ export function createStatsRuntime({
                     try { console.warn('[IGS 数值] 角色卡生成未完成：', code); } catch { /* */ }
                     setNotice('sheets', { kind: 'sheets', text: `生成数值未完成（${code}），可重试`, actions: [['generate', '重试'], ['dismiss', '稍后']] });
                 }
-                if (disposed || !active() || generating || npcPolicy !== 'auto') return;
+                if (job.cancelled || disposed || !active() || generating || npcPolicy !== 'auto') return;
                 if (chatIdOf(ctx()) !== chatSeed || generationIdentity() !== batchOwner) return;
                 const failedInBatch = new Set(targets.filter((n) => !doneNames.includes(n)));
                 const nextTargets = [...pendingAutoSheetNames]
@@ -4194,7 +4247,7 @@ export function createStatsRuntime({
                 });
             });
             try {
-            await tail;
+            await job.race(tail);
             job.check();
             job.conflictSnapshot = sheetTargetSnapshot();
             job.conflictCheck = () => sheetTargetSnapshot() === job.conflictSnapshot;
@@ -4218,8 +4271,8 @@ export function createStatsRuntime({
                 const protagonistCards = [...new Set([picked, c?.name2, ...(Array.isArray(c?.groupMembers) ? c.groupMembers : [])]
                     .map((name) => String(name || '').trim()).filter((name) => name && isHero(name)))];
                 let resolved;
-                try { resolved = await readSheetContext({ names: targets, protagonists, protagonistCards }); }
-                catch (error) { resolved = { ok: false, reason: 'stats-sheet-context-failed' }; }
+                try { resolved = await job.race(readSheetContext({ names: targets, protagonists, protagonistCards })); }
+                catch (error) { job.check(); resolved = { ok: false, reason: 'stats-sheet-context-failed' }; }
                 checkGeneration(job);
                 if (!resolved || resolved.ok === false) {
                     const reason = resolved?.reason || 'stats-sheet-context-failed';
@@ -4240,7 +4293,7 @@ export function createStatsRuntime({
             try {
                 parsed = parseSheetReply(await ask(request, prompt, BACKGROUND_TIMEOUT_MS, job, {
                     onRetry: ({ attempt, maxRetries }) => {
-                        if (job.alive()) setNotice('sheets', { kind: 'busy', text: `正在重试生成数值（第 ${attempt}/${maxRetries} 次）：${targets.join('、')}` });
+                        if (job.alive()) setNotice('sheets', { kind: 'busy', text: `正在重试生成数值（第 ${attempt}/${maxRetries} 次）：${targets.join('、')}`, actions: BUSY_ACTIONS });
                     },
                 }), { names: targets, registry: engine.registry, traitDefs });
             }
@@ -4432,7 +4485,8 @@ export function createStatsRuntime({
             if (!startedWithAssigned && catalog.heroAssigned === true && hasLearnedHeroSkill()) return 'already-assigned';
             return '';
         };
-        setNotice('hero-skills', { kind: 'busy', text: '正在按人设生成主角擅长技能' });
+        lastBusyParams.set('hero-skills', { overwrite: Boolean(overwrite) });
+        setNotice('hero-skills', { kind: 'busy', text: '正在按人设生成主角擅长技能', actions: BUSY_ACTIONS });
         const heroSkillSnapshot = () => JSON.stringify([catalog.protagonistEdit, catalog.heroSlots, catalog.heroAssigned, catalog.heroSkillsManual]);
         return generationTasks.start('hero-skills', async job => {
             let failureReason = '';
@@ -4450,7 +4504,7 @@ export function createStatsRuntime({
                 }
             });
             try {
-            await tail;
+            await job.race(tail);
             job.check();
             {
                 const settled = heroSkillsSettledOutside();
@@ -4462,8 +4516,8 @@ export function createStatsRuntime({
             job.conflictSnapshot = heroSkillSnapshot();
             job.conflictCheck = () => heroSkillSnapshot() === job.conflictSnapshot;
             let people;
-            try { people = typeof describePeople === 'function' ? await describeWithHero([PROTAGONIST]) : [{ name: PROTAGONIST, summary: '' }]; }
-            catch (error) { people = [{ name: PROTAGONIST, summary: '' }]; }
+            try { people = typeof describePeople === 'function' ? await job.race(describeWithHero([PROTAGONIST])) : [{ name: PROTAGONIST, summary: '' }]; }
+            catch (error) { job.check(); people = [{ name: PROTAGONIST, summary: '' }]; }
             {
                 const settled = heroSkillsSettledOutside();
                 if (settled) {
@@ -4478,7 +4532,7 @@ export function createStatsRuntime({
                 parsed = parseHeroSkillReply(await ask(request, prompt, BACKGROUND_TIMEOUT_MS, job, {
                     onRetry: ({ attempt, maxRetries }) => {
                         if (job.alive() && !heroSkillsSettledOutside() && notices.get('hero-skills')?.kind === 'busy') {
-                            setNotice('hero-skills', { kind: 'busy', text: `正在重试生成主角擅长技能（第 ${attempt}/${maxRetries} 次）` });
+                            setNotice('hero-skills', { kind: 'busy', text: `正在重试生成主角擅长技能（第 ${attempt}/${maxRetries} 次）`, actions: BUSY_ACTIONS });
                         }
                     },
                 }), { skills, registry: dailyEngineOf().registry });
@@ -4751,6 +4805,36 @@ export function createStatsRuntime({
     }
 
     // ---- 阅读器提示条的按钮（v2 §9.5、§6.4） ----
+    function cancelVisibleTask(id) {
+        const running = generationTasks.cancel(id);
+        const saved = lastBusyParams.get(id);
+        diag('stats-generation-cancelled', { key: id });
+        if (id === 'sheets') {
+            const label = saved?.label ? `：${saved.label}` : '';
+            setNotice('sheets', { kind: 'sheets', text: `已中止生成数值${label}，可重试`, actions: [['retry', '重试'], ['dismiss', '关闭']] });
+        } else if (id === 'hero-skills') {
+            setNotice('hero-skills', { kind: 'onboarding', order: 2, retry: true, text: '已中止生成主角擅长技能，可重试', actions: [['retry', '重试'], ['later', '关闭']] });
+        } else if (id === 'start-relations') {
+            setNotice('start-relations', { kind: 'sheets', text: '已中止计算初始关系，可重试', actions: [['retry', '重试'], ['dismiss', '关闭']] });
+        } else if (id === 'npc-coc') {
+            setNotice('npc-coc', { kind: 'sheets', text: `已中止${saved?.label || '生成调查员档'}，可重试`, actions: [['retry', '重试'], ['dismiss', '关闭']] });
+        } else {
+            setNotice(id, null);
+        }
+        return { ok: true, cancelled: Boolean(running), key: id };
+    }
+
+    function retryVisibleTask(id) {
+        generationTasks.cancel(id);
+        setNotice(id, null);
+        const saved = lastBusyParams.get(id);
+        if (id === 'sheets') return generateSheets(saved?.targets?.length ? saved.targets : null, { supersede: Boolean(saved?.supersede) });
+        if (id === 'hero-skills') return assignHeroSkills({ overwrite: Boolean(saved?.overwrite) });
+        if (id === 'start-relations') return fillStartRelations();
+        if (id === 'npc-coc') return saved ? runNpcCocJob(saved) : { ok: false, reason: 'stats-retry-unavailable' };
+        return { ok: false, reason: 'stats-notice-action-unknown' };
+    }
+
     function noticeAction(id, action) {
         if (disposed) return { ok: false, reason: 'request-stale' };
         const n = notices.get(id);
@@ -4810,14 +4894,21 @@ export function createStatsRuntime({
             refreshOnboarding();
             return action === 'open' ? { ok: true, openSettings: 'stats' } : { ok: true };
         }
+        if (VISIBLE_BUSY_TASKS.has(id) && action === 'cancel') return cancelVisibleTask(id);
+        if (VISIBLE_BUSY_TASKS.has(id) && action === 'retry') return retryVisibleTask(id);
         if (id === 'hero-skills') {
             heroAsked.add(chatIdOf(ctx()));
             setNotice('hero-skills', null);
             return action === 'assign' ? assignHeroSkills({ overwrite: true }) : { ok: true };
         }
-        if (id === 'sheets' && action === 'generate') { setNotice('sheets', null); return generateSheets(); }
+        if (id === 'sheets' && action === 'generate') {
+            setNotice('sheets', null);
+            const saved = lastBusyParams.get('sheets');
+            return generateSheets(saved?.targets?.length ? saved.targets : null, { supersede: Boolean(saved?.supersede) });
+        }
         if (id === 'roll' && action === 'roll') return manualRoll();
-        if ((id === 'currency' || id === 'hero-init') && action === 'retry') return ensureHeroInit({ force: true, includeSkills: catalog.heroInitChoice === 'auto' && catalog.heroSkillsManual !== true });
+        if ((id === 'currency' || id === 'hero-init') && action === 'cancel') return cancelCurrency();
+        if ((id === 'currency' || id === 'hero-init') && action === 'retry') return restartCurrency();
         setNotice(id, null);
         return { ok: true };
     }
@@ -5421,16 +5512,16 @@ export function createStatsRuntime({
             let failDetail = '';
             // 主角资料（用户人设）只取一次，每批都带上。
             let hero = '';
-            try { if (typeof describePeople === 'function') { const h = (await describeWithHero([PROTAGONIST]))[0] || {}; hero = String((h.own ?? h.summary) || ''); } }
-            catch (error) { hero = ''; }
+            try { if (typeof describePeople === 'function') { const h = (await job.race(describeWithHero([PROTAGONIST])))[0] || {}; hero = String((h.own ?? h.summary) || ''); } }
+            catch (error) { job.check(); hero = ''; }
             job.check();
             let plot = '';
             try { plot = String(plotSetting() || ''); } catch (error) { plot = ''; }
             for (let i = 0; i < names.length; i += SHEET_BATCH_MAX) {
                 const batch = names.slice(i, i + SHEET_BATCH_MAX);
                 let people;
-                try { people = typeof describePeople === 'function' ? await describePeople(batch) : batch.map((n) => ({ name: n, summary: '' })); }
-                catch (error) { people = batch.map((n) => ({ name: n, summary: '' })); }
+                try { people = typeof describePeople === 'function' ? await job.race(describePeople(batch)) : batch.map((n) => ({ name: n, summary: '' })); }
+                catch (error) { job.check(); people = batch.map((n) => ({ name: n, summary: '' })); }
                 job.check();
                 const prompt = buildStartRelationRequest(people, { prompt: settings().prompts.startRelations, hero, plot, history: currencyStoryText() });
                 let parsed = null;
@@ -5469,12 +5560,13 @@ export function createStatsRuntime({
                 : commitInitialRelations(manual, job));
             return result.ok ? { ok: true, filled, relations, left } : result;
         };
-        setNotice('start-relations', { kind: 'busy', text: `正在按人设计算初始关系：${names.join('、')}` });
+        lastBusyParams.set('start-relations', { names: [...names] });
+        setNotice('start-relations', { kind: 'busy', text: `正在按人设计算初始关系：${names.join('、')}`, actions: BUSY_ACTIONS });
         return generationTasks.start('start-relations', async job => {
             job.onFinish(() => {
                 if (job.alive() && notices.get('start-relations')?.kind === 'busy') setNotice('start-relations', null);
             });
-            await tail;
+            await job.race(tail);
             job.check();
             const result = await run(job);
             job.check();
@@ -5949,6 +6041,8 @@ export function createStatsRuntime({
         sheetOp: ev(sheetOp),
         relationOp: ev(relationOp),
         retryCurrency: ev(() => { ensureLoaded(true); return ensureHeroInit({ force: true }) || Promise.resolve({ ok: false, reason: 'stats-chat-not-enabled' }); }),
+        cancelCurrency: ev(() => { ensureLoaded(true); return cancelCurrency(); }),
+        restartCurrency: ev((opts) => { ensureLoaded(true); return restartCurrency(opts); }),
         ensureHeroInit: ev((opts) => { ensureLoaded(true); return ensureHeroInit(opts); }),
         heroBasicReady: ev(heroBasicReady),
         exchangeInfo: ev(exchangeInfo),

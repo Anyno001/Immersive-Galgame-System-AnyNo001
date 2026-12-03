@@ -165,6 +165,7 @@ const CURRENCY_FAILURES = Object.freeze({
     'stats-currency-edit-intent-save-failed': '待保存的修改记录尚未确认',
     'inventory-rename-target-occupied': '目标名称已被背包中的其他物品占用',
     'inventory-rename-conflict': '背包中的对应条目已变动，未覆盖现有数据',
+    'stats-hero-init-cancelled': '已手动中止',
 });
 
 export function describeCurrencyFailure({ stage = 'recover', reason = '', status, done = false } = {}) {
