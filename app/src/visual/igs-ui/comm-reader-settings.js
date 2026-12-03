@@ -33,8 +33,10 @@ export const COMM_FONT_MAX = 19;
 export const COMM_LINE_MIN = 130;
 export const COMM_LINE_MAX = 230;
 export const COMM_GAP_MAX = 16;
-// 背景底：透出页面场景图 / 皮肤自己的底色（铺在场景图后面，场景图仍可透出）。
+// 背景底（旧字段，保留兼容）与新版纯底色风格、场景图摆法。
 export const COMM_BG_FILLS = Object.freeze(['scene', 'skin']);
+export const COMM_BG_STYLES = Object.freeze(['native', 'grain', 'ambient', 'pattern', 'solid']);
+export const COMM_SCENE_MODES = Object.freeze(['corner', 'peek', 'tint', 'none']);
 
 function plain(value) {
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -62,11 +64,14 @@ export function normalizeCommReaderSettings(value) {
         lineHeight: clampInt(src.lineHeight, COMM_LINE_MIN, COMM_LINE_MAX, 160),
         paraGap: clampInt(src.paraGap, 0, COMM_GAP_MAX, 11),
         bgFill: COMM_BG_FILLS.includes(src.bgFill) ? src.bgFill : 'scene',
+        bgStyle: COMM_BG_STYLES.includes(src.bgStyle) ? src.bgStyle : 'native',
+        sceneMode: COMM_SCENE_MODES.includes(src.sceneMode) ? src.sceneMode : (src.bgFill === 'skin' ? 'none' : 'corner'),
         bgVeil: Number.isFinite(Number(src.bgVeil)) && src.bgVeil !== '' && src.bgVeil !== null ? Math.round(Math.max(0, Math.min(1, Number(src.bgVeil))) * 20) / 20 : 1,
         edge: COMM_EDGES.includes(src.edge) ? src.edge : 'normal',
         prompt: src.prompt !== false,
         perTap: Number(src.perTap) === 0 ? 0 : clampInt(src.perTap, LOG_PER_TAP_MIN, LOG_PER_TAP_MAX, 4),
         chain: src.chain !== false,
+        chainTail: src.chainTail !== false,
         speed: Object.hasOwn(LOG_SPEEDS, src.speed) ? src.speed : 'normal',
         scrubber: src.scrubber === true,
         // 屏蔽生图：通讯模式开着时所有出图与素材入库都不跑，不改生图页的设置。照片出图不受此项之外的限制。

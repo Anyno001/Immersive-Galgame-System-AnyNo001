@@ -180,6 +180,45 @@ export const css = `/* 省略号单独走中文宋体字形，居中不贴底 */
 @media (prefers-reduced-motion:reduce){
   :root[data-skin="adventure"] .card,:root[data-skin="adventure"] .card .dots i,:root[data-skin="adventure"] .card.busy::before,:root[data-skin="adventure"] .card.busy::after,:root[data-skin="adventure"] .draft.flash{animation:none!important}
 }
+/* ===== v5 重塑：保留真实欧式卷草花纹与淡菱锦羊皮纸，统一高清矢量花框选项，配套深墨蓝烫金我方封笺 ===== */
+:root[data-skin="adventure"]{
+  --bg-a:#151c28;--bg-b:#1b2332;--bg-glow:#243046;--dim:transparent;
+  --adv-orn-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 24' fill='none' stroke='%23bfa46c' stroke-width='1.15' stroke-linecap='round'%3E%3Cpath d='M26 12H10M10 12C6 12 4 9.2 6.4 7.2C8.6 5.4 11.4 7.8 9.6 10M10 12C6 12 4 14.8 6.4 16.8C8.6 18.6 11.4 16.2 9.6 14M22 12L17 7.5M22 12L17 16.5M2 12L5.5 9.5L9 12L5.5 14.5Z'/%3E%3C/svg%3E");
+  --adv-orn-dark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 24' fill='none' stroke='%231b2230' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M26 12H10M10 12C6 12 4 9.2 6.4 7.2C8.6 5.4 11.4 7.8 9.6 10M10 12C6 12 4 14.8 6.4 16.8C8.6 18.6 11.4 16.2 9.6 14M22 12L17 7.5M22 12L17 16.5M2 12L5.5 9.5L9 12L5.5 14.5Z'/%3E%3C/svg%3E");
+  --adv-corner-gold:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%23bfa46c' stroke-width='1.05' stroke-linecap='round'%3E%3Cpath d='M2 26V8C2 4.5 4.5 2 8 2H26M6 20C6 11 11 6 20 6M7 11C9.5 11 11 9.5 11 7C11 5.6 9.6 5 8.8 6C8 7 8.8 8.4 10 8.2'/%3E%3C/svg%3E");
+  --adv-seal-inner:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%238c382c' opacity='.88'/%3E%3Ccircle cx='12' cy='12' r='6.5' fill='none' stroke='%23e8d2ae' stroke-width='.9' opacity='.75'/%3E%3Cpath d='M12 7.5L13.2 10.8L16.5 12L13.2 13.2L12 16.5L10.8 13.2L7.5 12L10.8 10.8Z' fill='%23e8d2ae' opacity='.85'/%3E%3C/svg%3E");
+}
+:root[data-skin="adventure"] .card:not(.busy):not(.me){
+  background:transparent!important;border-image-source:var(--adv-paper)!important;border-image-slice:44 52 44 52 fill!important;
+  border-image-width:0 24px 0 24px!important;border-image-repeat:stretch!important;padding:6px 32px!important;filter:none!important;
+}
+:root[data-skin="adventure"] .card:not(.busy):not(.me):not(.card:not(.busy):not(.me) + *){padding-top:18px!important;border-image-width:22px 24px 0 24px!important}
+:root[data-skin="adventure"] .card:not(.busy):not(.me):not(:has(+ .card:not(.busy):not(.me))){padding-bottom:18px!important;border-image-width:0 24px 22px 24px!important;filter:drop-shadow(0 6px 12px rgba(0,0,0,.32))!important}
+:root[data-skin="adventure"] .card:not(.busy):not(.me):not(.card:not(.busy):not(.me) + *):not(:has(+ .card:not(.busy):not(.me))){border-image-width:22px 24px 22px 24px!important;filter:drop-shadow(0 6px 12px rgba(0,0,0,.32))!important}
+:root[data-skin="adventure"] .card:not(.busy):not(.me):not(:has(+ .card:not(.busy):not(.me)))::after{right:18px!important;bottom:10px!important;width:16px!important;height:16px!important;background:var(--adv-seal-inner) center/100% 100% no-repeat!important;filter:none!important}
+:root[data-skin="adventure"] .card.me:not(.busy){
+  border-image:none!important;border-radius:0!important;color:#efe6d4!important;padding:13px 26px!important;filter:none!important;
+  background:var(--adv-corner-gold) left 5px top 5px/16px 16px no-repeat,linear-gradient(135deg,#1d2638 0%,#182030 100%)!important;
+  box-shadow:inset 0 0 0 1px rgba(191,164,108,.45),inset 0 0 0 4px #1a2232,inset 0 0 0 5px rgba(191,164,108,.18),0 6px 16px rgba(0,0,0,.32)!important;
+}
+:root[data-skin="adventure"] .card.me:not(.busy)::after{display:none!important}
+:root[data-skin="adventure"] .choices{gap:10px!important;padding-left:0!important;justify-content:center!important}
+:root[data-skin="adventure"] .opt{
+  position:relative;border:0!important;border-image:none!important;border-radius:0!important;min-height:38px!important;padding:8px 34px!important;font-size:14px!important;letter-spacing:.08em!important;color:#e8dfc8!important;filter:none!important;
+  background:var(--adv-orn-l) left 7px center/20px 17px no-repeat,linear-gradient(180deg,#212a3b,#1a2231)!important;
+  box-shadow:inset 0 0 0 1px rgba(191,164,108,.44),inset 0 0 0 3px #1d2536,inset 0 0 0 4px rgba(191,164,108,.16)!important;
+}
+:root[data-skin="adventure"] .opt::after{content:"";position:absolute;right:7px;top:50%;width:20px;height:17px;margin-top:-8.5px;background:var(--adv-orn-l) center/contain no-repeat;transform:scaleX(-1);opacity:.78;pointer-events:none}
+:root[data-skin="adventure"] .choices.live .opt:hover{
+  background:var(--adv-orn-l) left 7px center/20px 17px no-repeat,linear-gradient(180deg,#2a354a,#212b3d)!important;
+  box-shadow:inset 0 0 0 1px rgba(214,186,126,.78),inset 0 0 0 3px #253044,inset 0 0 0 4px rgba(214,186,126,.28)!important;color:#fbf4e2!important;
+}
+:root[data-skin="adventure"] .opt.on{
+  background:var(--adv-orn-dark) left 7px center/20px 17px no-repeat,linear-gradient(180deg,#cbb17a,#b3965b)!important;
+  box-shadow:inset 0 0 0 1px rgba(246,232,196,.65),inset 0 0 0 3px #bda166,inset 0 0 0 4px rgba(27,34,48,.28),0 4px 14px rgba(0,0,0,.35)!important;color:#181f2c!important;font-weight:600;
+}
+:root[data-skin="adventure"] .opt.on::after{background:var(--adv-orn-dark) center/contain no-repeat!important;opacity:.85}
+:root[data-skin="adventure"] .choices.done .opt:not(.on){opacity:.48}
 `;
 
   var NUM=['零','一','两','三','四','五','六','七','八','九','十','十一','十二'];

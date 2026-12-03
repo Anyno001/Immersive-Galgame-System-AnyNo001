@@ -40,7 +40,13 @@ function ensureRoot(overlay) {
     if (!layer) return null;
     const root = el(overlay.ownerDocument, 'div');
     root.id = 'igs-comm-reader';
-    root.innerHTML = '<div class="stage"></div><div class="app"><div class="scroll"><div class="list"></div></div></div>';
+    root.innerHTML = '<div class="stage"><div class="scene"><i class="t2"></i><i class="t1"></i><i class="w"></i></div><div class="bg-extra is-grain"></div><div class="bg-extra is-ambient"></div><div class="bg-extra is-pattern"></div></div>'
+        + '<div class="scene-peek"><div class="bg-img"></div></div>'
+        + '<div class="scene-tint"><div class="bg-img"></div></div>'
+        + '<div class="app">'
+        + '<div class="scene-strip"><div class="scene-meta"><div class="scene-loc"></div><div class="scene-time"></div><button class="scene-fold" type="button">收起挂卡</button></div>'
+        + '<div class="scene-card" title="点击放大查看当前场景"><div class="sc-frame"><span class="sc-tape"></span><span class="sc-badge">CAM 01</span><div class="sc-photo"><img alt="" loading="lazy" draggable="false"></div><div class="sc-wide-cap"><span class="sc-wloc"></span><span class="sc-wtime"></span></div></div></div></div>'
+        + '<div class="scroll"><div class="list"></div></div></div>';
     layer.insertBefore(root, layer.firstChild);
     bindRoot(overlay, root);
     return root;
@@ -53,6 +59,31 @@ function bindRoot(overlay, root) {
         if (!target) return;
         const viewer = target.closest('.igs-cm-viewer');
         if (viewer) { event.stopPropagation(); viewer.remove(); return; }
+        const foldBtn = target.closest('.scene-fold');
+        if (foldBtn) {
+            event.stopPropagation();
+            const strip = root.querySelector('.scene-strip');
+            if (strip) {
+                const collapsed = strip.classList.toggle('collapsed');
+                foldBtn.textContent = collapsed ? '展开挂卡' : '收起挂卡';
+            }
+            return;
+        }
+        const sceneCard = target.closest('.scene-card');
+        if (sceneCard) {
+            event.stopPropagation();
+            const src = sceneCard.querySelector('img')?.getAttribute('src');
+            if (src) {
+                const box = el(overlay.ownerDocument, 'div', 'igs-cm-viewer');
+                const img = el(overlay.ownerDocument, 'img');
+                img.setAttribute('src', src);
+                img.draggable = false;
+                box.append(img);
+                root.append(box);
+            }
+            return;
+        }
+        if (target.closest('.scene-strip')) { event.stopPropagation(); return; }
         const pic = target.closest('.pic img');
         if (pic) {
             event.stopPropagation();
@@ -169,7 +200,7 @@ function itemNode(doc, item, view) {
         case 'photo': {
             const c = el(doc, 'div', 'card photo');
             const pic = el(doc, 'div', 'pic');
-            const url = view.photoOf ? view.photoOf(item) : '';
+            const url = item.url || (view.photoOf ? view.photoOf(item) : '');
             if (url) {
                 const img = el(doc, 'img');
                 img.setAttribute('src', url);
@@ -288,6 +319,38 @@ function applyAttrs(overlay, root, view) {
     setStyleVar(root, '--gap', `${st.paraGap}px`);
     setStyleVar(root, '--veil', st.bgVeil === 1 ? '' : String(st.bgVeil));
     if (root.getAttribute('data-fill') !== st.bgFill) root.setAttribute('data-fill', st.bgFill);
+    if (root.getAttribute('data-bg-style') !== st.bgStyle) root.setAttribute('data-bg-style', st.bgStyle);
+    if (root.getAttribute('data-scene-mode') !== st.sceneMode) root.setAttribute('data-scene-mode', st.sceneMode);
+    const sc = view.sceneInfo || {};
+    const scUrl = String(sc.url || '');
+    const scLoc = String(sc.loc || '');
+    const scTime = String(sc.time || '');
+    if (!scUrl && !scLoc && !scTime) root.setAttribute('data-no-scene', '1');
+    else root.removeAttribute('data-no-scene');
+    if (!scUrl) root.setAttribute('data-no-scene-img', '1');
+    else root.removeAttribute('data-no-scene-img');
+    const scSig = `${scUrl}\n${scLoc}\n${scTime}`;
+    if (s.sceneSig !== scSig) {
+        s.sceneSig = scSig;
+        const bgVal = scUrl ? `url("${scUrl.replace(/"/g, '\\"')}")` : '';
+        const peekImg = root.querySelector('.scene-peek .bg-img');
+        const tintImg = root.querySelector('.scene-tint .bg-img');
+        const cardImg = root.querySelector('.scene-card img');
+        if (peekImg) peekImg.style.backgroundImage = bgVal;
+        if (tintImg) tintImg.style.backgroundImage = bgVal;
+        if (cardImg) {
+            if (scUrl) cardImg.setAttribute('src', scUrl);
+            else cardImg.removeAttribute('src');
+        }
+        const locEl = root.querySelector('.scene-loc');
+        const timeEl = root.querySelector('.scene-time');
+        const wlocEl = root.querySelector('.sc-wloc');
+        const wtimeEl = root.querySelector('.sc-wtime');
+        if (locEl) locEl.textContent = scLoc || (scUrl ? '当前场景' : '');
+        if (timeEl) timeEl.textContent = scTime;
+        if (wlocEl) wlocEl.textContent = scLoc || (scUrl ? '当前场景' : '');
+        if (wtimeEl) wtimeEl.textContent = scTime;
+    }
     setStyleVar(root, '--edge', `${COMM_EDGE_PX[st.edge] || 16}px`);
     if (root.getAttribute('data-skin') !== st.skin || s.skin !== st.skin) {
         root.setAttribute('data-skin', st.skin);
@@ -332,11 +395,19 @@ export function syncCommReader(overlay, view) {
     applyAttrs(overlay, root, view);
     const list = root.querySelector('.list');
     const sig = JSON.stringify([view.floorKey, view.sig || '']);
+    let rebuilt = false;
     if (sig !== s.sig || view.upto + 1 < s.rendered) {
         if (s.reveal) s.reveal.finish();
         list.textContent = '';
         s.rendered = 0;
         s.sig = sig;
+        rebuilt = true;
+        // 上一楼（含用户发言）末尾承接条目：静态前置进列表，不走正在输入、音效和入场动画。
+        for (const item of Array.isArray(view.tail) ? view.tail : []) {
+            const node = itemNode(overlay.ownerDocument, item, view);
+            node.dataset.carry = '1';
+            list.append(node);
+        }
     }
     let revealing = null;
     const before = s.rendered;
@@ -347,7 +418,7 @@ export function syncCommReader(overlay, view) {
         else for (const item of items) list.append(itemNode(overlay.ownerDocument, item, view));
         s.rendered = i + 1;
     }
-    if (s.rendered !== before && !revealing) scrollEnd(root);
+    if ((s.rendered !== before || (rebuilt && Array.isArray(view.tail) && view.tail.length)) && !revealing) scrollEnd(root);
     return { revealing };
 }
 

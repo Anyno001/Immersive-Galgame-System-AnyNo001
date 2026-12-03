@@ -181,7 +181,7 @@ import { createAnkeStore } from './forum-anke-store.js';
 import { ankeVisibleVotes, ankeVoteOf } from './forum-anke-play.js';
 import { normalizeForumReaderSettings } from './forum-reader-settings.js';
 import { commSettingsOf } from './comm-reader-settings.js';
-import { commPlanOf, commSameSpeaker, markCommGapRows } from './comm-reader-model.js';
+import { COMM_TAIL_LIMIT, commPlanOf, commSameSpeaker, commTailItems, markCommGapRows } from './comm-reader-model.js';
 import { finishCommReveal, syncCommReader } from './comm-reader-layer.js';
 import { forumBlocksImages } from '../../generated-images/image-block.js';
 import { applyForumFxBlock } from './forum-fx-block.js';
@@ -3317,6 +3317,7 @@ export function createIgsReaderHost(options = {}) {
             log.rev += 1;
             log.key = `${snapshot.messageId}:${log.rev}`;
             log.avatars = new Map();
+            log.commPrev = null;
             log.rows = logRowsOf(floor.pages, {
                 keyOf: floor.keyOf, userKey: floor.userKey, inherited: floor.inheritedSceneState,
                 groupOf: (mood) => resolveMoodGroup(mood, rs._sceneAssets && rs._sceneAssets.moodGroups) || mood,
@@ -3719,6 +3720,133 @@ ${row.key}`;
         log.revealing = result.revealing;
     }
 
+    // 通讯模式：取上一 AI 楼末尾 + 紧随的用户发言（共约 3 条），用于无缝承接在新楼开头。
+    function commTailFor(current, snapshot, { log, settings, byRow, messageId }) {
+        if (!settings.chainTail || messageId <= 0) return [];
+        const ctx = getSillyTavernContext(options.global || globalThis) || {};
+        const chat = ctx.chat;
+        if (!Array.isArray(chat)) return [];
+        const userTexts = [];
+        let prevAiId = -1;
+        let prevAiMsg = null;
+        for (let i = Math.min(chat.length, messageId) - 1; i >= 0; i--) {
+            const m = chat[i];
+            if (!m || m.is_system) continue;
+            if (m.is_user) {
+                const text = String(m.mes || '').trim();
+                if (text) userTexts.unshift(text);
+                if (userTexts.length >= COMM_TAIL_LIMIT) break;
+                continue;
+            }
+            prevAiId = i;
+            prevAiMsg = m;
+            break;
+        }
+        if (prevAiId < 0 && !userTexts.length) return [];
+        let prevByRow = [];
+        let prevFloor = null;
+        if (prevAiId >= 0 && userTexts.length < COMM_TAIL_LIMIT) {
+            const rs = snapshot.readerSettings || {};
+            const prevRaw = String((prevAiMsg && prevAiMsg.mes) || '');
+            const userName = String(ctx.name1 || (log.floor && log.floor.userName) || '');
+            const prevKey = JSON.stringify([
+                prevAiId, prevRaw.length, textHash(prevRaw),
+                settings.narration, settings.thought, userName,
+                Boolean(rs._sceneAssets && rs._sceneAssets.enabled),
+            ]);
+            if (log.commPrev && log.commPrev.key === prevKey) {
+                prevByRow = log.commPrev.byRow;
+                prevFloor = log.commPrev.floor;
+            } else {
+                try {
+                    const extracted = buildIgsTextPayload(prevRaw, {
+                        sourceFilter: current.payload && current.payload.sourceFilter,
+                        virtualRegex: current.payload && current.payload.virtualRegex,
+                        sceneAssets: rs._sceneAssets,
+                        sentencePaging: rs._sentencePaging,
+                        dialogueSentencePaging: rs._dialogueSentencePaging,
+                    }) || {};
+                    const enforceExcluded = extracted.hasExcludedTextBlocks === true;
+                    const text = enforceExcluded
+                        ? extracted.formattedText
+                        : firstRenderableText(extracted.formattedText, extracted.visibleText, extracted.cleanedRaw, prevRaw);
+                    const extractedSegments = Array.isArray(extracted.textSegments) ? extracted.textSegments : [];
+                    const rawSegments = enforceExcluded
+                        ? extractedSegments
+                        : extractedSegments.some((seg) => String(seg || '').trim())
+                            ? extractedSegments
+                            : buildTextSegments(stripSceneDirectiveLines(text));
+                    const dialogueBody = (value) => {
+                        const src = String(value == null ? '' : value).trim();
+                        const matched = src.match(/^\[([^\]\n]+)\]\s*[:：]\s*([\s\S]*)$/);
+                        return matched ? matched[2].trim() : src;
+                    };
+                    const segments = rawSegments
+                        .map((seg) => stripSceneDirectivesInline(String(seg || '').replace(/[\u200B-\u200C\u2060-\u2064]/g, '')))
+                        .filter((seg) => {
+                            const visible = String(seg || '').trim();
+                            const readable = visible.replace(/\u200D/g, '');
+                            return readable.length > 0 && (!/^\[[^\]\n]+\]\s*[:：]/.test(readable)
+                                || stripWrappingQuotes(dialogueBody(readable)).length > 0);
+                        });
+                    if (segments.length) {
+                        prevFloor = prepareReaderFloor({
+                            text, segments, extracted,
+                            payload: { raw: prevRaw, messageId: prevAiId },
+                            scene: {},
+                            readerSettings: rs,
+                            userName,
+                        });
+                        const prevRows = logRowsOf(prevFloor.pages, {
+                            keyOf: prevFloor.keyOf,
+                            userKey: prevFloor.userKey,
+                            groupOf: (mood) => resolveMoodGroup(mood, rs._sceneAssets && rs._sceneAssets.moodGroups) || mood,
+                            showSystemName: normalizeSystemRoleSettings(rs.systemRole).showName,
+                            solo: (i) => (parseHtmlCardMarker(prevFloor.segments[i]) >= 0 ? '重看卡片' : ''),
+                            textOf: (i) => {
+                                const chatBlock = logChatOf(prevFloor, i);
+                                if (!chatBlock) return parseChatMarker(prevFloor.segments[i]) >= 0 ? '' : null;
+                                if (logChatSystemOnly(chatBlock, rs)) return chatBlock.messages.map((item) => item.text).filter(Boolean).join('\n');
+                                return formatChatBlockAsText(chatBlock);
+                            },
+                        });
+                        prevByRow = commPlanOf(prevRows, {
+                            source: prevFloor.source,
+                            userNames: [userName, '{{user}}'].filter(Boolean),
+                            narration: settings.narration,
+                            thought: settings.thought,
+                        });
+                    }
+                } catch (_) {
+                    prevByRow = [];
+                    prevFloor = null;
+                }
+                log.commPrev = { key: prevKey, byRow: prevByRow, floor: prevFloor };
+            }
+        }
+        const rs = snapshot.readerSettings || {};
+        const assets = rs._sceneAssets || {};
+        const prevIdentity = prevFloor && prevAiId >= 0 ? readIllustrationIdentity(prevAiId) : null;
+        const photoOf = (item) => {
+            if (!prevFloor) return '';
+            const hit = prevFloor.illustrations && prevFloor.illustrations[item.row];
+            if (hit && typeof options.getIllustrationUrl === 'function') {
+                const url = String(options.getIllustrationUrl({
+                    chatId: prevIdentity && prevIdentity.chatId,
+                    messageId: prevAiId,
+                    swipeId: prevIdentity && prevIdentity.swipeId,
+                    slot: hit.slot,
+                }) || '');
+                if (url) return url;
+            }
+            if (assets.enabled && assets.eventCgs && prevFloor.eventCgs && prevFloor.eventCgs[item.row]) {
+                return concreteReaderAssetUrl(prevFloor.eventCgs[item.row].url);
+            }
+            return '';
+        };
+        return commTailItems(prevByRow, userTexts, { limit: COMM_TAIL_LIMIT, nextByRow: byRow, photoOf });
+    }
+
     // 通讯模式：楼层原文里的标签与 log 行整理成条目（见 comm-reader-model.js），渲染只认结果。
     // 回复选项留痕：拿紧接着的用户楼层原文去比对；最新一楼不传，选项还能点。
     function syncCommLayer(current, snapshot, { overlay, log, index, settings }) {
@@ -3731,6 +3859,7 @@ ${row.key}`;
             if (Array.isArray(chat) && messageId < chat.length - 1) next = chat[messageId + 1] && chat[messageId + 1].is_user ? String(chat[messageId + 1].mes || '') : '';
         } catch (_) { next = undefined; }
         const byRow = commPlanOf(log.rows, { source: floor.source, next, userNames: [floor.userName, '{{user}}'].filter(Boolean), narration: settings.narration, thought: settings.thought });
+        const tail = commTailFor(current, snapshot, { log, settings, byRow, messageId });
         // 照片：读本页的 CG（生成插图 / 绑定槽位 / CG 库），图还没读回时先显示占位。
         const photoUrls = new Map();
         for (const items of byRow) for (const item of items) {
@@ -3751,9 +3880,27 @@ ${row.key}`;
             const input = current.dom && current.dom.input;
             if (input) { input.value = text; if (typeof input.focus === 'function') input.focus(); }
         };
+        const page = floor.pages[index] || {};
+        const st = page.sceneStateForBg || floor.inheritedSceneState || null;
+        let sceneUrl = '';
+        if (st && st.scene && rs._sceneAssets && rs._sceneAssets.enabled && floor.assets) {
+            try { sceneUrl = concreteReaderAssetUrl(floor.assets.background(st).url); } catch (_) { sceneUrl = ''; }
+        }
+        if (!sceneUrl) sceneUrl = concreteReaderAssetUrl((snapshot.content && snapshot.content.backgroundImage) || '');
+        const sceneInfo = {
+            url: sceneUrl,
+            loc: String((st && st.scene) || '').trim(),
+            time: String((st && st.time) || '').trim(),
+        };
         return syncCommReader(overlay, {
             floorKey: log.key,
-            sig: JSON.stringify([settings.narration, settings.thought, settings.skin, next === undefined ? null : next, [...photoUrls.values()]]),
+            sig: JSON.stringify([
+                settings.narration, settings.thought, settings.skin, settings.chainTail,
+                next === undefined ? null : next, [...photoUrls.values()],
+                tail.map((x) => [x.t, x.text || x.cap || '', x.url || '', Boolean(x.me)]),
+            ]),
+            sceneInfo,
+            tail,
             byRow,
             upto: log.fresh ? -1 : index,
             live: log.live == null ? -1 : log.live,

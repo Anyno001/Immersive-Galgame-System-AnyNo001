@@ -133,11 +133,11 @@ export function commPlanOf(rows, ctx = {}) {
         if (!item) return;
         if (item.t === 'card') {
             const me = Boolean(row.user || selfNames.has(norm(row.speaker)) || selfNames.has(norm(row.key)));
-            const who = me ? '[我方]' : String(row.key || row.speaker || '');
+            const who = me ? '[我方]' : String(row.key || row.speaker || '[对方]');
             if (lastWho && who !== lastWho) byRow[i].push({ t: 'mgap', row: i });
             if (multi && !me && who !== lastWho && row.speaker) byRow[i].push({ t: 'who', text: String(row.speaker), row: i });
             lastWho = who;
-            byRow[i].push({ ...item, me, row: i });
+            byRow[i].push({ ...item, me, who, speaker: multi && !me && row.speaker ? String(row.speaker) : '', row: i });
         } else byRow[i].push({ ...item, row: i });
     });
     const last = list.length - 1;
@@ -171,3 +171,52 @@ export function commSameSpeaker(rows, i) {
 
 // 照片频率：给提示词与出图决策用的档位 → 每轮大约几条消息配一张。
 export const COMM_PHOTO_EVERY = Object.freeze({ off: 0, low: 12, normal: 7, high: 4 });
+
+// 新楼开头承接上一楼（含用户发言）末尾的默认条数。
+export const COMM_TAIL_LIMIT = 3;
+
+// 从上一 AI 楼条目（byRow）与紧随其后的用户发言里截出最后 limit 条，用于无缝承接在下一楼开头：
+// 省略回复选项与重复的 mine 卡、跳过无图照片；按说话人切换补齐 mgap / who，与本楼首张卡片说话人不同时末尾补 mgap。
+export function commTailItems(prevByRow, userTexts = [], { limit = COMM_TAIL_LIMIT, nextByRow = null, photoOf = null } = {}) {
+    const max = Math.max(0, Math.round(Number(limit) || 0));
+    if (!max) return [];
+    const pool = [];
+    for (const row of Array.isArray(prevByRow) ? prevByRow : []) {
+        for (const item of Array.isArray(row) ? row : []) {
+            if (!item || item.t === 'choices' || item.t === 'mine' || item.t === 'mgap' || item.t === 'who') continue;
+            if (item.t === 'photo') {
+                const url = item.url || (typeof photoOf === 'function' ? photoOf(item) : '');
+                if (!url) continue;
+                pool.push({ ...item, url });
+                continue;
+            }
+            pool.push(item);
+        }
+    }
+    for (const raw of Array.isArray(userTexts) ? userTexts : []) {
+        const text = String(raw || '').trim();
+        if (text) pool.push({ t: 'card', me: true, who: '[我方]', speaker: '', text });
+    }
+    const picked = pool.slice(-max);
+    if (!picked.length) return [];
+    const out = [];
+    let lastWho = '';
+    for (const item of picked) {
+        if (item.t === 'card') {
+            const who = item.who || (item.me ? '[我方]' : '[对方]');
+            if (lastWho && who !== lastWho) out.push({ t: 'mgap' });
+            if (!item.me && item.speaker && who !== lastWho) out.push({ t: 'who', text: item.speaker });
+            lastWho = who;
+        }
+        out.push(item);
+    }
+    if (out[out.length - 1].t === 'card' && Array.isArray(nextByRow)) {
+        const flat = nextByRow.find((r) => Array.isArray(r) && r.length) || [];
+        const first = flat[0] && flat[0].t === 'who' ? flat[1] : flat[0];
+        if (first && first.t === 'card') {
+            const nextWho = first.who || (first.me ? '[我方]' : '[对方]');
+            if (lastWho && nextWho !== lastWho) out.push({ t: 'mgap' });
+        }
+    }
+    return out;
+}

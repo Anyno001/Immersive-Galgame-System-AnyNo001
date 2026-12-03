@@ -124,3 +124,53 @@ test('隐藏模式下数值提示词只留好感度相关与体力压力金钱�
     const off = buildStatsPrompt(createStatsState(), { favorOnly: false, combatOn: false }).content;
     assert.ok(off.includes('igs-stat:hurt') && off.includes('igs-stat:grow'));
 });
+
+test('主角区只画实际启用的项，不给未启用项补 0', () => {
+    const win = mount(rows, [{ label: '金钱', percent: 0, display: '880 两' }], '[igs-stat:favor|沈清辞|开心]\n');
+    const root = win.document.getElementById('igs-sb-root');
+    root.querySelector('[data-sb-toggle]').click();
+    const heroBox = root.querySelector('.d-hero');
+    assert.ok(heroBox);
+    assert.equal(heroBox.getAttribute('data-cols'), '1');
+    assert.equal(heroBox.querySelectorAll('.d-cell').length, 1);
+    assert.ok(heroBox.textContent.includes('880 两'));
+    assert.ok(!heroBox.textContent.includes('体力') && !heroBox.textContent.includes('压力'));
+});
+
+test('旧楼不吞最新楼变化量，且无变化的新楼不再残留上一楼的差值', () => {
+    const hostDom = new JSDOM('<div id="chat"><div class="mes" mesid="1"></div><div class="mes" mesid="2"></div></div>', { url: 'http://localhost/' });
+    const hostWin = hostDom.window;
+    let current = [{ ...rows[0], dims: { 好感: 58, 信任: 54, 了解: 41, 芥蒂: 8 } }];
+    hostWin.IGS = { stats: { favor: () => current, hero: () => [] } };
+    const mountInMes = (mesEl) => {
+        const html = applyRegex('[igs-stat:favor|沈清辞|开心]\n').replace(/^[\s\S]*?```html\n/, '').replace(/\n```\n$/, '');
+        const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/' });
+        const win = dom.window;
+        Object.defineProperty(win, 'parent', { value: hostWin });
+        Object.defineProperty(win, 'frameElement', { value: { isConnected: true, style: {}, closest: () => mesEl } });
+        [...win.document.querySelectorAll('script')].forEach((s) => win.eval(s.textContent));
+        opened.push(win);
+        return win;
+    };
+    const [mes1, mes2] = hostWin.document.querySelectorAll('#chat .mes');
+    // 先把第 1 楼当作当前最新楼建立基线 58
+    mes2.remove();
+    mountInMes(mes1);
+    // 新楼第 2 楼到来，数值涨到 62；即使第 1 楼先重绘也不会吞掉 +4
+    hostWin.document.getElementById('chat').appendChild(mes2);
+    current = [{ ...rows[0], dims: { 好感: 62, 信任: 54, 了解: 41, 芥蒂: 8 } }];
+    mountInMes(mes1);
+    const w2 = mountInMes(mes2);
+    const root2 = w2.document.getElementById('igs-sb-root');
+    root2.querySelector('[data-sb-toggle]').click();
+    assert.ok(root2.textContent.includes('+4'));
+    // 第 3 楼到来但无数值变化：不再残留第 2 楼的 +4
+    const mes3 = hostWin.document.createElement('div');
+    mes3.className = 'mes';
+    mes3.setAttribute('mesid', '3');
+    hostWin.document.getElementById('chat').appendChild(mes3);
+    const w3 = mountInMes(mes3);
+    const root3 = w3.document.getElementById('igs-sb-root');
+    assert.ok(!root3.textContent.includes('+4'));
+    hostWin.close();
+});

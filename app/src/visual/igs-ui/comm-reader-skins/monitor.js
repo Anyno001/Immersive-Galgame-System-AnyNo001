@@ -149,6 +149,65 @@ export const css = `/* ========== 断帧监控：每条对方消息是一块「�
 :root[data-skin="monitor"] .noise button svg{display:none}
 :root[data-skin="monitor"] .noise button::after{content:"▶ 回放";margin-left:4px;padding:4px 8px;background:rgba(236,232,222,.14);color:#dfe3e0;font:600 10px/1 var(--font-sys);letter-spacing:.12em}
 :root[data-skin="monitor"] .noise.open button::after{content:"■ 停止"}
+/* ===== v5 克制精修：保留取景框、CAM 02、时间码与轻断帧特色，连发合框、正文去重影、柔和扫描线 ===== */
+:root[data-skin="monitor"]{--card-pad:32px 20px 16px 26px;--gap:12px}
+:root[data-skin="monitor"] .stage::before{
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.11) 0 1px,transparent 1px 4px),radial-gradient(ellipse 84% 78% at 50% 46%,transparent 48%,rgba(4,5,6,.58) 100%)!important;
+}
+:root[data-skin="monitor"] .card:not(.busy){
+  text-shadow:none!important;
+  --cp:polygon(0 0,calc(100% - 2px) 0,calc(100% - 2px) var(--y1,38%),100% var(--y1,38%),100% var(--y2,70%),calc(100% - 3px) var(--y2,70%),calc(100% - 3px) 100%,0 100%,0 var(--y2,70%),3px var(--y2,70%),3px var(--y1,38%),0 var(--y1,38%));
+  background:
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) left 7px top 7px/9px 1px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) left 7px top 7px/1px 9px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) right 7px top 7px/9px 1px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) right 7px top 7px/1px 9px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) left 7px bottom 7px/9px 1px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) left 7px bottom 7px/1px 9px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) right 7px bottom 7px/9px 1px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) right 7px bottom 7px/1px 9px no-repeat,
+    radial-gradient(ellipse 92% 88% at 50% 50%,transparent 58%,rgba(0,0,0,.24) 100%),
+    repeating-linear-gradient(180deg,rgba(0,0,0,.13) 0 1px,transparent 1px 4px),var(--card)!important;
+}
+:root[data-skin="monitor"] .card:not(.busy)::before,:root[data-skin="monitor"] .card:not(.busy)::after{top:13px!important;font-size:10px!important;color:#8fa0a8!important}
+:root[data-skin="monitor"] .card:not(.busy)::before{left:20px!important}
+:root[data-skin="monitor"] .card:not(.busy)::after{right:20px!important}
+:root[data-skin="monitor"] .card:not(.busy):not(.photo):not(.me):has(+ .card:not(.busy):not(.photo):not(.me)){
+  padding-bottom:6px!important;clip-path:none!important;
+  background:
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) left 7px top 7px/9px 1px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) left 7px top 7px/1px 9px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) right 7px top 7px/9px 1px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) right 7px top 7px/1px 9px no-repeat,
+    repeating-linear-gradient(180deg,rgba(0,0,0,.13) 0 1px,transparent 1px 4px),var(--card)!important;
+}
+:root[data-skin="monitor"] .card:not(.busy):not(.photo):not(.me) + .card:not(.busy):not(.photo):not(.me){
+  margin-top:calc(-1 * var(--gap))!important;padding-top:6px!important;
+  background:
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) left 7px bottom 7px/9px 1px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) left 7px bottom 7px/1px 9px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) right 7px bottom 7px/9px 1px no-repeat,
+    linear-gradient(rgba(180,194,189,.52),rgba(180,194,189,.52)) right 7px bottom 7px/1px 9px no-repeat,
+    linear-gradient(90deg,transparent 6%,rgba(180,194,189,.08) 18%,rgba(180,194,189,.08) 82%,transparent 94%) left top/100% 1px no-repeat,
+    repeating-linear-gradient(180deg,rgba(0,0,0,.13) 0 1px,transparent 1px 4px),var(--card)!important;
+}
+:root[data-skin="monitor"] .card:not(.busy):not(.photo):not(.me) + .card:not(.busy):not(.photo):not(.me)::before,
+:root[data-skin="monitor"] .card:not(.busy):not(.photo):not(.me) + .card:not(.busy):not(.photo):not(.me)::after{display:none!important}
+:root[data-skin="monitor"] .card:not(.busy):not(.photo):not(.me) + .card:not(.busy):not(.photo):not(.me):has(+ .card:not(.busy):not(.photo):not(.me)){
+  padding-bottom:6px!important;clip-path:none!important;
+  background:linear-gradient(90deg,transparent 6%,rgba(180,194,189,.08) 18%,rgba(180,194,189,.08) 82%,transparent 94%) left top/100% 1px no-repeat,repeating-linear-gradient(180deg,rgba(0,0,0,.13) 0 1px,transparent 1px 4px),var(--card)!important;
+}
+:root[data-skin="monitor"] .card.me:not(.busy){
+  background:
+    linear-gradient(rgba(155,190,210,.45),rgba(155,190,210,.45)) left 7px top 7px/8px 1px no-repeat,
+    linear-gradient(rgba(155,190,210,.45),rgba(155,190,210,.45)) left 7px top 7px/1px 8px no-repeat,
+    linear-gradient(rgba(155,190,210,.45),rgba(155,190,210,.45)) right 7px bottom 7px/8px 1px no-repeat,
+    linear-gradient(rgba(155,190,210,.45),rgba(155,190,210,.45)) right 7px bottom 7px/1px 8px no-repeat,
+    repeating-linear-gradient(180deg,rgba(0,0,0,.12) 0 1px,transparent 1px 4px),#151c24!important;
+  color:#e2ebf2!important;
+}
+:root[data-skin="monitor"] .card.me:not(.busy)::before{content:"MIC 01"!important;background:none!important;padding-left:0!important;color:#82a0b2!important}
+:root[data-skin="monitor"] .noise button span{text-shadow:-.6px 0 rgba(211,48,58,.45),.6px 0 rgba(150,210,255,.35)}
 `;
 
 /* 断帧监控：专属文案 + 给每条对方消息标上 OSD 时间码（只写 data 属性，样式全在 monitor.css）。

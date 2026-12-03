@@ -38,48 +38,83 @@
     return out;
   }
 
-  function isLatest() {
+  function mesInfo() {
     try {
       var mes = window.frameElement && window.frameElement.closest('.mes');
+      if (!mes) return { latest: true, mesKey: null };
       var all = host.document.querySelectorAll('#chat .mes');
+      var lastAi = null;
       for (var i = all.length - 1; i >= 0; i -= 1) {
-        if (all[i].getAttribute('is_user') !== 'true' && all[i].getAttribute('is_system') !== 'true') return all[i] === mes;
+        if (all[i].getAttribute('is_user') !== 'true' && all[i].getAttribute('is_system') !== 'true') { lastAi = all[i]; break; }
       }
+      var id = mes.getAttribute('mesid');
+      return { latest: lastAi ? lastAi === mes : true, mesKey: id != null && id !== '' ? 'mes:' + id : mes };
     } catch (e) { /* 取不到按最新楼处理 */ }
-    return true;
+    return { latest: true, mesKey: null };
   }
 
   var names = parseNames(root.getAttribute('data-p') || '');
-  var state = host.__igsSb || (host.__igsSb = { snap: null, deltas: {} });
+  var state = host.__igsSb || (host.__igsSb = { snap: null, prevSnap: null, mesKey: null, deltas: {} });
   var expanded = false;
   try { expanded = host.localStorage.getItem('igs.statusBar.expanded') === '1'; } catch (e) { /* 记不住就收起 */ }
   var lastSig = '';
 
-  function captureDeltas(rows) {
-    var cur = {}, found = {}, any = false;
-    rows.forEach(function (r) { cur[r.name] = r.dims || {}; });
-    if (state.snap) {
-      Object.keys(cur).forEach(function (n) {
-        var old = state.snap[n];
-        if (!old) return;
-        DIMS.forEach(function (k) {
-          var d = (Number(cur[n][k]) || 0) - (Number(old[k]) || 0);
-          if (d) { (found[n] = found[n] || {})[k] = d; any = true; }
-        });
+  function diffSnaps(base, cur) {
+    var found = {};
+    if (!base) return found;
+    Object.keys(cur).forEach(function (n) {
+      var old = base[n];
+      if (!old) return;
+      DIMS.forEach(function (k) {
+        var d = (Number(cur[n][k]) || 0) - (Number(old[k]) || 0);
+        if (d) (found[n] = found[n] || {})[k] = d;
       });
+    });
+    return found;
+  }
+
+  /* 仅最新楼更新快照与本楼变化量：避免旧楼轮询抢先吃掉最新楼差值，并在进入无变化的新楼时清掉旧差值 */
+  function captureDeltas(rows, info) {
+    if (!info.latest) return;
+    var cur = {};
+    rows.forEach(function (r) {
+      var d = {};
+      DIMS.forEach(function (k) { d[k] = Math.round(Number(r.dims && r.dims[k]) || 0); });
+      cur[r.name] = d;
+    });
+    if (info.mesKey !== null) {
+      if (state.mesKey !== info.mesKey) {
+        state.prevSnap = state.snap;
+        state.mesKey = info.mesKey;
+        state.deltas = state.prevSnap ? diffSnaps(state.prevSnap, cur) : {};
+      } else if (state.prevSnap) {
+        state.deltas = diffSnaps(state.prevSnap, cur);
+      } else if (state.snap) {
+        var firstDiff = diffSnaps(state.snap, cur);
+        if (Object.keys(firstDiff).length) {
+          state.prevSnap = state.snap;
+          state.deltas = firstDiff;
+        }
+      }
+      state.snap = cur;
+      return;
+    }
+    if (state.snap) {
+      var fallback = diffSnaps(state.snap, cur);
+      if (Object.keys(fallback).length) state.deltas = fallback;
     }
     state.snap = cur;
-    if (any) state.deltas = found;
   }
 
   function fillData(api) {
     var rows = api.stats.favor() || [];
-    captureDeltas(rows);
+    var info = mesInfo();
+    captureDeltas(rows, info);
     var pick = rows.filter(function (r) { return names.indexOf(r.name) >= 0 || (r.aliases || []).some(function (a) { return names.indexOf(a) >= 0; }); });
     if (!pick.length) pick = rows.slice(0, 4);
-    var latest = isLatest(), avatars = {};
+    var avatars = {};
     window.IGSData.chars = pick.map(function (r) {
-      var dims = {}, prev = {}, dl = latest ? state.deltas[r.name] || {} : {};
+      var dims = {}, prev = {}, dl = info.latest ? state.deltas[r.name] || {} : {};
       DIMS.forEach(function (k) { dims[k] = Math.round(Number(r.dims && r.dims[k]) || 0); if (dl[k]) prev[k] = dims[k] - dl[k]; });
       if (r.avatar) avatars[r.name] = r.avatarKind === 'sprite' ? { src: r.avatar, size: '260% auto', pos: '50% 3%' } : { src: r.avatar, size: 'cover', pos: '50% 18%' };
       return { name: r.name, stage: r.stage || '', dims: dims, prev: prev };
@@ -88,12 +123,11 @@
     var by = {};
     (api.stats.hero() || []).forEach(function (h) { by[h.label] = h; });
     var pct = function (h) { return Math.max(0, Math.min(100, Math.round(Number(h.percent) || 0))); };
-    var hp = by['体力'], st = by['压力'], money = by['金钱'];
-    window.IGSData.hero = (hp || st || money) ? [
-      hp ? { label: '体力', value: pct(hp), text: String(pct(hp)) } : { label: '体力', value: 0, text: '0' },
-      st ? { label: '压力', value: pct(st), text: String(pct(st)), warn: true } : { label: '压力', value: 0, text: '0' },
-      money ? { label: '金钱', value: null, text: String(money.display), unit: '' } : { label: '金钱', value: null, text: '0', unit: '' },
-    ] : [];
+    var heroList = [];
+    if (by['体力']) heroList.push({ label: '体力', value: pct(by['体力']), text: String(pct(by['体力'])) });
+    if (by['压力']) heroList.push({ label: '压力', value: pct(by['压力']), text: String(pct(by['压力'])), warn: true });
+    if (by['金钱']) heroList.push({ label: '金钱', value: null, text: String(by['金钱'].display), unit: '' });
+    window.IGSData.hero = heroList;
     return pick.length > 0;
   }
 

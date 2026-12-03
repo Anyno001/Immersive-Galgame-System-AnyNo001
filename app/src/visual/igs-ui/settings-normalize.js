@@ -105,7 +105,7 @@ export function normalizeSettingsValue(path, value) {
         if (/^readerSettings\.stickers\.on$/.test(path)) return value === true || value === 'true' || value === 1 || value === '1';
         if (/^readerSettings\.forumReader\.(on|prompt|chain|scrubber|foldNsfw|chainTail|noImages|noFx|keepFx\.\w+)$/.test(path)) return value === true || value === 'true' || value === 1 || value === '1';
         if (/^readerSettings\.forumReader\.(perPost|fontSize|lineHeight|paraGap|perTap)$/.test(path)) return Number(value);
-        if (/^readerSettings\.commReader\.(on|prompt|chain|scrubber|wait|sound|typing|noImages|noFx|keepFx\.\w+)$/.test(path)) return value === true || value === 'true' || value === 1 || value === '1';
+        if (/^readerSettings\.commReader\.(on|prompt|chain|chainTail|scrubber|wait|sound|typing|noImages|noFx|keepFx\.\w+)$/.test(path)) return value === true || value === 'true' || value === 1 || value === '1';
         if (/^readerSettings\.commReader\.(fontSize|lineHeight|paraGap|perTap|bgVeil)$/.test(path)) return Number(value);
         if (path === 'readerSettings.dialogBarColor') return /^#[0-9a-fA-F]{6}$/.test(value) ? value : '';
         if (path === 'readerSettings.toolbarColor') return /^#[0-9a-fA-F]{6}$/.test(value) ? value : '';

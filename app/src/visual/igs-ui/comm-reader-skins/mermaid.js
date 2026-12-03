@@ -205,12 +205,137 @@ ${R} .opt.on::before{content:"";display:inline-block;width:17px;height:12px;marg
 
 @media (prefers-reduced-motion:reduce){${R} .dots i,${R} .card.mm-in,${R} .card.mm-in::after{animation:none!important}${R} .dots i:first-child{opacity:1}}
 `;
-  export const jsCss = cssText;
+  export const jsCss = `${cssText}
+/* ===== v5 重塑：对标 IGS 原版 dialog-theme-mermaid.js（去卡通气泡、去粉块、去锯齿礁石）===== */
+:root[data-skin="mermaid"]{
+  --bg-a:#061327;--bg-b:#091d3a;--bg-glow:#102b52;--dim:transparent;
+  --bar:#051022;--bar-line:transparent;--ink:#edf5ff;--sub:#9eb8d6;--muted:#8fa9c8;
+  --card:transparent;--card-ink:#edf5ff;--card-dim:transparent;--card-dim-ink:#9eb8d6;
+  --me-card:transparent;--me-ink:#e9fbfe;--narr-ink:#bfd3ea;--noise-ink:#a7c2e0;
+  --btn:rgba(10,33,72,.62);--btn-ink:#e6f2ff;--btn-line:transparent;--btn-hover:rgba(15,44,92,.82);
+  --btn-on:rgba(20,56,112,.86);--btn-on-ink:#ffffff;
+  --btn-off:rgba(7,22,46,.52);--btn-off-ink:#6f8aad;--btn-off-line:transparent;
+  --radius:0px;--card-pad:10px 20px 10px 26px;--gap:12px;--lh:1.78;--ls:.04em;--opt-radius:0px;--opt-pad:9px 28px;
+}
+:root[data-skin="mermaid"] .scene{inset:0;filter:none;opacity:1;
+  background:
+    radial-gradient(ellipse 68% 36% at 50% 0%,rgba(200,220,246,.14),rgba(228,200,240,.06) 46%,transparent 75%),
+    radial-gradient(ellipse 42% 24% at 20% 8%,rgba(243,248,255,.09),transparent 70%),
+    radial-gradient(ellipse 36% 22% at 82% 10%,rgba(228,200,240,.08),transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='800' viewBox='0 0 600 800'%3E%3Cg fill='none' stroke='%23e8fbff' stroke-width='.75'%3E%3Ccircle cx='44' cy='116' r='2.8' opacity='.34'/%3E%3Ccircle cx='62' cy='158' r='1.4' opacity='.26'/%3E%3Ccircle cx='536' cy='140' r='2.2' opacity='.3'/%3E%3Ccircle cx='514' cy='192' r='1.2' opacity='.22'/%3E%3Ccircle cx='88' cy='380' r='1.8' opacity='.22'/%3E%3Ccircle cx='548' cy='430' r='2.6' opacity='.24'/%3E%3Ccircle cx='52' cy='640' r='2.1' opacity='.22'/%3E%3Ccircle cx='524' cy='690' r='1.5' opacity='.2'/%3E%3C/g%3E%3Cg fill='%23f3f8ff'%3E%3Ccircle cx='128' cy='86' r='1' opacity='.42'/%3E%3Ccircle cx='468' cy='96' r='1.1' opacity='.38'/%3E%3Ccircle cx='42' cy='490' r='.9' opacity='.28'/%3E%3Ccircle cx='558' cy='560' r='1' opacity='.3'/%3E%3C/g%3E%3Cg fill='none' stroke='%23c8dcf6' stroke-linecap='round' stroke-width='.8'%3E%3Cpath d='M380 48Q400 41 420 48T460 48T500 48T540 48' opacity='.18'/%3E%3Cpath d='M402 60Q420 54 438 60T474 60T510 60' opacity='.13'/%3E%3Cpath d='M432 71Q446 66 460 71T488 71' opacity='.08'/%3E%3C/g%3E%3C/svg%3E") center top/cover no-repeat,
+    linear-gradient(180deg,#081a36 0%,#051024 58%,#030a16 100%)!important;
+}
+:root[data-skin="mermaid"] .scene::before,:root[data-skin="mermaid"] .scene::after,:root[data-skin="mermaid"] .scene .t1,:root[data-skin="mermaid"] .scene .t2,:root[data-skin="mermaid"] .scene .w{display:none!important}
+:root[data-skin="mermaid"] .card:not(.busy){
+  border-radius:0!important;border:0!important;color:var(--card-ink)!important;overflow:visible!important;box-shadow:none!important;
+  text-shadow:0 1px 2px rgba(2,12,24,.78);
+  background:
+    linear-gradient(90deg,transparent,rgba(200,220,246,.42) 16%,rgba(200,220,246,.42) 84%,transparent) left top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(200,220,246,.24) 16%,rgba(200,220,246,.24) 84%,transparent) left bottom/100% 1px no-repeat,
+    radial-gradient(ellipse 36% 90% at 14% 0%,rgba(228,200,240,.11),transparent 70%),
+    linear-gradient(90deg,rgba(10,33,72,.14),rgba(10,33,72,.64) 12%,rgba(7,22,48,.72) 88%,rgba(10,33,72,.14))!important;
+}
+:root[data-skin="mermaid"] .card:not(.busy)::before{display:none;content:none;inset:auto;padding:0;background:none;-webkit-mask:none;mask:none}
+:root[data-skin="mermaid"] .card:not(.busy):not(.photo):not(.me):has(+ .card:not(.busy):not(.photo):not(.me)){
+  padding-bottom:6px!important;
+  background:
+    linear-gradient(90deg,transparent,rgba(200,220,246,.42) 16%,rgba(200,220,246,.42) 84%,transparent) left top/100% 1px no-repeat,
+    radial-gradient(ellipse 36% 90% at 14% 0%,rgba(228,200,240,.11),transparent 70%),
+    linear-gradient(90deg,rgba(10,33,72,.14),rgba(10,33,72,.64) 12%,rgba(7,22,48,.72) 88%,rgba(10,33,72,.14))!important;
+}
+:root[data-skin="mermaid"] .card:not(.busy):not(.photo):not(.me) + .card:not(.busy):not(.photo):not(.me){
+  margin-top:calc(-1 * var(--gap))!important;padding-top:6px!important;
+  background:
+    linear-gradient(90deg,transparent 8%,rgba(200,220,246,.13) 22%,rgba(200,220,246,.13) 78%,transparent 92%) left top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(200,220,246,.24) 16%,rgba(200,220,246,.24) 84%,transparent) left bottom/100% 1px no-repeat,
+    linear-gradient(90deg,rgba(10,33,72,.14),rgba(10,33,72,.64) 12%,rgba(7,22,48,.72) 88%,rgba(10,33,72,.14))!important;
+}
+:root[data-skin="mermaid"] .card:not(.busy):not(.photo):not(.me) + .card:not(.busy):not(.photo):not(.me):has(+ .card:not(.busy):not(.photo):not(.me)){
+  padding-bottom:6px!important;
+  background:
+    linear-gradient(90deg,transparent 8%,rgba(200,220,246,.13) 22%,rgba(200,220,246,.13) 78%,transparent 92%) left top/100% 1px no-repeat,
+    linear-gradient(90deg,rgba(10,33,72,.14),rgba(10,33,72,.64) 12%,rgba(7,22,48,.72) 88%,rgba(10,33,72,.14))!important;
+}
+:root[data-skin="mermaid"] .card:not(.busy):not(.photo):not(.me):not(.card:not(.busy):not(.photo):not(.me) + .card)::before{
+  display:block;content:"";position:absolute;left:9px;top:17px;width:9px;height:9px;border-radius:50%;
+  background:radial-gradient(circle at 36% 32%,#fff 0,#f3f8ff 24%,#c8dcf6 54%,#2a3e5a 84%,transparent 88%);
+  box-shadow:0 0 6px rgba(243,248,255,.7),0 0 12px rgba(228,200,240,.45);
+}
+:root[data-skin="mermaid"] .card:not(.busy):not(.photo):not(.me):not(.card:not(.busy):not(.photo):not(.me) + .card)::after{
+  content:"";position:absolute;right:12px;top:3px;width:92px;height:22px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='36' viewBox='0 0 132 36'%3E%3Cg fill='none' stroke='%23c8dcf6' stroke-linecap='round' stroke-width='.9'%3E%3Cpath d='M4 12Q20 6 36 12T68 12T100 12T128 12' stroke-opacity='.24'/%3E%3Cpath d='M18 22Q32 17 46 22T74 22T102 22' stroke-opacity='.16'/%3E%3Cpath d='M40 31Q52 27 64 31T88 31' stroke-opacity='.1'/%3E%3C/g%3E%3C/svg%3E") right top/contain no-repeat;
+}
+:root[data-skin="mermaid"] .card.me:not(.busy){
+  filter:none!important;color:var(--me-ink)!important;
+  background:
+    linear-gradient(90deg,transparent,rgba(196,236,241,.46) 16%,rgba(196,236,241,.46) 84%,transparent) left top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(196,236,241,.24) 16%,rgba(196,236,241,.24) 84%,transparent) left bottom/100% 1px no-repeat,
+    radial-gradient(ellipse 36% 90% at 86% 0%,rgba(196,236,241,.12),transparent 70%),
+    linear-gradient(90deg,rgba(6,50,60,.16),rgba(8,52,64,.66) 12%,rgba(6,38,50,.72) 88%,rgba(6,50,60,.16))!important;
+}
+:root[data-skin="mermaid"] .card.me:not(.busy)::before{
+  display:block;content:"";position:absolute;left:9px;top:17px;width:9px;height:9px;border-radius:50%;
+  background:radial-gradient(circle at 36% 32%,#fff 0,#f2fdff 24%,#c4ecf1 54%,#234c56 84%,transparent 88%);
+  box-shadow:0 0 6px rgba(242,253,255,.7);
+}
+:root[data-skin="mermaid"] .card.photo.photo{
+  padding:8px 10px 10px!important;
+  background:
+    linear-gradient(90deg,transparent,rgba(200,220,246,.38) 14%,rgba(200,220,246,.38) 86%,transparent) left top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(200,220,246,.22) 14%,rgba(200,220,246,.22) 86%,transparent) left bottom/100% 1px no-repeat,
+    rgba(7,22,46,.72)!important;
+}
+:root[data-skin="mermaid"] .card.photo .pic{border-radius:2px!important;box-shadow:inset 0 0 0 1px rgba(200,220,246,.22)}
+:root[data-skin="mermaid"] .card.photo .cap{color:var(--card-ink)!important;padding:10px 6px 2px!important}
+:root[data-skin="mermaid"] .time{color:#b8d0ec;letter-spacing:.16em}
+:root[data-skin="mermaid"] .time.mk::before{height:8px!important;opacity:.72!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='8'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='.04' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='.4' stop-color='%23fff'/%3E%3C/linearGradient%3E%3Cmask id='m'%3E%3Crect width='160' height='8' fill='url(%23g)'/%3E%3C/mask%3E%3Cpattern id='p' width='48' height='8' patternUnits='userSpaceOnUse'%3E%3Cpath d='M0 4Q12 1.8 24 4T48 4' fill='none' stroke='%23c8dcf6' stroke-width='1'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='160' height='8' fill='url(%23p)' mask='url(%23m)'/%3E%3C/svg%3E") right center/100% 8px no-repeat!important}
+:root[data-skin="mermaid"] .time.mk::after{height:8px!important;opacity:.72!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='8'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='1' x2='0'%3E%3Cstop offset='.04' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='.4' stop-color='%23fff'/%3E%3C/linearGradient%3E%3Cmask id='m'%3E%3Crect width='160' height='8' fill='url(%23g)'/%3E%3C/mask%3E%3Cpattern id='p' width='48' height='8' patternUnits='userSpaceOnUse'%3E%3Cpath d='M0 4Q12 1.8 24 4T48 4' fill='none' stroke='%23c8dcf6' stroke-width='1'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='160' height='8' fill='url(%23p)' mask='url(%23m)'/%3E%3C/svg%3E") left center/100% 8px no-repeat!important}
+:root[data-skin="mermaid"] .opt{
+  position:relative;border:0!important;border-radius:0!important;box-shadow:none!important;
+  padding:10px 28px!important;letter-spacing:.1em;color:#e3f1fc!important;text-shadow:0 1px 3px rgba(2,12,20,.85);
+  background:
+    linear-gradient(90deg,transparent,rgba(200,220,246,.56),transparent) left top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(200,220,246,.32),transparent) left bottom/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(10,33,72,.78) 18%,rgba(10,33,72,.78) 82%,transparent)!important;
+}
+:root[data-skin="mermaid"] .opt::before{
+  content:"";position:absolute;left:50%!important;top:-4px!important;width:8px!important;height:8px!important;margin-left:-4px;margin-top:0!important;border-radius:50%;display:block;-webkit-mask:none!important;mask:none!important;
+  background:radial-gradient(circle at 36% 32%,#fff 0,#f3f8ff 24%,#c8dcf6 54%,#2a3e5a 84%,transparent 88%)!important;opacity:.55;transition:opacity .2s,box-shadow .2s;
+}
+:root[data-skin="mermaid"] .choices.live .opt:hover{
+  background:
+    linear-gradient(90deg,transparent,rgba(243,248,255,.9),transparent) left top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(243,248,255,.55),transparent) left bottom/100% 1px no-repeat,
+    radial-gradient(ellipse 48% 120% at 50% 50%,rgba(200,220,246,.2),transparent),
+    linear-gradient(90deg,transparent,rgba(14,44,92,.88) 16%,rgba(14,44,92,.88) 84%,transparent)!important;
+  color:#fff!important;text-shadow:0 0 10px rgba(243,248,255,.6),0 1px 3px rgba(2,12,20,.85);
+}
+:root[data-skin="mermaid"] .choices.live .opt:hover::before{opacity:1;box-shadow:0 0 6px rgba(243,248,255,.9)}
+:root[data-skin="mermaid"] .opt.on{
+  padding:10px 28px!important;color:#fff!important;text-shadow:0 0 12px rgba(243,248,255,.65),0 1px 3px rgba(2,12,20,.85);
+  background:
+    linear-gradient(90deg,transparent,rgba(243,248,255,.92),transparent) left top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(228,200,240,.68),transparent) left bottom/100% 1px no-repeat,
+    radial-gradient(ellipse 56% 130% at 50% 50%,rgba(228,200,240,.28),rgba(200,220,246,.12) 55%,transparent),
+    linear-gradient(90deg,transparent,rgba(16,48,96,.9) 14%,rgba(16,48,96,.9) 86%,transparent)!important;
+}
+:root[data-skin="mermaid"] .opt.on::before{opacity:1!important;box-shadow:0 0 8px rgba(243,248,255,.95),0 0 14px rgba(228,200,240,.8)!important}
+:root[data-skin="mermaid"] .choices.done .opt:not(.on){
+  opacity:.52;
+  background:
+    linear-gradient(90deg,transparent,rgba(200,220,246,.22),transparent) left top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,rgba(7,22,46,.52) 20%,rgba(7,22,46,.52) 80%,transparent)!important;
+}
+:root[data-skin="mermaid"] .choices.done .opt:not(.on)::before{opacity:.25}
+:root[data-skin="mermaid"] .noise button::after,:root[data-skin="mermaid"] .hes button::after{
+  border-radius:0!important;padding:4px 10px!important;background:rgba(200,220,246,.1)!important;
+  box-shadow:inset 0 1px 0 rgba(200,220,246,.34),inset 0 -1px 0 rgba(200,220,246,.18);
+}`;
 
   /* 页面加载后才进来的消息行挂上 mm-in，播一次漾开；list 为消息列表容器，返回卸载函数 */
   export function mount(list){
     const mo=new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){
-      if(n.nodeType===1&&n.classList.contains('card')&&!n.classList.contains('busy')&&!n.querySelector('.dots')){
+      if(n.nodeType===1&&n.classList.contains('card')&&!n.classList.contains('busy')&&!n.dataset.carry&&!n.querySelector('.dots')){
         n.classList.add('mm-in');n.addEventListener('animationend',e=>{if(e.pseudoElement)n.classList.remove('mm-in')})}
     }});
     mo.observe(list,{childList:true});
