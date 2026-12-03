@@ -181,7 +181,7 @@ import { createAnkeStore } from './forum-anke-store.js';
 import { ankeVisibleVotes, ankeVoteOf } from './forum-anke-play.js';
 import { normalizeForumReaderSettings } from './forum-reader-settings.js';
 import { commSettingsOf } from './comm-reader-settings.js';
-import { commPlanOf } from './comm-reader-model.js';
+import { commPlanOf, commSameSpeaker, markCommGapRows } from './comm-reader-model.js';
 import { finishCommReveal, syncCommReader } from './comm-reader-layer.js';
 import { forumBlocksImages } from '../../generated-images/image-block.js';
 import { applyForumFxBlock } from './forum-fx-block.js';
@@ -3330,6 +3330,7 @@ export function createIgsReaderHost(options = {}) {
                     return chatOn ? '' : formatChatBlockAsText(chat);
                 },
             });
+            if (current.commBase) markCommGapRows(log.rows, floor.source);
         }
         return log;
     }
@@ -3492,7 +3493,7 @@ ${row.key}`;
         if (!log || log.running) return;
         const per = logBatchSize(current);
         const unit = logUnitOf(current);
-        const end = nextBatchEnd(log.rows, from, per, unit);
+        const end = nextBatchEnd(log.rows, from, per, logContOf(current));
         const key = log.key;
         log.running = true;
         log.skip = false;
@@ -3567,6 +3568,15 @@ ${row.key}`;
     function logUnitOf(current) {
         return readerKindOf(current) === 'chat' ? isChatCont : null;
     }
+    // 通讯模式不连续播放时，一次点击把同一个人连着说的几行逐行放完，遇到时间跨度或换人才停。
+    function logContOf(current) {
+        const kind = readerKindOf(current);
+        if (kind === 'comm') {
+            const s = commSettingsOf(current.snapshot.readerSettings);
+            return !s.chain && s.perTap < 1e6 ? commSameSpeaker : null;
+        }
+        return kind === 'chat' ? isChatCont : null;
+    }
     function logBatchSize(current) {
         const rs = current.snapshot.readerSettings;
         const settingsOf = { comm: commSettingsOf, forum: forumSettingsOf, chat: chatSettingsOf, log: logSettingsOf }[readerKindOf(current)];
@@ -3595,7 +3605,7 @@ ${row.key}`;
         if (!log || !log.rows) return null;
         if (log.running) return logNext(current);
         const per = logBatchSize(current);
-        const starts = batchStartsUpTo(log.rows, Number(current.index) || 0, per, logUnitOf(current));
+        const starts = batchStartsUpTo(log.rows, Number(current.index) || 0, per, logContOf(current));
         if (starts.length < 2) return null;
         const target = starts[starts.length - 1] - 1;
         log.batchStart = starts[starts.length - 2];
@@ -3642,9 +3652,9 @@ ${row.key}`;
         // 论坛体是纯文字帖：文字特效 {抖:…} 只留内容，不做动效。
         const html = createLogHtml(kind === 'forum' ? { ...snapshot, readerSettings: { ...rs, textFx: { ...rs.textFx, enabled: false } } } : snapshot);
         // 跳页（目录、续读、最后一页）后没有批次记录：按当前页推出所在那一批的起点。
-        const inBatch = log.batchStart <= index && index < nextBatchEnd(log.rows, log.batchStart, settings.perTap, chat ? isChatCont : null);
+        const inBatch = log.batchStart <= index && index < nextBatchEnd(log.rows, log.batchStart, settings.perTap, logContOf(current));
         if (!inBatch || log.batchStartFor !== log.key) {
-            const starts = batchStartsUpTo(log.rows, index, settings.perTap, chat ? isChatCont : null);
+            const starts = batchStartsUpTo(log.rows, index, settings.perTap, logContOf(current));
             log.batchStart = starts[starts.length - 1];
             log.batchStartFor = log.key;
         }
