@@ -4,7 +4,7 @@ import { grownCount } from './phone-sense.js';
 import { formatPopularity, phoneGeometry, setPhoneSink } from './danmaku-live.js';
 import { feedPlatformById, isOwnPhone, FEED_VIEW_MAX } from '../../scene/feed-platforms.js';
 import { applyPeekWall, buildPeekOverlay, buildPeekPin, PEEK_DOT_STEP_MS, PEEK_LOCK_MS, peekLookOf } from './peek-phone.js';
-import { SUB_BUILDERS, avatarFor, buildPost, clearChildren, el, feedPicOf, feedWantsPic, fillLatePic, fillPostReplies, icon, nameOf, seedOf, setDmUser, setKnow } from './feed-phone-platforms.js';
+import { SUB_BUILDERS, avatarFor, buildPost, clearChildren, el, feedPicOf, feedWantsPic, fillLatePic, fillPostDetail, fillPostReplies, icon, nameOf, seedOf, setDmUser, setKnow } from './feed-phone-platforms.js';
 import { feedDmThread } from './feed-extras.js';
 
 // 手机社区舞台：phone 皮肤复用直播手机的外壳（掏出手机刷平台信息流），paper 皮肤画一张纸面 / 布告。
@@ -31,6 +31,10 @@ const PHONE_MODELS = Object.freeze(['full', 'notch', 'fold', 'tablet']);
 const NO_AUTO_SCROLL = Object.freeze(['search']);
 // 顶栏标题取帖子附加里的平台。
 const TITLE_FROM_EXTRA = Object.freeze(['douban', 'hupu', 'tieba']);
+// 偷看时不会发锁屏推送的本地工具类 App。
+const NO_LOCK_NOTE_APPS = new Set(['search', 'memo', 'album']);
+// 点击卡片进入整页详情的平台。
+const DETAIL_PLATFORMS = new Set(['xhs', 'shop', 'album']);
 
 const feeds = new WeakMap();
 
@@ -107,7 +111,12 @@ function buildLock(doc, platform, first, ctx, peek) {
     lock.appendChild(clock);
     const pin = peek ? buildPeekPin(doc) : null;
     if (pin) lock.appendChild(pin.node);
-    lock.appendChild(note);
+    // 偷看搜索记录、备忘录、相册时不伪造锁屏推送通知，仅留密码点阵与解锁提示。
+    if (peek && NO_LOCK_NOTE_APPS.has(platform.id)) {
+        lock.appendChild(el(doc, 'div', 'igs-feed-lock-hint', '输入密码以解锁'));
+    } else {
+        lock.appendChild(note);
+    }
     return { lock, dots: pin ? pin.dots : [] };
 }
 
@@ -125,7 +134,8 @@ function findIn(node, name) {
 }
 // 整页对话（顶栏 返回 + 备注名，气泡左对方右自己，底部一条静态输入栏）。
 // 聊天列表点开时内容取自该行已生成的节点，不另存数据；其他平台的私信行点开走 show，只显示正文里写了的几句。
-function buildChatPage(doc, list) {
+// owner 非空表示偷看他人手机：右侧发信气泡显示手机主人头像/首字，而非「我」。
+function buildChatPage(doc, list, owner = '', getKnow = null) {
     const page = el(doc, 'div', 'igs-feed-chatpage');
     page.hidden = true;
     const bar = el(doc, 'div', 'igs-feed-chatbar');
@@ -145,22 +155,29 @@ function buildChatPage(doc, list) {
         title.textContent = head;
         clearChildren(body);
         if (stamp) body.appendChild(el(doc, 'div', 'igs-feed-chatstamp', stamp));
-        const add = (side, text) => {
-            const row = el(doc, 'div', 'igs-feed-msg');
-            row.setAttribute('data-side', side);
-            let av;
-            if (side === 'peer' && face && typeof face.cloneNode === 'function') av = face.cloneNode(true);
-            else if (side === 'peer') av = avatarFor(doc, 'chats', title.textContent);
-            else {
-                av = el(doc, 'div', 'igs-feed-avatar', '我');
-                av.style.setProperty('--fp-av', '#8aa4e0');
-            }
-            const bubble = el(doc, 'div', 'igs-feed-bubble', text);
-            bubble.setAttribute('data-side', side);
-            row.append(av, bubble);
-            body.appendChild(row);
-        };
-        for (const item of items) add(item.side, item.text);
+        const knowFn = typeof getKnow === 'function' ? getKnow() : null;
+        if (knowFn) setKnow(knowFn);
+        try {
+            const add = (side, text) => {
+                const row = el(doc, 'div', 'igs-feed-msg');
+                row.setAttribute('data-side', side);
+                let av;
+                if (side === 'peer' && face && typeof face.cloneNode === 'function') av = face.cloneNode(true);
+                else if (side === 'peer') av = avatarFor(doc, 'chats', title.textContent);
+                else if (owner) av = avatarFor(doc, 'chats', owner);
+                else {
+                    av = el(doc, 'div', 'igs-feed-avatar', '我');
+                    av.style.setProperty('--fp-av', '#8aa4e0');
+                }
+                const bubble = el(doc, 'div', 'igs-feed-bubble', text);
+                bubble.setAttribute('data-side', side);
+                row.append(av, bubble);
+                body.appendChild(row);
+            };
+            for (const item of items) add(item.side, item.text);
+        } finally {
+            if (knowFn) setKnow(null);
+        }
         page.hidden = false;
         body.scrollTop = 0;
     };
@@ -183,7 +200,34 @@ function buildChatPage(doc, list) {
     }
     return { page, show };
 }
-function buildRoot(doc, platform, ctx, model, first, peek) {
+
+// 整页单帖详情（小红书笔记详情、淘宝商品详情、相册照片详情）。
+function buildDetailPage(doc) {
+    const page = el(doc, 'div', 'igs-feed-detailpage');
+    page.hidden = true;
+    const bar = el(doc, 'div', 'igs-feed-chatbar igs-feed-detailbar');
+    const back = el(doc, 'button', 'igs-feed-chatback');
+    back.type = 'button';
+    back.setAttribute('aria-label', '返回');
+    back.appendChild(icon(doc, 'back'));
+    const title = el(doc, 'span', 'igs-feed-chattitle', '');
+    bar.append(back, title, icon(doc, 'more'));
+    const body = el(doc, 'div', 'igs-feed-detailbody');
+    page.append(bar, body);
+    for (const name of LIST_STOP_EVENTS) page.addEventListener(name, (event) => event.stopPropagation());
+    back.addEventListener('click', () => { page.hidden = true; });
+    const show = (platformId, post, pic, opts = {}) => {
+        const info = fillPostDetail(doc, platformId, post, pic, body, opts);
+        title.textContent = info.title || '';
+        page.setAttribute('data-kind', platformId);
+        if (info.dark) page.setAttribute('data-dark', '1');
+        else page.removeAttribute('data-dark');
+        page.hidden = false;
+        body.scrollTop = 0;
+    };
+    return { page, show };
+}
+function buildRoot(doc, platform, ctx, model, first, peek, hooks = {}) {
     const now = ctx.now || Date.now;
     const paper = platform.skin === 'paper';
     const root = el(doc, 'div', paper ? 'igs-feed-stage' : 'igs-live-stage igs-feed-stage');
@@ -201,7 +245,7 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
         head.appendChild(el(doc, 'span', 'igs-feed-seal', Array.from(platform.name)[0] || ''));
         card.append(head, list);
         root.appendChild(card);
-        return { root, list, phone: null, openDm: null, update() {} };
+        return { root, list, phone: null, openDm: null, openDetail: null, empty: null, update() {} };
     }
     root.setAttribute('data-layout', 'phone');
     applyPhoneLook(root, { ...(peek ? peek.look : ctx.look || {}), model });
@@ -211,9 +255,20 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
     const head = el(doc, 'div', 'igs-feed-head');
     const app = el(doc, 'span', 'igs-feed-app', platform.name);
     if (platform.id === 'weibo') {
-        // 微博顶栏：推荐 / 关注两个页签 + 右侧放大镜；平台名留在隐藏节点里。
+        // 微博顶栏：推荐 / 关注两个页签（可点击切换）+ 右侧放大镜；平台名留在隐藏节点里。
         const tabs = el(doc, 'div', 'igs-feed-wb-tabs');
-        tabs.append(el(doc, 'span', 'igs-feed-wb-tab is-on', '推荐'), el(doc, 'span', 'igs-feed-wb-tab', '关注'));
+        const tabAll = el(doc, 'button', 'igs-feed-wb-tab is-on', '推荐');
+        tabAll.type = 'button';
+        const tabFollow = el(doc, 'button', 'igs-feed-wb-tab', '关注');
+        tabFollow.type = 'button';
+        const pickTab = (following) => {
+            tabAll.className = following ? 'igs-feed-wb-tab' : 'igs-feed-wb-tab is-on';
+            tabFollow.className = following ? 'igs-feed-wb-tab is-on' : 'igs-feed-wb-tab';
+            if (typeof hooks.onFilter === 'function') hooks.onFilter({ following });
+        };
+        tabAll.addEventListener('click', (event) => { event.stopPropagation(); pickTab(false); });
+        tabFollow.addEventListener('click', (event) => { event.stopPropagation(); pickTab(true); });
+        tabs.append(tabAll, tabFollow);
         head.append(app, tabs, icon(doc, 'search'));
     } else {
         head.append(icon(doc, 'back'), app);
@@ -232,19 +287,31 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
     }
     screen.appendChild(head);
     const subBuild = SUB_BUILDERS[platform.id];
-    const sub = subBuild ? subBuild(doc) : null;
+    const sub = subBuild ? subBuild(doc, hooks.onFilter) : null;
     if (sub) screen.appendChild(sub.node);
-    screen.appendChild(list);
-    const chatPage = platform.id === 'chats' ? buildChatPage(doc, list) : null;
+    const empty = el(doc, 'div', 'igs-feed-empty', '');
+    empty.hidden = true;
+    screen.append(list, empty);
+    const ownerName = peek ? peek.owner : '';
+    const chatPage = platform.id === 'chats' ? buildChatPage(doc, list, ownerName, hooks.getKnow) : null;
     if (chatPage) screen.appendChild(chatPage.page);
     // 其他平台的私信行点开：第一次用到才建对话页，内容只取正文里写了的几句。
     let dmPage = null;
     const openDm = (thread) => {
         if (!dmPage) {
-            dmPage = buildChatPage(doc, null);
+            dmPage = buildChatPage(doc, null, ownerName, hooks.getKnow);
             screen.appendChild(dmPage.page);
         }
         dmPage.show(thread.peer, '', null, thread.items);
+    };
+    // 单帖详情页（小红书 / 淘宝 / 相册）：按需创建。
+    let detailPage = null;
+    const openDetail = (post, pic, opts) => {
+        if (!detailPage) {
+            detailPage = buildDetailPage(doc);
+            screen.appendChild(detailPage.page);
+        }
+        detailPage.show(platform.id, post, pic, opts);
     };
     let chatKey = '';
     const statusBar = buildPhoneStatus(doc, now, ctx.status || null);
@@ -267,7 +334,7 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
     root.appendChild(phone);
     const fromExtra = TITLE_FROM_EXTRA.includes(platform.id);
     return {
-        root, list, phone, close, openDm,
+        root, list, phone, close, openDm, openDetail, empty,
         update(posts, ctx) {
             if (ctx.status) {
                 setPhoneStatus(statusBar, ctx.status);
@@ -279,13 +346,14 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
                 if (app.textContent !== name) app.textContent = name;
             }
             if (sub) sub.update(posts, ctx);
-            // 翻页换了会话就收起已打开的对话，免得停在上一页的聊天里。
-            if (chatPage || dmPage) {
+            // 翻页换了会话就收起已打开的对话或详情页，免得停在上一页的内容里。
+            if (chatPage || dmPage || detailPage) {
                 const key = posts.map(postKey).join('|');
                 if (key !== chatKey) {
                     chatKey = key;
                     if (chatPage) chatPage.page.hidden = true;
                     if (dmPage) dmPage.page.hidden = true;
+                    if (detailPage) detailPage.page.hidden = true;
                 }
             }
         },
@@ -335,15 +403,27 @@ export function syncFeedPhone(host, feed, ctx) {
     const model = PHONE_MODELS.includes(look.model) ? look.model : 'full';
     if (!state) {
         const peek = owner ? { owner, look, avatar: typeof ctx.avatarOf === 'function' ? ctx.avatarOf(owner) || '' : '' } : null;
-        const els = buildRoot(doc, platform, ctx, model, (feed.posts || []).filter(Boolean)[0], peek);
-        state = { key, platform, owner, els, posts: new Map(), model, size: 'large', fit: null, max: -1, doc, pageKey: '', userScrolled: false, scrolledKey: '', scrollTo: '' };
+        let own = null;
+        const els = buildRoot(doc, platform, ctx, model, (feed.posts || []).filter(Boolean)[0], peek, {
+            getKnow: () => own && own.knowFn,
+            onFilter: (patch) => {
+                if (!own) return;
+                Object.assign(own.filter, patch);
+                applyFeedFilter(own);
+            },
+        });
+        state = {
+            key, platform, owner, els, posts: new Map(), ordered: [], model, size: 'large', fit: null, max: -1, doc,
+            pageKey: '', userScrolled: false, scrolledKey: '', scrollTo: '',
+            filter: { col: '', topic: '', following: false },
+        };
+        own = state;
         host.appendChild(els.root);
         feeds.set(host, state);
         // 手指 / 滚轮在列表上动过，本页不再自动滚（切页时在 syncFeedPhone 里复位）。
-        const own = state;
         if (els.phone) for (const name of USER_SCROLL_EVENTS) els.list.addEventListener(name, () => { own.userScrolled = true; }, { passive: true });
-        // 私信行（@玩家 / 写明私信）点开对话页；点击在列表上统一接，按帖子节点找回帖子数据。
-        if (els.openDm) els.list.addEventListener('click', (event) => openDmFrom(own, event.target));
+        // 列表点击统一处理：私信行 → 展开「全文」/长文 → 小红书/淘宝/相册单帖详情。
+        if (els.phone) els.list.addEventListener('click', (event) => handleListClick(own, event.target));
         // 收起：本平台区间的手机先退回回看入口，换平台（或换主人）再弹出；同一区间重绘不会重新弹出。
         if (els.close) {
             els.close.addEventListener('click', (event) => {
@@ -386,11 +466,14 @@ export function syncFeedPhone(host, feed, ctx) {
                 const pic = picFor(platform, post, ctx, review);
                 // 要配图但此刻没有地址（场景背景还没到）：登记位置，之后第一次拿到地址再补。
                 rec = buildPost(doc, platform.id, post, pic, review, !review && platform.skin === 'phone' && !pic && feedWantsPic(platform.id, post));
+                rec.pic = pic;
                 state.posts.set(id, rec);
             } else if (rec.late && !review) {
-                fillLatePic(rec, picFor(platform, post, ctx, review));
+                const latePic = picFor(platform, post, ctx, review);
+                if (fillLatePic(rec, latePic)) rec.pic = latePic;
             }
             rec.post = post;
+            rec.friend = Boolean(state.knowFn && state.knowFn(post.author));
             // 首见楼层：键 = 平台 + 作者 + 内容，只存内存；回看时只读不写。
             const seenKey = `${platform.id}\n${postKey(post)}`;
             let first = floors.get(seenKey);
@@ -411,8 +494,10 @@ export function syncFeedPhone(host, feed, ctx) {
             rec.node.remove();
             state.posts.delete(id);
         }
+        state.ordered = wanted.map((p) => state.posts.get(postKey(p))).filter(Boolean);
         state.els.list.setAttribute('data-n', String(wanted.length));
         state.els.update(wanted, ctx);
+        applyFeedFilter(state);
     } finally {
         setKnow(null);
         setDmUser(null);
@@ -428,25 +513,120 @@ export function syncFeedPhone(host, feed, ctx) {
     }
     return state.dismissed ? null : state;
 }
+// 按当前顶栏筛选条件（新闻栏目 / 微博热搜 / 微博关注页签）控制帖子显隐与空态提示。
+function applyFeedFilter(state) {
+    if (!state.els.phone) return;
+    const { col, topic, following } = state.filter || {};
+    const id = state.platform.id;
+    let shown = 0;
+    for (const rec of state.ordered || []) {
+        let ok = true;
+        if (id === 'news' && col) ok = String(rec.post && rec.post.extra || '') === col;
+        if (id === 'weibo') {
+            if (following && !rec.friend) ok = false;
+            if (ok && topic) {
+                const extra = String(rec.post && rec.post.extra || '');
+                const text = String(rec.post && rec.post.text || '');
+                const clean = topic.replace(/^#|#$/g, '');
+                ok = extra.includes(clean) || text.includes(clean);
+            }
+        }
+        rec.node.hidden = !ok;
+        if (ok) shown += 1;
+    }
+    if (state.els.empty) {
+        const active = Boolean((id === 'news' && col) || (id === 'weibo' && (following || topic)));
+        state.els.empty.hidden = !active || shown > 0;
+        if (!state.els.empty.hidden) {
+            state.els.empty.textContent = following ? '暂无已关注角色的动态' : '暂无匹配内容';
+        }
+    }
+}
+
+function findAncestor(node, stop, pred) {
+    let cur = node;
+    while (cur && cur !== stop) {
+        if (pred(cur)) return cur;
+        cur = cur.parentNode;
+    }
+    return null;
+}
+
+// 列表点击统一分发：私信行 → 展开全文 → 小红书/淘宝/相册单帖详情 → 普通长文卡片展开/收起。
+function handleListClick(state, target) {
+    const list = state.els.list;
+    if (!target || !list) return;
+    // 1. 私信行优先
+    if (openDmFrom(state, target)) return;
+    // 2. 微博 / 朋友圈的「全文 / 收起」按钮
+    const expBtn = findAncestor(target, list, (n) => typeof n.getAttribute === 'function' && n.getAttribute('data-expand') === '1');
+    const postNode = findAncestor(target, list, (n) => n.parentNode === list);
+    if (!postNode) return;
+    if (expBtn) {
+        const shortEl = findIn(postNode, 'igs-feed-wb-short');
+        const fullEl = findIn(postNode, 'igs-feed-wb-full');
+        if (shortEl && fullEl) {
+            const opening = fullEl.hidden;
+            shortEl.hidden = opening;
+            fullEl.hidden = !opening;
+            expBtn.textContent = opening ? '收起' : '全文';
+        } else {
+            const opening = postNode.getAttribute('data-expanded') !== '1';
+            if (opening) postNode.setAttribute('data-expanded', '1');
+            else postNode.removeAttribute('data-expanded');
+            expBtn.textContent = opening ? '收起' : '全文';
+        }
+        return;
+    }
+    // 3. 小红书 / 淘宝 / 相册：点击整张卡片进入单帖详情页
+    if (DETAIL_PLATFORMS.has(state.platform.id) && state.els.openDetail) {
+        const ordered = state.ordered || [];
+        const idx = ordered.findIndex((r) => r.node === postNode);
+        if (idx >= 0) {
+            const showAt = (at) => {
+                const wrapped = (at + ordered.length) % ordered.length;
+                const rec = ordered[wrapped];
+                if (!rec) return;
+                setKnow(state.knowFn);
+                try {
+                    state.els.openDetail(rec.post, rec.pic || '', { index: wrapped, total: ordered.length, onStep: (delta) => showAt(wrapped + delta) });
+                } finally {
+                    setKnow(null);
+                }
+            };
+            showAt(idx);
+        }
+        return;
+    }
+    // 4. 其他带行数截断的卡片（知乎 / 豆瓣 / 备忘录 / 书评等）：点正文原地展开 / 收起
+    if (state.platform.id !== 'chats' && state.platform.id !== 'search') {
+        const inText = findAncestor(target, postNode, (n) => hasClass(n, 'igs-feed-text') || hasClass(n, 'igs-feed-memo-text'));
+        if (inText) {
+            if (postNode.getAttribute('data-expanded') === '1') postNode.removeAttribute('data-expanded');
+            else postNode.setAttribute('data-expanded', '1');
+        }
+    }
+}
+
 // 点在私信行上：找到所在帖子，把正文里写了的几句交给对话页。头像此刻才取，沿用本次同步的熟人查询。
 function openDmFrom(state, target) {
+    if (!state.els.openDm) return false;
     const list = state.els.list;
-    let mark = target;
-    while (mark && mark !== list && !(typeof mark.getAttribute === 'function' && mark.getAttribute('data-dm') === '1')) mark = mark.parentNode;
-    if (!mark || mark === list) return;
-    let postNode = mark;
-    while (postNode && postNode.parentNode !== list) postNode = postNode.parentNode;
-    if (!postNode) return;
+    const mark = findAncestor(target, list, (n) => typeof n.getAttribute === 'function' && n.getAttribute('data-dm') === '1');
+    if (!mark) return false;
+    const postNode = findAncestor(mark, list, (n) => n.parentNode === list);
+    if (!postNode) return false;
     let post = null;
     for (const rec of state.posts.values()) if (rec.node === postNode) post = rec.post;
     const thread = post ? feedDmThread(post, state.userName) : null;
-    if (!thread) return;
+    if (!thread) return false;
     setKnow(state.knowFn);
     try {
         state.els.openDm(thread);
     } finally {
         setKnow(null);
     }
+    return true;
 }
 // 由调用方在每页唯一一次几何读取后传入；手机宽高沿用直播手机，纸面只限制最大高度（停在对话框上方）。
 function fitState(state, stage) {

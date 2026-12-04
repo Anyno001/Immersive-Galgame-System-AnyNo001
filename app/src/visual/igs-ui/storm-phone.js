@@ -1,5 +1,5 @@
 import { applyPhoneLook } from './my-phone.js';
-import { LIVE_ICONS, buildPhoneStatus } from './danmaku-icons.js';
+import { LIVE_ICONS, buildPhoneStatus, setPhoneStatus } from './danmaku-icons.js';
 import { setPhoneSink } from './danmaku-live.js';
 import { isStagePaused } from './stage-pause.js';
 import { feedPlatformById, feedStableCount, FEED_WORLDVIEW_PLATFORMS } from '../../scene/feed-platforms.js';
@@ -130,9 +130,10 @@ function buildRoot(doc, state, platform, model) {
         vignette = el(doc, 'div', 'igs-storm-vignette');
         phone.appendChild(vignette);
     }
-    phone.appendChild(buildPhoneStatus(doc, state.now, null));
+    const statusBar = buildPhoneStatus(doc, state.now, state.status || null);
+    phone.appendChild(statusBar);
     root.appendChild(phone);
-    return { root, phone, screen, notes, hearts, vignette, close, badgeNum, nums: { badge: badgeNum, repost: repost.value, comment: comment.value, fans: fans.value } };
+    return { root, phone, screen, notes, hearts, vignette, close, statusBar, badgeNum, nums: { badge: badgeNum, repost: repost.value, comment: comment.value, fans: fans.value } };
 }
 
 function paintNums(state) {
@@ -310,7 +311,7 @@ export function syncStorm(host, storm, ctx) {
     if (!state) {
         const seed = `${platform.id}\n${topic}`;
         state = {
-            key, tone, topic, platform, doc, model, reduced, look,
+            key, tone, topic, platform, doc, model, reduced, look, status: ctx.status || null,
             schedule: ctx.schedule || ((fn, ms) => setTimeout(fn, ms)),
             clear: ctx.clear || ((t) => clearTimeout(t)),
             now: ctx.now || Date.now,
@@ -351,6 +352,10 @@ export function syncStorm(host, storm, ctx) {
     state.size = look.size === 'fit' ? 'fit' : 'large';
     state.reduced = reduced;
     state.model = model;
+    if (ctx.status && state.els.statusBar) {
+        state.status = ctx.status;
+        setPhoneStatus(state.els.statusBar, ctx.status);
+    }
     applyPhoneLook(state.els.root, { ...look, model });
     if (state.platform.id !== platform.id) {
         state.platform = platform;

@@ -25,12 +25,14 @@ export const NOTIFY_CENTER_STYLE_TEXT = `
 .igs-nc-ico svg{display:block;width:100%;height:100%;}
 .igs-nc-dot{width:8px;height:8px;border-radius:50%;}
 .igs-nc-app{flex:1;font-weight:600;}
+.igs-nc-jump{margin-left:4px;padding:2px 8px;border:0;border-radius:999px;background:#343a46;color:#f4f1ec;font:inherit;font-size:11px;cursor:pointer;}
 .igs-nc-item{margin-top:7px;padding-top:7px;border-top:1px solid #343944;}
+.igs-nc-item.is-link{cursor:pointer;}
 .igs-nc-top{display:flex;justify-content:space-between;gap:8px;font-size:12px;}
 .igs-nc-from{font-weight:600;color:#f4f1ec;}
 .igs-nc-floor{margin-left:auto;color:#8f8c86;}
 .igs-nc-text{margin-top:2px;font-size:13px;line-height:1.45;word-break:break-word;}
-.igs-nc-more{margin-top:6px;font-size:11px;color:#8f8c86;}
+.igs-nc-more{display:inline-block;margin-top:6px;padding:3px 9px;border:0;border-radius:999px;background:#2f3440;color:#c9c6c0;font:inherit;font-size:11px;cursor:pointer;}
 @keyframes igs-nc-drop{from{transform:translateY(-100%);opacity:.4;}to{transform:translateY(0);opacity:1;}}
 @media (prefers-reduced-motion: reduce){.igs-nc-panel{animation:none;}}
 `.trim();

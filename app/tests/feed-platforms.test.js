@@ -28,6 +28,18 @@ test('parseFeedBody：内容 140 字上限、附加 40 字、回复谁 24 字', 
     assert.equal(parseFeedBody(`reply|陈默|内容|${long}`).args[2].length, 24);
 });
 
+test('parseFeedBody 与 collectFeedPosts：兼容全角竖线与中文方括号', () => {
+    assert.deepEqual(parseFeedBody('app｜微博｜林小雨'), { kind: 'app', end: false, args: ['weibo', '林小雨'] });
+    assert.deepEqual(parseFeedBody('post｜小雨｜下雨没带伞｜学校门口'), { kind: 'post', end: false, args: ['小雨', '下雨没带伞', '学校门口'] });
+    assert.deepEqual(parseFeedBody('reply｜陈默｜我去接你｜小雨'), { kind: 'reply', end: false, args: ['陈默', '我去接你', '小雨'] });
+    assert.deepEqual(parseFeedBody('app－end'), { kind: 'app', end: true, args: [] });
+    const posts = collectFeedPosts('【igs-fx：app｜小红书】\n【igs-fx：post｜林小雨｜后门面馆很好吃｜校门口面馆】\n【igs-fx：reply｜姐妹A｜求地址】\n【igs-fx：app-end】');
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].platform, 'xhs');
+    assert.equal(posts[0].author, '林小雨');
+    assert.equal(posts[0].replies.length, 1);
+});
+
 const PEEK_NAMES = ['搜索记录', '备忘录', '相册', '聊天列表'];
 
 function blockOf(feedFx, options) {

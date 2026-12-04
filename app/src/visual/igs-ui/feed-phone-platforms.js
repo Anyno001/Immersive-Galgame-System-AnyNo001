@@ -406,8 +406,15 @@ function wbText(doc, post) {
         richText(doc, node, post.text);
         return markDm(node, post.author, post.text);
     }
-    richText(doc, node, `${chars.slice(0, WB_FULL_KEEP).join('')}…`);
-    node.appendChild(el(doc, 'span', 'igs-feed-hl igs-feed-full', '全文'));
+    const shortSpan = el(doc, 'span', 'igs-feed-wb-short');
+    richText(doc, shortSpan, `${chars.slice(0, WB_FULL_KEEP).join('')}…`);
+    const fullSpan = el(doc, 'span', 'igs-feed-wb-full');
+    richText(doc, fullSpan, post.text);
+    fullSpan.hidden = true;
+    const toggle = el(doc, 'span', 'igs-feed-hl igs-feed-full', '全文');
+    toggle.setAttribute('data-expand', '1');
+    toggle.setAttribute('role', 'button');
+    node.append(shortSpan, fullSpan, toggle);
     return markDm(node, post.author, post.text);
 }
 
@@ -497,7 +504,12 @@ POST_BUILDERS.moments = (doc, id, post, pic) => {
     const who = el(doc, 'div', 'igs-feed-who');
     put(who, el(doc, 'span', 'igs-feed-name', post.author), friendTag(doc, id, post.author));
     body.append(who, textBlock(doc, post));
-    if (Array.from(String(post.text)).length > MM_FULL_AT) body.appendChild(el(doc, 'span', 'igs-feed-mm-full', '全文'));
+    if (Array.from(String(post.text)).length > MM_FULL_AT) {
+        const more = el(doc, 'span', 'igs-feed-mm-full', '全文');
+        more.setAttribute('data-expand', '1');
+        more.setAttribute('role', 'button');
+        body.appendChild(more);
+    }
     put(body, picBox(doc, pic));
     if (post.extra) body.appendChild(el(doc, 'div', 'igs-feed-mm-place', post.extra));
     const foot = el(doc, 'div', 'igs-feed-mm-foot');
@@ -588,6 +600,82 @@ export function fillPostReplies(doc, id, rec, post) {
     (rec.fill || fillReplies)(doc, id, post, rec.replies);
 }
 
+// 单帖详情页内容（小红书笔记详情、淘宝商品详情、相册照片详情）。
+export function fillPostDetail(doc, platformId, post, pic, body, { index = 0, total = 1, onStep = null } = {}) {
+    clearChildren(body);
+    if (platformId === 'album') {
+        const stage = el(doc, 'div', 'igs-feed-detail-photo');
+        if (pic) {
+            const img = el(doc, 'img', 'igs-feed-detail-img');
+            img.src = pic;
+            img.alt = '';
+            stage.appendChild(img);
+        } else {
+            const ph = el(doc, 'div', 'igs-feed-detail-ph');
+            ph.append(icon(doc, 'star', 'igs-feed-icon igs-feed-detail-ph-ico'), el(doc, 'span', '', '暂无原图预览'));
+            // 使用相册占位样式
+            ph.firstChild.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="13" rx="2"/><circle cx="9" cy="10.2" r="1.5"/><path d="m5 17 4.6-4.4 3.2 3 2.4-2.2L19.5 17"/></svg>';
+            stage.appendChild(ph);
+        }
+        const desc = el(doc, 'div', 'igs-feed-detail-caption');
+        if (post.extra) desc.appendChild(el(doc, 'div', 'igs-feed-detail-meta', post.extra));
+        desc.appendChild(el(doc, 'div', 'igs-feed-detail-text', post.text));
+        if (total > 1 && typeof onStep === 'function') {
+            const nav = el(doc, 'div', 'igs-feed-detail-nav');
+            const prev = el(doc, 'button', 'igs-feed-detail-btn', '上一张');
+            prev.type = 'button';
+            prev.addEventListener('click', (e) => { e.stopPropagation(); onStep(-1); });
+            const next = el(doc, 'button', 'igs-feed-detail-btn', '下一张');
+            next.type = 'button';
+            next.addEventListener('click', (e) => { e.stopPropagation(); onStep(1); });
+            nav.append(prev, el(doc, 'span', 'igs-feed-detail-pager', `${index + 1} / ${total}`), next);
+            desc.appendChild(nav);
+        }
+        body.append(stage, desc);
+        return { title: total > 1 ? `照片详情 (${index + 1}/${total})` : '照片详情', dark: true };
+    }
+    if (platformId === 'xhs') {
+        const hero = el(doc, 'div', 'igs-feed-detail-hero');
+        hero.appendChild(el(doc, 'span', 'igs-feed-cover-title', post.extra || titleOf(post.text)));
+        if (pic) fillPic(doc, hero, pic);
+        const who = el(doc, 'div', 'igs-feed-who igs-feed-detail-who');
+        put(who, avatarFor(doc, platformId, post.author), el(doc, 'span', 'igs-feed-name', post.author), friendTag(doc, platformId, post.author));
+        const text = el(doc, 'div', 'igs-feed-detail-text');
+        richText(doc, text, post.text);
+        body.append(hero, who);
+        if (post.extra) body.appendChild(el(doc, 'div', 'igs-feed-detail-heading', post.extra));
+        body.appendChild(text);
+        const replies = el(doc, 'div', 'igs-feed-replies igs-feed-detail-replies');
+        if ((post.replies || []).length) {
+            fillReplies(doc, platformId, post, replies);
+            body.appendChild(replies);
+        } else {
+            body.appendChild(el(doc, 'div', 'igs-feed-detail-empty', '暂无评论'));
+        }
+        return { title: post.author || '小红书笔记', dark: false };
+    }
+    if (platformId === 'shop') {
+        const media = el(doc, 'div', 'igs-feed-shop-img igs-feed-detail-shop-img');
+        media.appendChild(icon(doc, 'bag', 'igs-feed-icon igs-feed-shop-bag'));
+        const { price, sales } = shopExtraOf(post.extra);
+        const row = el(doc, 'div', 'igs-feed-shop-row igs-feed-detail-shop-row');
+        if (price) row.appendChild(el(doc, 'span', 'igs-feed-price', price));
+        if (sales) row.appendChild(el(doc, 'span', 'igs-feed-sales', sales));
+        const title = el(doc, 'div', 'igs-feed-detail-text', post.text);
+        const store = el(doc, 'div', 'igs-feed-detail-meta', `店铺：${post.author}`);
+        body.append(media, row, title, store);
+        const replies = el(doc, 'div', 'igs-feed-replies igs-feed-detail-replies');
+        if ((post.replies || []).length) {
+            fillReplies(doc, platformId, post, replies);
+            body.appendChild(replies);
+        } else {
+            body.appendChild(el(doc, 'div', 'igs-feed-detail-empty', '暂无买家评价'));
+        }
+        return { title: post.author || '商品详情', dark: false };
+    }
+    return { title: post.author || '', dark: false };
+}
+
 // 搜索框一条（知乎、购物、搜索记录共用）：图标 + 空白胶囊。
 function searchBar(doc) {
     const node = el(doc, 'div', 'igs-feed-search');
@@ -597,31 +685,79 @@ function searchBar(doc) {
 
 // 顶栏下面的平台专属区（热搜条、栏目条、封面、作品条……）：返回 { node, update(posts, ctx) }。
 export const SUB_BUILDERS = {
-    news(doc) {
+    news(doc, onFilter) {
         const node = el(doc, 'div', 'igs-feed-strip');
         let last = '';
+        let active = '';
+        let cols = [];
+        const paint = () => {
+            clearChildren(node);
+            const items = cols.length > 1 ? ['全部', ...cols] : cols;
+            items.forEach((label) => {
+                const val = label === '全部' ? '' : label;
+                const on = cols.length > 1 ? active === val : true;
+                const chip = el(doc, 'button', on ? 'igs-feed-chip is-on' : 'igs-feed-chip', label);
+                chip.type = 'button';
+                chip.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    if (cols.length <= 1) return;
+                    active = active === val ? '' : val;
+                    paint();
+                    if (typeof onFilter === 'function') onFilter({ col: active });
+                });
+                node.appendChild(chip);
+            });
+        };
         return {
             node,
             update(posts) {
-                const cols = Array.from(new Set(posts.map((p) => p.extra).filter(Boolean))).slice(0, 3);
-                const key = cols.join('|');
+                const nextCols = Array.from(new Set(posts.map((p) => p.extra).filter(Boolean))).slice(0, 4);
+                const key = nextCols.join('|');
                 if (key === last) return;
                 last = key;
-                clearChildren(node);
-                cols.forEach((c, i) => node.appendChild(el(doc, 'span', i === 0 ? 'igs-feed-chip is-on' : 'igs-feed-chip', c)));
+                cols = nextCols;
+                if (active && !cols.includes(active)) {
+                    active = '';
+                    if (typeof onFilter === 'function') onFilter({ col: '' });
+                }
+                paint();
                 node.hidden = cols.length === 0;
             },
         };
     },
-    weibo(doc) {
-        const node = el(doc, 'div', 'igs-feed-hotbar');
-        const text = el(doc, 'span', '', '');
-        node.append(icon(doc, 'flame'), el(doc, 'b', '', '热搜'), text);
+    weibo(doc, onFilter) {
+        const node = el(doc, 'button', 'igs-feed-hotbar');
+        node.type = 'button';
+        const text = el(doc, 'span', 'igs-feed-hotbar-text', '');
+        const tag = el(doc, 'span', 'igs-feed-hotbar-state', '筛选');
+        node.append(icon(doc, 'flame'), el(doc, 'b', '', '热搜'), text, tag);
+        let active = false;
+        let currentTopic = '';
+        const syncState = () => {
+            if (active) node.setAttribute('data-active', '1');
+            else node.removeAttribute('data-active');
+            tag.textContent = active ? '已筛选 ×' : '筛选';
+        };
+        node.addEventListener('click', (event) => {
+            event.stopPropagation();
+            if (!currentTopic) return;
+            active = !active;
+            syncState();
+            if (typeof onFilter === 'function') onFilter({ topic: active ? currentTopic : '' });
+        });
         return {
             node,
             update(posts) {
                 const topic = (posts.find((p) => p.extra) || {}).extra || '';
-                if (text.textContent !== topic) text.textContent = topic;
+                if (topic !== currentTopic) {
+                    currentTopic = topic;
+                    text.textContent = topic;
+                    if (active) {
+                        active = false;
+                        syncState();
+                        if (typeof onFilter === 'function') onFilter({ topic: '' });
+                    }
+                }
                 node.hidden = !topic;
             },
         };
