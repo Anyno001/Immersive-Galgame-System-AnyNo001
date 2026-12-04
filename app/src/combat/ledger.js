@@ -257,12 +257,113 @@ export function characterKeyFor(index, name, userName = '') {
     return resolveCharacterId(index, name, userName) ?? nameKey(canonicalName(name, userName));
 }
 
-// 某条正文标签可能对应的全部记录 ID（含被取代的旧技能角色 ID 与名字哈希），用于判断是否已写过。
+// 某条正文标签可能对应的全部记录 ID（含被取代的旧技能角色 ID、名字哈希与主角切换人设名后的历史键），用于判断是否已写过。
 function candidateEntryIds(index, kind, name, userName, anchor) {
     const primary = characterKeyFor(index, name, userName);
     const keys = new Set([primary, nameKey(canonicalName(name, userName))]);
     for (const [oldId, keptId] of index.superseded || []) if (keptId === primary) keys.add(oldId);
+    if (index.heroKeys?.size && ((index.heroId && primary === index.heroId) || index.heroKeys.has(primary))) {
+        for (const heroKey of index.heroKeys) keys.add(heroKey);
+    }
     return [...keys].map((key) => ledgerEntryId(kind, key, anchor));
+}
+
+// 聊天历史中出现过的所有用户楼人设名（去重、排除泛指别名）。
+function historicalUserNames(chat) {
+    const names = [];
+    const seen = new Set();
+    for (const floor of Array.isArray(chat) ? chat : []) {
+        if (!isObject(floor) || floor.is_user !== true) continue;
+        const name = String(floor.name || '').trim();
+        if (!name || seen.has(name) || PROTAGONIST_ALIASES.includes(name)) continue;
+        seen.add(name);
+        names.push(name);
+    }
+    return names;
+}
+
+// 属性表里已有 hero-base 记录的角色键（按创建时间升序去重）。hero-base 只属于主角，NPC 用 npc-base。
+function heroBaseKeys(attributes) {
+    const keys = [];
+    const seen = new Set();
+    const bases = (Array.isArray(attributes) ? attributes : [])
+        .filter((row) => row?.type === 'hero-base' && typeof row.character === 'string' && row.character)
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    for (const row of bases) {
+        if (seen.has(row.character)) continue;
+        seen.add(row.character);
+        keys.push(row.character);
+    }
+    return keys;
+}
+
+// 兼容中途切换人设名（ctx.name1 变更）：
+// 当当前用户名在档案里找不到直接匹配时，按已有 hero-base 或聊天历史用户楼人设名识别原主角卡组档案，
+// 并把当前用户名、历史人设名与 hero-base 键统一绑定到同一主角身份，避免分裂出第二个主角或重复待整理项。
+function bindProtagonistAliases(index, userName, { chat, attributes } = {}) {
+    const current = String(userName || '').trim();
+    const pastNames = historicalUserNames(chat);
+    const baseKeys = heroBaseKeys(attributes);
+    let heroId = current ? resolveCharacterId(index, current, current) : null;
+    if (!heroId) {
+        for (const key of baseKeys) {
+            const id = canonicalCharacterId(index, key);
+            if (id && index.characters.get(id)?.kind === 'deck-character') {
+                heroId = id;
+                break;
+            }
+        }
+    }
+    if (!heroId) {
+        for (let at = pastNames.length - 1; at >= 0; at -= 1) {
+            const id = index.byName.get(pastNames[at]);
+            if (id && index.characters.get(id)?.kind === 'deck-character') {
+                heroId = id;
+                break;
+            }
+        }
+    }
+    const heroKeys = new Set();
+    const heroAttrAliases = new Set();
+    const bindAliasName = (name) => {
+        if (!name) return;
+        const holder = index.byName.get(name);
+        if (holder && holder !== heroId) return;
+        const key = nameKey(name);
+        const keyHolder = index.byNameKey.get(key);
+        if (keyHolder && keyHolder !== heroId) return;
+        heroKeys.add(key);
+        if (heroId) {
+            if (!index.byName.has(name)) index.byName.set(name, heroId);
+            if (!index.byNameKey.has(key)) index.byNameKey.set(key, heroId);
+        } else {
+            heroAttrAliases.add(key);
+        }
+    };
+    if (heroId) {
+        heroKeys.add(heroId);
+        const heroProfile = index.characters.get(heroId);
+        if (heroProfile) {
+            for (const name of [heroProfile.name, ...(heroProfile.aliases || [])]) heroKeys.add(nameKey(name));
+        }
+    }
+    bindAliasName(current);
+    for (const pastName of pastNames) bindAliasName(pastName);
+    for (const baseKey of baseKeys) {
+        const holder = canonicalCharacterId(index, baseKey);
+        if (holder && holder !== heroId) continue;
+        heroKeys.add(baseKey);
+        if (heroId) {
+            if (!index.byNameKey.has(baseKey)) index.byNameKey.set(baseKey, heroId);
+        } else {
+            heroAttrAliases.add(baseKey);
+        }
+    }
+    index.heroId = heroId;
+    index.heroKeys = heroKeys;
+    index.heroAttrKey = heroId || (current ? nameKey(current) : (baseKeys[0] || null));
+    index.heroAttrAliases = heroAttrAliases;
+    return heroId;
 }
 
 // ---------------------------------------------------------------------------
@@ -1659,6 +1760,10 @@ export function abilitiesForName(state, name, userName = '', { heroPrefs = null 
     for (const character of state.characters.values()) {
         if (character.name === resolved || (character.profile?.aliases || []).includes(resolved)) return character.attributes || null;
     }
+    if (state.attributes?.heroId && isProtagonistName(resolved, userName)) {
+        const hero = state.characters.get(state.attributes.heroId);
+        if (hero) return hero.attributes || null;
+    }
     return attributeViewFor(state, resolved, userName && resolved === userName ? { protagonist: true, prefs: heroPrefs, archetype: HERO_BASE_ARCHETYPE } : {});
 }
 
@@ -1668,6 +1773,10 @@ export function vitalsForName(state, name, userName = '', { heroPrefs = null } =
     if (!resolved) return null;
     for (const character of state.characters.values()) {
         if (character.name === resolved || (character.profile?.aliases || []).includes(resolved)) return vitalsOf(characterCombatStats(character).hp, character.wound);
+    }
+    if (state.attributes?.heroId && isProtagonistName(resolved, userName)) {
+        const hero = state.characters.get(state.attributes.heroId);
+        if (hero) return vitalsOf(characterCombatStats(hero).hp, hero.wound);
     }
     if (!userName || resolved !== userName) return null;
     const view = attributeViewFor(state, resolved, { protagonist: true, prefs: heroPrefs, archetype: HERO_BASE_ARCHETYPE });
@@ -1718,8 +1827,10 @@ export function replayCharacterState(snapshot, chat, options = {}) {
     const looseVitals = new Map();     // 没有档案的角色的受伤状态
     let lastParty = null;
     const userName = options.userName || '';
-    const heroId = userName ? resolveCharacterId(index, userName, userName) : null;
+    const attributeRows = snapshot.attributes || [];
+    const heroId = bindProtagonistAliases(index, userName, { chat, attributes: attributeRows });
     const heroStock = !!(heroId && options.heroInventory);
+    const looseHeroKey = (character) => (!heroId && index.heroAttrKey && index.heroAttrAliases?.has(character) ? index.heroAttrKey : character);
     const ordered = snapshot.entries.filter((entry) => !NON_REPLAY_TYPES.has(entry.type)).sort(compareEntries);
     for (const entry of ordered) {
         const reason = revoked.has(entry.id) ? 'revoked' : inactiveReason(entry, scanFloor);
@@ -1732,18 +1843,19 @@ export function replayCharacterState(snapshot, chat, options = {}) {
         }
         const characterId = canonicalCharacterId(index, entry.character);
         if (!FLOOR_ONLY_TYPES.has(entry.type)) {
-            const dedupKey = entryDedupKey(characterId ?? entry.character, entry);
+            const dedupKey = entryDedupKey(characterId ?? looseHeroKey(entry.character), entry);
             if (seenTags.has(dedupKey)) { pushDiagnostic(diagnostics, 'combat-entry-duplicate-tag', entry); continue; }
             seenTags.add(dedupKey);
         }
         if (!characterId) {
+            const key = looseHeroKey(entry.character);
             if (entry.type === 'exp') {
-                unassignedExp.set(entry.character, (unassignedExp.get(entry.character) || 0) + entry.payload.amount);
+                unassignedExp.set(key, (unassignedExp.get(key) || 0) + entry.payload.amount);
                 applied.push(entry.id);
             } else if (entry.type === 'hurt' || entry.type === 'heal') {
-                const loose = looseVitals.get(entry.character) || { wound: null };
+                const loose = looseVitals.get(key) || { wound: null };
                 handlers[entry.type](loose, entry.payload);
-                looseVitals.set(entry.character, loose);
+                looseVitals.set(key, loose);
                 applied.push(entry.id);
             } else {
                 pushDiagnostic(diagnostics, 'combat-character-missing', entry);
@@ -1769,8 +1881,7 @@ export function replayCharacterState(snapshot, chat, options = {}) {
             if (!lastParty.ids.includes(characterId)) lastParty.ids.push(characterId);
         }
     }
-    const attributeRows = snapshot.attributes || [];
-    const folded = foldAttributes(attributeRows, id => canonicalCharacterId(index, id), scanFloor, diagnostics);
+    const folded = foldAttributes(attributeRows, (id) => canonicalCharacterId(index, id) ?? looseHeroKey(id), scanFloor, diagnostics);
     const heroState = heroId ? states.get(heroId) : null;
     const attributeContext = { fold: folded.fold, heroLevel: heroState ? expProgress(heroState.exp).level : 1, table: snapshot.attributeTable || 'missing',
         sheetBases: snapshot.sheetBases, baseDrops: snapshot.baseDrops };
@@ -1809,7 +1920,9 @@ const anchorOf = (floor, messageId, directive) => ({ messageId, swipeId: swipeOf
 // 扫描时用到的主角信息：主角 ID、已生效的主角经验记录、各角色的关系档位时间线。
 function buildScanContext(snapshot, effective, index, options) {
     const userName = options.userName || '';
-    const heroId = userName ? resolveCharacterId(index, userName, userName) : null;
+    const heroId = effective?.ok && effective.attributes?.heroId
+        ? effective.attributes.heroId
+        : (index.heroId ?? (userName ? resolveCharacterId(index, userName, userName) : null));
     const appliedIds = new Set(effective.ok ? effective.applied : []);
     const heroExp = heroId && effective.ok
         ? snapshot.entries.filter((entry) => entry.type === 'exp' && appliedIds.has(entry.id) && canonicalCharacterId(index, entry.character) === heroId)
@@ -1838,7 +1951,9 @@ function heroLevelAt(context, index, pendingEntries, messageId) {
 // 处理 rel（关系档位）与 stat（剧情加点）标签，生成属性记录。已写过、无变化或不适用的直接跳过。
 function collectAttributeDirective(directive, anchor, messageId, scan) {
     const { index, userName, now, ctx } = scan;
-    const isHero = isProtagonistName(directive.character, userName) || (!!ctx.heroId && resolveCharacterId(index, directive.character, userName) === ctx.heroId);
+    const isHero = isProtagonistName(directive.character, userName)
+        || (!!ctx.heroId && resolveCharacterId(index, directive.character, userName) === ctx.heroId)
+        || (!ctx.heroId && index.heroAttrAliases?.has(nameKey(canonicalName(directive.character, userName))) === true);
     const key = characterKeyFor(index, directive.character, userName);
     if (directive.kind === 'stat') {
         if (!isHero) {
@@ -1978,6 +2093,7 @@ export function scanGrowthTags(snapshot, chat, options = {}) {
     const floors = Array.isArray(chat) ? chat : [];
     const userName = options.userName || '';
     const index = indexProfiles(snapshot.profiles, []);
+    bindProtagonistAliases(index, userName, { chat: floors, attributes: snapshot.attributes });
     const messageIds = Array.isArray(options.messageIds) ? options.messageIds : floors.map((_, at) => at);
     const now = Number.isInteger(options.now) ? options.now : 0;
     const healScale = healScalePercent(options.healScale);
@@ -2111,6 +2227,7 @@ export function scanLifeTags(snapshot, chat, options = {}) {
     const userName = options.userName || '';
     if (!userName) return { ok: false, reason: 'combat-user-missing' };
     const index = indexProfiles(snapshot.profiles, []);
+    bindProtagonistAliases(index, userName, { chat: floors, attributes: snapshot.attributes });
     const messageIds = Array.isArray(options.messageIds) ? options.messageIds : floors.map((_, at) => at);
     const now = Number.isInteger(options.now) ? options.now : 0;
     const healScale = healScalePercent(options.healScale);
@@ -2382,15 +2499,17 @@ export function floorSignature(floors) {
     const pointsIds = new Array(floors.length);
     const swipes = new Array(floors.length);
     const kinds = new Array(floors.length); // 0 非对象楼，1 AI 楼，2 用户楼
+    const userNames = new Array(floors.length);
     for (let at = 0; at < floors.length; at += 1) {
         const floor = floors[at];
-        if (!isObject(floor)) { texts[at] = ''; swipes[at] = 0; kinds[at] = 0; continue; }
+        if (!isObject(floor)) { texts[at] = ''; swipes[at] = 0; kinds[at] = 0; userNames[at] = ''; continue; }
         texts[at] = messageText(floor);
         pointsIds[at] = floor.extra?.[POINTS_FLOOR_KEY] || '';
         swipes[at] = swipeOf(floor);
         kinds[at] = floor.is_system === true ? 3 : floor.is_user === true ? 2 : 1;
+        userNames[at] = floor.is_user === true ? String(floor.name || '') : '';
     }
-    return { texts, swipes, kinds, pointsIds };
+    return { texts, swipes, kinds, pointsIds, userNames };
 }
 
 export function sameSignature(a, b) {
@@ -2398,6 +2517,7 @@ export function sameSignature(a, b) {
     for (let at = 0; at < a.texts.length; at += 1) {
         if (a.kinds[at] !== b.kinds[at] || a.swipes[at] !== b.swipes[at] || a.texts[at] !== b.texts[at]) return false;
         if (a.pointsIds[at] !== b.pointsIds[at]) return false;
+        if ((a.userNames?.[at] || '') !== (b.userNames?.[at] || '')) return false;
     }
     return true;
 }
@@ -2956,7 +3076,9 @@ export function createCombatLedger({ tables, attributeStore, sharedPoints = null
         if (expectedRevision !== undefined && view?.revision !== expectedRevision) return { ok: false, reason: 'stats-attribute-conflict' };
         const edit = manual && replace === true && Boolean(view?.initialized);
         if (!edit && view?.initialized) return { ok: true, unchanged: true };
-        const key = characterKeyFor(indexProfiles(snapshot.profiles, []), characterName, user);
+        const index = indexProfiles(snapshot.profiles, []);
+        bindProtagonistAliases(index, user, { chat: getChat(), attributes: snapshot.attributes });
+        const key = characterKeyFor(index, characterName, user);
         const at = Math.max(now(), (state.attributes.fold.get(key)?.initTime ?? -1) + 1);
         const record = edit
             ? { id: `${ledgerEntryId('init', key)}|edit|${at}`, type: 'init', character: key, anchor: null, payload: parsed.value, createdAt: at, change: INIT_EDIT_CHANGE }

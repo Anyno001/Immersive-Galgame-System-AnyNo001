@@ -135,6 +135,13 @@ function findCharacter(ledgerState, name) {
     return null;
 }
 
+// 找主角角色：优先用账本已解析的 heroId（兼容中途切换人设名），回退按用户名查找
+function findHero(ledgerState, userName) {
+    const heroId = ledgerState?.attributes?.heroId;
+    if (heroId && ledgerState.characters?.has(heroId)) return ledgerState.characters.get(heroId);
+    return findCharacter(ledgerState, userName);
+}
+
 const averageLevel = (characters) => (characters.length ? Math.max(1, Math.round(characters.reduce((sum, character) => sum + character.level, 0) / characters.length)) : 1);
 const gearPassives = (character) => equippedGear(character.gear?.slots).map((gear) => gear.passive).filter(Boolean);
 
@@ -346,7 +353,7 @@ export function enemyUnits(start, templates, partyLevel, difficulty, enemyAttrib
 // 备战前需要补建的档案：主角牌组（缺则建）、盟友技能档案、敌人档案（同档位新敌人合为一个特性池请求，池按 seed 确定）
 function neededProfiles(ledgerState, start, userName, { heroOnly = false, seed = '' } = {}) {
     const entities = [];
-    if (!findCharacter(ledgerState, userName)) {
+    if (!findHero(ledgerState, userName)) {
         entities.push(...deckProfileEntities({ name: userName, id: profileIdFor('deck-character', userName), role: 'protagonist', classes: ledgerState.classes }));
     }
     if (heroOnly) return entities;
@@ -372,7 +379,7 @@ function skillFillEntities(ledgerState, start, userName, filledIds) {
             ...(level !== undefined ? { level } : {}),
         }));
     };
-    const hero = findCharacter(ledgerState, userName);
+    const hero = findHero(ledgerState, userName);
     const party = hero ? [hero] : [];
     for (const allyName of start.allies) {
         if (PROTAGONIST_ALIASES.includes(allyName) || allyName === userName) continue;
@@ -395,7 +402,7 @@ function skillFillEntities(ledgerState, start, userName, filledIds) {
 
 // 组装备战大厅：主角、在场盟友、缺席盟友、倒下盟友、敌人模板及可控角色
 function buildLobby(ledgerState, start, userName, fallbackTemplates, weakFoes, battleWins) {
-    const hero = findCharacter(ledgerState, userName);
+    const hero = findHero(ledgerState, userName);
     if (!hero || hero.kind !== 'deck-character') return { ok: false, reason: 'combat-protagonist-missing' };
     const allies = [hero];
     const absent = [];
@@ -462,7 +469,7 @@ export function weakFoesOf(start, enemyAttributes) {
 // 本场战斗的奖励计划（主角缺档案时按名字临时造一个角色引用）。规则 v5 的战斗可出刻印槽；已存的 v3 / v4 战斗不出。
 // 规则 v6 的战斗卡牌槽是三选一；v5 及以前的战斗照旧只出一张。
 function planReward(ledgerState, session, userName, difficulty, statTraits = null) {
-    const hero = findCharacter(ledgerState, userName);
+    const hero = findHero(ledgerState, userName);
     const character = hero || { kind: 'deck-character', id: profileIdFor('deck-character', userName), name: userName };
     const enemyTiers = session.start.enemies.flatMap((enemy) => Array(Math.max(1, Number(enemy.count) || 1)).fill(session.start.tier));
     const rulesVersion = session.record?.setup?.rulesVersion ?? COMBAT_RULES.version;
@@ -518,7 +525,7 @@ function woundedHp(unit, wound) {
 // 队伍状态：主角 + 上次出战队伍的血量/伤势/能力，供阅读器展示
 export function partyStatus(ledgerState, userName) {
     if (!ledgerState?.ok || !(ledgerState.characters instanceof Map)) return [];
-    const hero = findCharacter(ledgerState, userName);
+    const hero = findHero(ledgerState, userName);
     const candidates = [hero, ...(ledgerState.lastParty?.ids || []).map((id) => ledgerState.characters.get(id))];
     const seen = new Set();
     const members = [];
@@ -1411,7 +1418,7 @@ export function createCombatSession(options = {}) {
         if (!stillWanted()) return fail('request-stale');
         if (!ledgerState.ok) return blocked(session, rewardSaveFailure || ledgerState.reason, ledgerState.detail ? { detail: ledgerState.detail } : {});
         // 与删卡共用普通胜场；准备期间的生成与重读不能把开战楼之后的胜利算进本场。
-        session.battleWins = findCharacter(ledgerState, userName)?.purge?.battle ?? 0;
+        session.battleWins = findHero(ledgerState, userName)?.purge?.battle ?? 0;
         const alreadyPrepared = !!chatRecord.value?.prepared;
         session.weakFoes = COMBAT_RULES.version >= 6 && (alreadyPrepared
             ? chatRecord.value.prepared.weakFoes === true
@@ -1485,7 +1492,7 @@ export function createCombatSession(options = {}) {
                 if (!ledgerState.ok) return blocked(session, ledgerState.reason);
             }
             // 初始装备：档案落库并读回后按开战楼锚点写 equip；写失败只记诊断，不阻断开战。
-            if (await grantGeneratedGear(ledger, generated, (name) => findCharacter(ledgerState, name)?.id, { anchor: session.anchor, diagnostics: gearDiagnostics, signal, shouldStart: stillWanted })) {
+            if (await grantGeneratedGear(ledger, generated, (name) => (PROTAGONIST_ALIASES.includes(name) || name === userName ? findHero(ledgerState, userName)?.id : findCharacter(ledgerState, name)?.id), { anchor: session.anchor, diagnostics: gearDiagnostics, signal, shouldStart: stillWanted })) {
                 if (!stillWanted()) return fail('request-stale');
                 ledgerState = await ledger.effectiveState();
                 if (!stillWanted()) return fail('request-stale');

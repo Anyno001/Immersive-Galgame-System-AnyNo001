@@ -1428,7 +1428,8 @@ export function createStatsRuntime({
             const read = access.readHero(heroName);
             if (!read?.ok || !Array.isArray(read.rows)) return;
             const heroKey = read.view?.key;
-            const bases = read.rows.filter((row) => row.type === 'hero-base' && (!heroKey || row.character === heroKey));
+            const baseId = read.view?.baseId;
+            const bases = read.rows.filter((row) => row.type === 'hero-base' && (baseId ? row.id === baseId : (!heroKey || row.character === heroKey)));
             const latest = bases.length ? bases[bases.length - 1] : null;
             if (latest?.payload?.scores) {
                 lastConfirmedHeroBase = {
