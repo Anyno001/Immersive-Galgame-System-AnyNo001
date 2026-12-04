@@ -150,7 +150,7 @@ export async function mediaRequest(globalObject, url, options = {}, timeoutMs = 
 
 export function utf8Base64(text, globalObject = globalThis) {
     const bytes = new TextEncoder().encode(text);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return (globalObject.btoa || globalThis.btoa)(binary);
+    const chunks = [];
+    for (let i = 0; i < bytes.length; i += 0x8000) chunks.push(String.fromCharCode(...bytes.subarray(i, i + 0x8000)));
+    return (globalObject.btoa || globalThis.btoa)(chunks.join(''));
 }

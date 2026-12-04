@@ -34,6 +34,8 @@ export function applyIllustrationSlotUpdate(old, expectedRevision, patch, option
     const next = { ...old, ...fields };
     // 合成 CG 没有整图 wire；使用显式选项，避免文件层复制丢掉 undefined 后留下旧来源。
     if (options.clearSentPrompt === true) delete next.sentPrompt;
+    // 已完成 CG 重画时从最新角色资料与 outfitSnapshot 重建上下文，清除请求态暂存的 characterContext 以减负。
+    if (options.clearCharacterContext === true) delete next.characterContext;
     if (options.preserveBaseline && !old.consistencyBaselineDataUrl) {
         next.consistencyBaselineDataUrl = old.dataUrl;
         next.consistencyBaselineMeta = { revision: revisionOf(old),

@@ -659,8 +659,9 @@ export function createAutoIllustrationService(deps) {
 
     async function finishSlotPaint(key, request, attempt, result, floor) {
         const prompt = result?.ok ? storedPromptFromResult(result, request.caption) : null;
+        const { characterContext: _transientCharacterContext, ...persistedRequest } = request || {};
         const record = result?.ok
-            ? { ...request, status: 'done', dataUrl: result.dataUrl, error: null, failureReason: null,
+            ? { ...persistedRequest, status: 'done', dataUrl: result.dataUrl, error: null, failureReason: null,
                 caption: result.caption || request.caption,
                 ...(isImageSeed(result.seed) && { seed: result.seed }),
                 ...promptProvenance(result),
@@ -676,6 +677,7 @@ export function createAutoIllustrationService(deps) {
             if (!latest) return { ok: false, reason: 'stale-target', stopGeneration: true };
             return store.updateSlot(key, request.slot, latest.revision || 0,
                 { ...record, updatedAt: now() }, { expectedToken: latest.revisionToken,
+                    ...(result?.ok && { clearCharacterContext: true }),
                     shouldCommit: () => targetStillLive(floor) });
         }, undefined, {
             repeatable: 'save',
