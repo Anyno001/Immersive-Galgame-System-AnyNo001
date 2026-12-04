@@ -116,10 +116,13 @@ import { mergeCheckInputs, resolveCheckRollsSegment } from '../scene/check-rolls
 import { isMatteUnlocked } from '../media/matte-unlock.js';
 import { createPopupBridge } from './popup-bridge.js';
 import { attachPopupToasts } from './popup-toasts.js';
-import { isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT } from '../media/popup-bridge-unlock.js';
+import { getStatusBarStyle, isPopupBridgeOn, POPUP_BRIDGE_TOGGLE_EVENT, STATUS_BAR_STYLE_KEY } from '../media/popup-bridge-unlock.js';
 import { syncStatusBarRegex } from '../visual/status-bar/tag-regex.js';
+import { titleCardOf } from '../visual/igs-ui/title-screen.js';
 
-const IGS_VERSION = '0.41.81';
+const POSTER_WORLD_EN = Object.freeze({ modern: 'MODERN', ancient: 'ANCIENT', fantasy: 'FANTASY', scifi: 'SCI-FI', apocalypse: 'WASTELAND', taisho: 'TAISHO', magic: 'MAGIC', horror: 'HORROR' });
+
+const IGS_VERSION = '0.41.83';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -494,6 +497,165 @@ export function bootstrapIGS(options = {}) {
                     }
                 }
                 return { url: '', kind: '' };
+            },
+            // 杂志海报头图元信息：角色卡名 + 当前世界观英文大字。
+            posterMeta: () => {
+                const ctx = getSillyTavernContext(globalObject);
+                const card = titleCardOf(ctx);
+                const worldview = resolveWorldview(((getUnifiedSettingsSnapshot() || {}).bridge || {}).sceneAssets);
+                return {
+                    title: card.name || 'Immersive Galgame System',
+                    worldview,
+                    worldEn: POSTER_WORLD_EN[worldview] || 'AFFECTION',
+                };
+            },
+            // 海报状态栏 CG 轮换：本楼 CG → 本聊天收藏/最新 CG 与照片 → 事件 CG → 场景背景 → 角色卡封面；相对路径转绝对 URL 适配 srcdoc iframe。
+            cgsVersion: () => state.cgRevision || 0,
+            cgs: async (opts = {}) => {
+                const ctx = getSillyTavernContext(globalObject);
+                const card = titleCardOf(ctx);
+                const limit = Math.max(1, Math.min(12, Math.round(Number(opts && opts.limit) || 8)));
+                const targetMid = opts && opts.messageId != null && opts.messageId !== '' && Number.isFinite(Number(opts.messageId))
+                    ? Number(opts.messageId)
+                    : null;
+                const baseHref = (globalObject && globalObject.location && globalObject.location.href) || '';
+                const toDisplayUrl = (raw) => {
+                    let s = String(raw || '').trim();
+                    if (!s) return '';
+                    if (isGeneratedAssetUrl(s)) {
+                        s = assetGenerationService && typeof assetGenerationService.resolveUrl === 'function'
+                            ? String(assetGenerationService.resolveUrl(s) || '').trim()
+                            : '';
+                    }
+                    if (!s) return '';
+                    if (/^(?:data:|blob:|https?:\/\/)/i.test(s)) return s;
+                    if (baseHref) {
+                        try { return new URL(s, baseHref).href; } catch (error) { /* 回退原串 */ }
+                    }
+                    return s;
+                };
+                const parseTs = (val) => {
+                    if (typeof val === 'number' && Number.isFinite(val)) return val;
+                    const parsed = Date.parse(String(val || ''));
+                    return Number.isFinite(parsed) ? parsed : (Number(val) || 0);
+                };
+                const out = [];
+                const seen = new Set();
+                const pushCover = (item) => {
+                    if (!item || out.length >= limit) return;
+                    const src = toDisplayUrl(item.src);
+                    if (!src || seen.has(src)) return;
+                    seen.add(src);
+                    out.push({ ...item, src });
+                };
+                const cgGallery = itemCg && itemCg.cgGallery;
+                if (cgGallery && typeof cgGallery.readIndex === 'function') {
+                    let indexed = await cgGallery.readIndex();
+                    let all = indexed && Array.isArray(indexed.entries) ? indexed.entries : [];
+                    if (!all.length && !state.cgIndexSyncedOnce && typeof cgGallery.syncIndex === 'function') {
+                        state.cgIndexSyncedOnce = true;
+                        try {
+                            await cgGallery.syncIndex();
+                            indexed = await cgGallery.readIndex();
+                            all = indexed && Array.isArray(indexed.entries) ? indexed.entries : [];
+                        } catch (error) { /* 同步失败不影响兜底 */ }
+                    }
+                    const visible = all.filter((e) => e && e.ready !== false && !e.hidden);
+                    const chatId = String((ctx || {}).chatId || '');
+                    const inChat = chatId ? visible.filter((e) => String(e.chatId || '') === chatId) : [];
+                    const pool = (inChat.length ? inChat : visible).slice();
+                    pool.sort((a, b) => {
+                        const aMatch = targetMid !== null && Number(a.messageId) === targetMid ? 1 : 0;
+                        const bMatch = targetMid !== null && Number(b.messageId) === targetMid ? 1 : 0;
+                        if (bMatch !== aMatch) return bMatch - aMatch;
+                        const favDiff = Number(Boolean(b.favorite)) - Number(Boolean(a.favorite));
+                        if (favDiff) return favDiff;
+                        return parseTs(b.updatedAt) - parseTs(a.updatedAt);
+                    });
+                    const picked = pool.slice(0, limit);
+                    const thumbs = typeof cgGallery.readThumbs === 'function' ? await cgGallery.readThumbs(picked) : new Map();
+                    for (const entry of picked) {
+                        let src = '';
+                        try {
+                            const full = typeof cgGallery.readFull === 'function' ? await cgGallery.readFull(entry) : null;
+                            if (full && full.ok && full.dataUrl) src = String(full.dataUrl);
+                        } catch (error) { /* 原图读不到就退缩略图 */ }
+                        if (!src && thumbs && typeof thumbs.get === 'function') {
+                            const th = thumbs.get(entry.key);
+                            if (typeof th === 'string') src = th;
+                            else if (th && th.dataUrl) src = String(th.dataUrl);
+                        }
+                        if (!src) continue;
+                        const mid = Number.isFinite(Number(entry.messageId)) ? Number(entry.messageId) : null;
+                        const isFloor = targetMid !== null && mid === targetMid;
+                        const floorCap = entry.kind === 'photo'
+                            ? '剧情照片'
+                            : (mid !== null ? `第 ${mid} 楼 CG` : '剧情 CG');
+                        pushCover({
+                            key: String(entry.key || ''),
+                            src,
+                            kind: String(entry.kind || 'cg'),
+                            caption: String(entry.caption || floorCap),
+                            tag: isFloor ? '本楼 CG' : (entry.kind === 'photo' ? '相册' : '剧情 CG'),
+                            favorite: Boolean(entry.favorite),
+                            updatedAt: parseTs(entry.updatedAt),
+                            messageId: mid,
+                        });
+                    }
+                }
+                const assets = sceneAssetsNow(((getUnifiedSettingsSnapshot() || {}).bridge || {}).sceneAssets) || {};
+                const eventCgs = assets.eventCgs && typeof assets.eventCgs === 'object' ? assets.eventCgs : {};
+                for (const [name, entry] of Object.entries(eventCgs)) {
+                    if (out.length >= limit) break;
+                    const rawUrl = typeof entry === 'string' ? entry : (entry && entry.url);
+                    if (!rawUrl) continue;
+                    pushCover({
+                        key: 'event-cg:' + name,
+                        src: rawUrl,
+                        kind: 'event-cg',
+                        caption: name,
+                        tag: '事件 CG',
+                        favorite: false,
+                        updatedAt: 0,
+                        messageId: null,
+                    });
+                }
+                if (out.length < Math.min(limit, 4)) {
+                    const sceneSources = [
+                        (assets.generated && assets.generated.scenes) || {},
+                        assets.scenes || {},
+                    ];
+                    for (const map of sceneSources) {
+                        for (const [name, entry] of Object.entries(map || {})) {
+                            if (out.length >= Math.min(limit, 5)) break;
+                            const rawUrl = typeof entry === 'string' ? entry : (entry && entry.url);
+                            if (!rawUrl) continue;
+                            pushCover({
+                                key: 'scene:' + name,
+                                src: rawUrl,
+                                kind: 'scene',
+                                caption: name,
+                                tag: '场景剧照',
+                                favorite: false,
+                                updatedAt: 0,
+                                messageId: null,
+                            });
+                        }
+                    }
+                }
+                if (card && card.avatarUrl) {
+                    pushCover({
+                        key: 'card-cover',
+                        src: card.avatarUrl,
+                        kind: 'cover',
+                        caption: card.name || '封面',
+                        tag: 'COVER',
+                        favorite: false,
+                        updatedAt: 0,
+                        messageId: null,
+                    });
+                }
+                return out.slice(0, limit);
             },
         },
         // 公开接口 IGS.api.notify 的播放回调；igsUi 在 app 之后挂载，调用时再取。
@@ -1307,20 +1469,27 @@ export function bootstrapIGS(options = {}) {
     const syncStatusBar = () => {
         if (state.destroyed) return;
         const on = isPopupBridgeOn(globalObject);
-        if (on === lastStatusBarOn) return;
-        lastStatusBarOn = on;
-        syncStatusBarRegex(on, globalObject).then((result) => console.info('[IGS 状态栏]', on ? '开启' : '关闭', result), () => {});
+        const style = getStatusBarStyle(globalObject);
+        const sig = on ? `on:${style}` : 'off';
+        if (sig === lastStatusBarSig) return;
+        lastStatusBarSig = sig;
+        syncStatusBarRegex(on, globalObject, { style }).then((result) => console.info('[IGS 状态栏]', on ? `开启(${style})` : '关闭', result), () => {});
     };
-    let lastStatusBarOn = null;
+    let lastStatusBarSig = null;
     const onStatusBarStorage = (event) => {
-        if (!event || event.key == null || event.key === 'igs.popupBridge') syncStatusBar();
+        if (!event || event.key == null || event.key === 'igs.popupBridge' || event.key === STATUS_BAR_STYLE_KEY) syncStatusBar();
     };
     try {
         globalObject.addEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar);
         globalObject.addEventListener?.('storage', onStatusBarStorage);
     } catch (error) { /* */ }
+    const bumpCgRevision = () => { state.cgRevision = (state.cgRevision || 0) + 1; };
+    const offIllustRev = events.on(ILLUSTRATION_UPDATED_EVENT, bumpCgRevision);
+    const offAssetRev = events.on(GENERATED_ASSET_UPDATED_EVENT, bumpCgRevision);
     state.statusBarOff = () => {
         popupToastsOff();
+        offIllustRev();
+        offAssetRev();
         try {
             globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar);
             globalObject.removeEventListener?.('storage', onStatusBarStorage);

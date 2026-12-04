@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { after } from 'node:test';
-import { STATUS_BAR_FIND, STATUS_BAR_REPLACE, syncStatusBarRegex } from '../src/visual/status-bar/tag-regex.js';
+import { buildStatusBarReplace, STATUS_BAR_FIND, STATUS_BAR_REPLACE, syncStatusBarRegex } from '../src/visual/status-bar/tag-regex.js';
+import { getStatusBarStyle, POPUP_BRIDGE_TOGGLE_EVENT, setStatusBarStyle, STATUS_BAR_STYLE_IDS } from '../src/media/popup-bridge-unlock.js';
 import { popupToastLines, attachPopupToasts } from '../src/core/popup-toasts.js';
 
 const MATCH = '{{match}}';
@@ -32,11 +33,23 @@ test('替换式自带样式与脚本，并避开酒馆替换里有特殊含义�
 const opened = [];
 after(() => opened.forEach((w) => w.close()));
 
-function mount(favor, hero, tags) {
-    const html = applyRegex(tags).replace(/^[\s\S]*?```html\n/, '').replace(/\n```\n$/, '');
+function mount(favor, hero, tags, options = {}) {
+    const style = options.style || 'floral';
+    const replace = buildStatusBarReplace(style);
+    const m = STATUS_BAR_FIND.match(/^\/(.*)\/([a-z]*)$/s);
+    const html = tags.replace(new RegExp(m[1], m[2]), (whole) => replace.split(MATCH).join(whole))
+        .replace(/^[\s\S]*?```html\n/, '').replace(/\n```\n$/, '');
     const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/' });
     const { window } = dom;
-    window.IGS = { stats: { favor: () => favor, hero: () => hero } };
+    window.IGS = {
+        stats: {
+            favor: () => favor,
+            hero: () => hero,
+            ...(options.cgs ? { cgs: options.cgs } : {}),
+            ...(options.cgsVersion ? { cgsVersion: options.cgsVersion } : {}),
+            ...(options.posterMeta ? { posterMeta: options.posterMeta } : {}),
+        },
+    };
     const scripts = [...window.document.querySelectorAll('script')].map((s) => s.textContent);
     scripts.forEach((code) => window.eval(code));
     opened.push(window);
@@ -173,4 +186,193 @@ test('旧楼不吞最新楼变化量，且无变化的新楼不再残留上一�
     const root3 = w3.document.getElementById('igs-sb-root');
     assert.ok(!root3.textContent.includes('+4'));
     hostWin.close();
+});
+
+test('六套样式（素笺 + 东京时尚刊 + 欧美潮流 + 日系特别展 + 日系温柔文艺 + 中式文艺）的替换式都满足酒馆正则安全约束', () => {
+    assert.deepEqual([...STATUS_BAR_STYLE_IDS], ['floral', 'poster-ginza', 'poster-vogue', 'poster-jp', 'poster-literary', 'poster']);
+    for (const id of STATUS_BAR_STYLE_IDS) {
+        const rep = buildStatusBarReplace(id);
+        assert.ok(rep.includes('<style>') && rep.includes('<script>'), id);
+        assert.ok(rep.includes('--SmartThemeBotMesBlurTintColor'), id);
+        assert.ok(rep.includes(`data-sb-style="${id}"`), id);
+        assert.equal(rep.split(MATCH).length, 2, id);
+        assert.ok(!rep.split(MATCH).join('').includes('{{'), id);
+        assert.ok(!/\$[0-9<]/.test(rep), id);
+        assert.equal(rep.split('</script>').length, 2, id);
+    }
+});
+
+test('欧美时尚杂志海报：支持刊头、人物切页与 CG 封面轮换', async () => {
+    const sampleCgs = [
+        { key: 'cg-1', src: 'data:image/png;base64,AA==', caption: 'Midnight' },
+        { key: 'cg-2', src: 'data:image/png;base64,BB==', caption: 'Dawn' },
+    ];
+    const win = mount(rows, hero, '[igs-stat:favor|沈清辞|开心]\n[igs-stat:favor|顾长风|反感]\n', {
+        style: 'poster-vogue',
+        cgs: async () => sampleCgs,
+        posterMeta: () => ({ title: 'VOGUE', worldview: 'modern', worldEn: 'MODERN' }),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const root = win.document.getElementById('igs-sb-root');
+    assert.ok(root.querySelector('.pv-strip'));
+    root.querySelector('[data-sb-toggle]').click();
+    assert.ok(root.querySelector('.pv-poster'));
+    assert.equal(root.querySelector('.pv-logo').textContent, 'VOGUE');
+    assert.equal(root.querySelector('.pv-cg-idx').textContent, '01 / 02');
+    root.querySelector('[data-pv-next]').click();
+    assert.equal(root.querySelector('.pv-cg-idx').textContent, '02 / 02');
+    root.querySelectorAll('[data-pv-char]')[1].click();
+    assert.ok(root.querySelector('.pv-poster').classList.contains('is-neg'));
+    assert.ok(root.querySelector('.pv-name').textContent.includes('顾长风'));
+});
+
+test('日系文艺海报：支持空气感大图、相纸留白底带、人物切换与剧照轮换', async () => {
+    const sampleCgs = [
+        { key: 'cg-1', src: 'data:image/png;base64,AA==', caption: '海边电车' },
+        { key: 'cg-2', src: 'data:image/png;base64,BB==', caption: '暮色窗台' },
+    ];
+    const win = mount(rows, hero, '[igs-stat:favor|沈清辞|开心]\n[igs-stat:favor|顾长风|反感]\n', {
+        style: 'poster-jp',
+        cgs: async () => sampleCgs,
+        posterMeta: () => ({ title: '海街纪事', worldview: 'modern', worldEn: 'MODERN' }),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const root = win.document.getElementById('igs-sb-root');
+    assert.ok(root.querySelector('.pj-strip'));
+    root.querySelector('[data-sb-toggle]').click();
+    assert.ok(root.querySelector('.pj-poster'));
+    assert.ok(root.querySelector('.pj-bottom'));
+    assert.equal(root.querySelector('.pj-cg-idx').textContent, '01 / 02');
+    root.querySelector('[data-pj-next]').click();
+    assert.equal(root.querySelector('.pj-cg-idx').textContent, '02 / 02');
+    root.querySelectorAll('[data-pj-char]')[1].click();
+    assert.ok(root.querySelector('.pj-poster').classList.contains('is-neg'));
+    assert.ok(root.querySelector('.pj-name').textContent.includes('顾长风'));
+});
+
+test('文艺海报：收起为画册书签条，展开为留白装裱大海报并支持切角色与轮换 CG', async () => {
+    const sampleCgs = [
+        { key: 'cg-1', src: 'data:image/png;base64,AA==', caption: '初雪重逢', favorite: true },
+        { key: 'card-cover', src: 'data:image/png;base64,BB==', caption: '角色封面', favorite: false },
+    ];
+    const win = mount(rows, hero, '[igs-stat:favor|沈清辞|开心]\n[igs-stat:favor|顾长风|反感]\n', {
+        style: 'poster',
+        cgs: async () => sampleCgs,
+        posterMeta: () => ({ title: '檐下雨声', worldview: 'ancient', worldEn: 'ANCIENT' }),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const root = win.document.getElementById('igs-sb-root');
+    assert.ok(root.querySelector('.pcv-strip'));
+    root.querySelector('[data-sb-toggle]').click();
+    assert.ok(root.querySelector('.pcv-poster'));
+    assert.ok(root.querySelector('.pcv-name').textContent.includes('沈清辞'));
+    assert.ok(root.querySelector('.pcv-mast-title').textContent.includes('檐下雨声'));
+    assert.equal(root.querySelector('.pcv-cg-idx').textContent, '01 / 02');
+    root.querySelector('[data-pcv-next]').click();
+    assert.equal(root.querySelector('.pcv-cg-idx').textContent, '02 / 02');
+    const btns = root.querySelectorAll('[data-pcv-char]');
+    assert.equal(btns.length, 2);
+    btns[1].click();
+    assert.ok(root.querySelector('.pcv-poster').classList.contains('is-neg'));
+    assert.ok(root.querySelector('.pcv-name').textContent.includes('顾长风'));
+    assert.ok(root.textContent.includes('1,280'));
+});
+
+test('样式切换写入 localStorage、发事件并触发正则更新', async () => {
+    const store = new Map();
+    const events = [];
+    let list = [];
+    const fakeHost = {
+        localStorage: {
+            getItem: (k) => (store.has(k) ? store.get(k) : null),
+            setItem: (k, v) => store.set(k, String(v)),
+            removeItem: (k) => store.delete(k),
+        },
+        CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+        dispatchEvent: (ev) => events.push(ev),
+        TavernHelper: { getTavernRegexes: () => list, replaceTavernRegexes: async (next) => { list = next; } },
+    };
+    assert.equal(getStatusBarStyle(fakeHost), 'floral');
+    assert.equal(setStatusBarStyle('poster', fakeHost), 'poster');
+    assert.equal(getStatusBarStyle(fakeHost), 'poster');
+    assert.equal(events.at(-1).type, POPUP_BRIDGE_TOGGLE_EVENT);
+    assert.equal((await syncStatusBarRegex(true, fakeHost)).changed, true);
+    assert.ok(list[0].replace_string.includes('data-sb-style="poster"'));
+    assert.equal((await syncStatusBarRegex(true, fakeHost)).changed, false);
+    setStatusBarStyle('floral', fakeHost);
+    assert.equal((await syncStatusBarRegex(true, fakeHost)).changed, true);
+    assert.ok(list[0].replace_string.includes('data-sb-style="floral"'));
+});
+
+test('新 CG 落盘时 cgsVersion 变化可触发状态栏即时拉取并更新封面', async () => {
+    let rev = 1;
+    let calls = 0;
+    const win = mount(rows, hero, '[igs-stat:favor|沈清辞|开心]\n', {
+        style: 'poster-jp',
+        cgsVersion: () => rev,
+        cgs: async () => {
+            calls += 1;
+            return rev === 1
+                ? [{ key: 'old', src: 'data:image/png;base64,AA==', caption: '旧图' }]
+                : [{ key: 'new-floor', src: 'data:image/png;base64,BB==', caption: '刚出的本楼 CG' }];
+        },
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    const root = win.document.getElementById('igs-sb-root');
+    assert.equal(calls, 1);
+    assert.ok(root.querySelector('.pj-strip-hit'));
+    rev = 2;
+    root.querySelector('[data-sb-toggle]').click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(calls, 2);
+    assert.ok(root.querySelector('.pj-photo-note').textContent.includes('刚出的本楼 CG'));
+});
+
+test('东京时尚刊（GINZA 风）：支持手绘 G 压图、斜杠导语、人物切页与 CG 封面轮换', async () => {
+    const sampleCgs = [
+        { key: 'cg-1', src: 'data:image/png;base64,AA==', caption: 'Tokyo Snap' },
+        { key: 'cg-2', src: 'data:image/png;base64,BB==', caption: 'Autumn Issue' },
+    ];
+    const win = mount(rows, hero, '[igs-stat:favor|沈清辞|开心]\n[igs-stat:favor|顾长风|反感]\n', {
+        style: 'poster-ginza',
+        cgs: async () => sampleCgs,
+        posterMeta: () => ({ title: '东京时尚', worldview: 'modern', worldEn: 'MODERN' }),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const root = win.document.getElementById('igs-sb-root');
+    assert.ok(root.querySelector('.pgz-strip-hit'));
+    root.querySelector('[data-sb-toggle]').click();
+    assert.ok(root.querySelector('.pgz-poster'));
+    assert.ok(root.querySelector('.pgz-brush-g svg'));
+    assert.equal(root.querySelector('.pgz-cg-idx').textContent, '01 / 02');
+    root.querySelector('[data-pgz-next]').click();
+    assert.equal(root.querySelector('.pgz-cg-idx').textContent, '02 / 02');
+    root.querySelectorAll('[data-pgz-char]')[1].click();
+    assert.ok(root.querySelector('.pgz-poster').classList.contains('is-neg'));
+    assert.ok(root.querySelector('.pgz-headline').textContent.includes('顾长风'));
+});
+
+test('日系温柔文艺（无边框）：支持满出血柔暗雾海报、竖排人物名、纯汉字角色切换与 CG 轮换', async () => {
+    const sampleCgs = [
+        { key: 'cg-1', src: 'data:image/png;base64,AA==', caption: '雨檐初霁' },
+        { key: 'cg-2', src: 'data:image/png;base64,BB==', caption: '海街暮色' },
+    ];
+    const win = mount(rows, hero, '[igs-stat:favor|沈清辞|开心]\n[igs-stat:favor|顾长风|反感]\n', {
+        style: 'poster-literary',
+        cgs: async () => sampleCgs,
+        posterMeta: () => ({ title: '红莲巷的午夜来客', worldview: 'modern', worldZh: '现代都市' }),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const root = win.document.getElementById('igs-sb-root');
+    assert.ok(root.querySelector('.plit-strip-hit'));
+    root.querySelector('[data-sb-toggle]').click();
+    assert.ok(root.querySelector('.plit-poster'));
+    assert.ok(root.querySelector('.plit-name').textContent.includes('沈清辞'));
+    assert.equal(root.querySelector('.plit-cg-idx').textContent, '01 / 02');
+    root.querySelector('[data-plit-next]').click();
+    assert.equal(root.querySelector('.plit-cg-idx').textContent, '02 / 02');
+    root.querySelectorAll('[data-plit-char]')[1].click();
+    assert.ok(root.querySelector('.plit-poster').classList.contains('is-neg'));
+    assert.ok(root.querySelector('.plit-name').textContent.includes('顾长风'));
+    assert.ok(root.textContent.includes('1,280'));
 });

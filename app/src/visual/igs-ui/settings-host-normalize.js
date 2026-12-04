@@ -8,6 +8,7 @@ import { MERMAID_ACCENT_DEFAULT, MERMAID_TONE_DEFAULT, normalizeMermaidAccent, n
 import { FOLIO_ACCENT_DEFAULT, FOLIO_TONE_DEFAULT, normalizeFolioAccent, normalizeFolioTone } from './dialog-theme-folio.js';
 import { QINGLV_ART_DEFAULT, QINGLV_LAYOUT_DEFAULT, normalizeQinglvArt, normalizeQinglvLayout } from './dialog-theme-guofeng.js';
 import { BREAD_DIARY_PAPER_DEFAULT, normalizeBreadDiaryPaper } from './dialog-theme-bread-diary.js';
+import { TITLE_SCREEN_STYLE_DEFAULT, normalizeTitleScreenStyle } from './title-screen.js';
 import { normalizeEventCgs } from '../../scene/event-cg.js';
 import { normalizeSourceFilter, normalizeVirtualRegex } from '../../scene/message-source.js';
 import { normalizeSpriteEnhance } from './sprite-enhance.js';
@@ -316,6 +317,7 @@ const READER_SETTINGS_BASE = Object.freeze({
     dblclickCgOnly: false,
     dockCoverStatusBar: false,
     titleScreen: true,
+    titleScreenStyle: TITLE_SCREEN_STYLE_DEFAULT,
     resumePrompt: 'title',
     dialogAutoHeight: false,
     embeddedHeight: 1,
@@ -397,6 +399,7 @@ export function normalizeReaderSettings(settings, legacyTheme) {
     normalized.dblclickCgOnly = normalizeBoolean(normalized.dblclickCgOnly, false);
     normalized.dockCoverStatusBar = normalizeBoolean(normalized.dockCoverStatusBar, false);
     normalized.titleScreen = normalizeBoolean(normalized.titleScreen, true);
+    normalized.titleScreenStyle = normalizeTitleScreenStyle(normalized.titleScreenStyle);
     normalized.resumePrompt = normalized.resumePrompt === 'simple' ? 'simple' : 'title';
     normalized.dialogAutoHeight = normalizeBoolean(normalized.dialogAutoHeight, false);
     normalized.embeddedHeight = [0.8, 1, 1.25, 1.5].includes(Number(normalized.embeddedHeight)) ? Number(normalized.embeddedHeight) : 1;

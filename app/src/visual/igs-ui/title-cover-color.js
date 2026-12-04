@@ -82,7 +82,9 @@ export function paletteFromPixels(data) {
     const deep = hex(hslToRgb(h, clamp(s * 0.45, 0.12, 0.32), 0.085));
     // 古典系（水墨、古典）用的典雅色：同色相，饱和压到三成上下、亮度略沉，像矿物颜料。
     const muted = hex(hslToRgb(h, clamp(s * 0.55, 0.14, 0.34), clamp(l * 0.9, 0.4, 0.5)));
-    return { block, deep, ink: inkFor(block), muted, mutedInk: inkFor(muted) };
+    // 时尚杂志浅纸面印刷专色：与 block 同色相、明度压沉至 0.34–0.44，保证浅纸上锐利浓烈。
+    const print = hex(hslToRgb(h, clamp(s * 1.65, 0.46, 0.84), clamp(l * 0.76, 0.34, 0.44)));
+    return { block, deep, ink: inkFor(block), muted, mutedInk: inkFor(muted), print };
 }
 
 function readPixels(img, doc) {

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IGS 隐藏模式状态栏 · 全样式预览</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="concept-d.css">
+<link rel="stylesheet" href="poster-cover.css">
+<link rel="stylesheet" href="poster-vogue.css">
+<link rel="stylesheet" href="poster-jp.css">
+<link rel="stylesheet" href="poster-ginza.css">
+<link rel="stylesheet" href="poster-literary.css">
+<style>
+  .pg-bars { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-bottom: 22px; }
+  .pg-bars .pg-ctl { margin-bottom: 0; align-items: center; }
+  .pg-label { font-size: 11px; color: var(--SmartThemeEmColor); margin-right: 4px; }
+</style>
+</head>
+<body>
+  <header class="pg-head">
+    <h1>IGS 状态栏 · 东京时尚刊 / 欧美潮流 / 日系特别展 / 中式文艺 / 素笺装帧</h1>
+    <p>顶部可随时切换 5 套已接入 IGS 隐藏模式的样式与 5 套酒馆 SmartTheme 皮肤；所有海报均支持随 CG 实时取色换主色。</p>
+  </header>
+  <div class="pg-bars">
+    <nav class="pg-ctl" id="styles"></nav>
+    <nav class="pg-ctl" id="skins"></nav>
+  </div>
+  <main id="board"></main>
+
+  <script src="skins.js"></script>
+  <script src="data.js"></script>
+  <script src="avatars.local.js" onerror="void 0"></script>
+  <script src="shell.js"></script>
+  <script src="concept-d-art.js"></script>
+  <script src="concept-d-icons.js"></script>
+  <script src="concept-d.js"></script>
+  <script>window.IGSConceptFloral = window.IGSConcept;</script>
+  <script src="poster-cover.js"></script>
+  <script src="poster-vogue.js"></script>
+  <script src="poster-jp.js"></script>
+  <script src="poster-ginza.js"></script>
+  <script src="poster-literary.js"></script>
+  <script>
+    (function () {
+      const LIST = [
+        { id: 'literary', name: '日系温柔文艺（无边框）', concept: window.IGSConceptPosterLiterary },
+        { id: 'ginza', name: '东京时尚刊（GINZA）', concept: window.IGSConceptPosterGinza },
+        { id: 'vogue', name: '欧美潮流杂志', concept: window.IGSConceptPosterVogue },
+        { id: 'jp', name: '日系特别展', concept: window.IGSConceptPosterJp },
+        { id: 'cn', name: '中式文艺海报', concept: window.IGSConceptPosterCover },
+        { id: 'floral', name: '素笺装帧（原版）', concept: window.IGSConceptFloral },
+      ];
+      const bar = document.getElementById('styles');
+      const board = document.getElementById('board');
+      const q = new URLSearchParams(location.search);
+      const initStyle = LIST.find((x) => x.id === q.get('style')) || LIST[0];
+      const initSkin = q.get('skin');
+
+      function mountStyle(item) {
+        board.innerHTML = '';
+        for (const expanded of [false, true]) {
+          const row = document.createElement('div');
+          row.className = 'pg-row';
+          for (const w of [360, 760]) {
+            const box = document.createElement('div');
+            box.dataset.w = w;
+            box.innerHTML = `<p class="pg-cap">${w}px　${expanded ? '展开' : '收起'}　·　${item.name}</p>
+              <div class="mes"><p class="mes-name">叙述者</p>
+              <p class="mes-text">雨停在檐角。她把伞收起，没有看你，只说了一句「明天还来吗」。</p>
+              <div class="igs-sb" data-expanded="${expanded}"></div></div>`;
+            const root = box.querySelector('.igs-sb');
+            const draw = (anim) => {
+              root.classList.toggle('is-anim', !!anim);
+              item.concept.render(root, window.IGSData, { expanded: root.dataset.expanded === 'true', w });
+            };
+            root.addEventListener('click', (e) => {
+              if (!e.target.closest('[data-sb-toggle]')) return;
+              root.dataset.expanded = root.dataset.expanded === 'true' ? 'false' : 'true';
+              draw(true);
+            });
+            draw(true);
+            row.appendChild(box);
+          }
+          board.appendChild(row);
+        }
+      }
+
+      bar.innerHTML = '<span class="pg-label">样式</span>' + LIST.map((it) =>
+        `<button type="button" class="sw" aria-pressed="${it === initStyle}" data-st="${it.id}">${it.name}</button>`
+      ).join('');
+      bar.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-st]');
+        if (!b) return;
+        const found = LIST.find((x) => x.id === b.dataset.st);
+        if (!found) return;
+        bar.querySelectorAll('[data-st]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+        mountStyle(found);
+      });
+
+      const skinsEl = document.getElementById('skins');
+      window.IGSSkins.mountSkinSwitch(skinsEl, document.documentElement);
+      if (initSkin && window.IGSSkins.SKINS[initSkin]) {
+        window.IGSSkins.applySkin(document.documentElement, initSkin);
+        skinsEl.querySelectorAll('[data-skin]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.skin === initSkin));
+      }
+      mountStyle(initStyle);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,505 @@
+/* 日系温柔文艺 · 无边框电影海报状态栏
+   - 延续 IGS 日系温柔文艺开场白美学：100% 满出血无边框、零内框线、零按钮底块/描边、零毛玻璃。
+   - 默认深邃柔暗雾氛围，画面主体 75%+ 清透无遮挡；所有文字与交互入口用三层渐进虚化柔影自然浮托。
+   - 主色圆点、增量微光、发丝比例线与右下小方印随当前 CG / 立绘实时像素取色柔和切换。 */
+.plit-root {
+  --plit-mincho: "Huiwen Mincho", "Yu Mincho", "Hiragino Mincho ProN", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --plit-en: "Cormorant Garamond", "Baskerville", "Garamond", Georgia, serif;
+  --plit-ease: cubic-bezier(.22, .74, .22, 1);
+  --plit-ink: #faf8f4;
+  --plit-ink-2: rgba(250, 248, 244, .88);
+  --plit-ink-3: rgba(250, 248, 244, .6);
+  --plit-rule: rgba(250, 248, 244, .24);
+  --plit-accent: #e5b89b;
+  --plit-seal: #7f574e;
+  --plit-deep: #101216;
+  --plit-sh-title: 0 2px 18px rgba(8, 10, 14, .56), 0 0 28px rgba(8, 10, 14, .28);
+  --plit-sh-btn: 0 1px 4px rgba(6, 8, 12, .76), 0 3px 14px rgba(6, 8, 12, .64), 0 0 26px rgba(6, 8, 12, .54);
+  --plit-sh-pri: 0 1px 5px rgba(6, 8, 12, .82), 0 4px 18px rgba(6, 8, 12, .68), 0 0 24px color-mix(in srgb, var(--plit-accent) 32%, rgba(6, 8, 12, .52));
+  --plit-sh-soft: 0 1px 12px rgba(6, 8, 12, .58), 0 0 20px rgba(6, 8, 12, .28);
+  margin-top: 14px;
+  padding: 4px 12px 10px;
+  position: relative;
+}
+.plit-root * { box-sizing: border-box; }
+
+/* ============== 折叠态：无边框日系电影剧照细条（整条可点展开） ============== */
+.plit-strip {
+  position: relative; width: 100%; height: 90px; overflow: hidden; border-radius: 3px;
+  background: radial-gradient(ellipse 84% 76% at 46% 36%, #242830 0%, #101216 86%);
+  color: var(--plit-ink);
+  isolation: isolate;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+}
+.plit-strip-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.plit-strip-img {
+  position: absolute; inset: 0; display: block;
+  background-size: cover; background-position: 50% 22%; background-repeat: no-repeat;
+  opacity: 0; transition: opacity .75s ease, filter .6s ease;
+}
+.plit-strip-img.is-active { opacity: 1; }
+.plit-strip-img.is-sprite { background-size: auto 235%; background-position: 56% 10%; }
+.plit-strip.is-neg .plit-strip-img { filter: saturate(.24) brightness(.88); }
+.plit-strip-ph {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-family: var(--plit-mincho); font-size: 60px; color: rgba(250, 248, 244, .08); user-select: none;
+}
+
+/* 折叠态极轻双侧柔暗雾，中央画面自然透亮，零内框线 */
+.plit-strip-veil {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--plit-deep) 76%, transparent) 0%,
+    color-mix(in srgb, var(--plit-deep) 24%, transparent) 44%,
+    color-mix(in srgb, var(--plit-deep) 20%, transparent) 58%,
+    color-mix(in srgb, var(--plit-deep) 72%, transparent) 100%
+  );
+}
+
+.plit-strip-hit {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  position: relative; z-index: 3;
+  width: 100%; height: 100%;
+  padding: 12px 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.plit-strip-left {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0;
+}
+.plit-strip-brand {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 0;
+  text-shadow: var(--plit-sh-soft);
+}
+.plit-dot {
+  width: 5px; height: 5px; border-radius: 50%; flex: none;
+  background: var(--plit-accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--plit-accent) 62%, transparent);
+}
+.plit-strip.is-neg .plit-dot,
+.plit-poster.is-neg .plit-dot {
+  background: rgba(250, 248, 244, .56);
+  box-shadow: none;
+}
+.plit-brand-en {
+  font-family: var(--plit-en); font-size: 10px; font-weight: 500;
+  letter-spacing: .24em; color: var(--plit-ink-2); flex: none;
+}
+.plit-brand-rule {
+  width: 14px; height: 1px; background: var(--plit-rule); flex: none;
+}
+.plit-brand-sub {
+  font-family: var(--plit-mincho); font-size: 10px; letter-spacing: .16em;
+  color: var(--plit-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.plit-strip-main {
+  display: flex; align-items: baseline; gap: 10px; min-width: 0;
+}
+.plit-strip-name {
+  font-family: var(--plit-mincho); font-size: 21px; font-weight: 400; letter-spacing: .18em;
+  color: var(--plit-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: var(--plit-sh-pri);
+}
+.plit-strip-stage {
+  font-family: var(--plit-mincho); font-size: 11px; letter-spacing: .16em;
+  color: var(--plit-ink-2); white-space: nowrap; flex: none;
+  text-shadow: var(--plit-sh-soft);
+}
+.plit-strip-others {
+  display: flex; align-items: baseline; gap: 12px;
+  font-family: var(--plit-mincho); font-size: 10.5px; letter-spacing: .08em;
+  color: var(--plit-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: var(--plit-sh-soft);
+}
+.plit-strip-onum {
+  font-family: var(--plit-en); font-size: 11px; margin-left: 3px;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+
+.plit-strip-right {
+  display: inline-flex; align-items: center; gap: 14px; flex: none;
+}
+.plit-strip-score {
+  display: inline-flex; align-items: flex-start; white-space: nowrap;
+  text-shadow: var(--plit-sh-pri);
+}
+.plit-strip-num {
+  font-family: var(--plit-en); font-size: 36px; line-height: .82; color: var(--plit-ink);
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+.plit-strip.is-neg .plit-strip-num { color: var(--plit-ink-2); }
+.plit-strip-delta {
+  font-family: var(--plit-en); font-size: 12px; font-style: italic;
+  margin-left: 3px; margin-top: 2px; color: var(--plit-accent);
+}
+.plit-strip-delta.is-down { color: var(--plit-ink-3); }
+
+.plit-seal {
+  display: inline-grid; place-items: center; flex: none;
+  width: 19px; height: 19px; border-radius: 2px;
+  background: var(--plit-seal); color: #faf8f4;
+  font-family: var(--plit-mincho); font-size: 10px; line-height: 1;
+  opacity: .9; text-shadow: none;
+}
+.plit-strip.is-neg .plit-seal,
+.plit-poster.is-neg .plit-seal {
+  background: rgba(250, 248, 244, .18); color: var(--plit-ink-2);
+}
+
+.plit-strip-more {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: var(--plit-mincho); font-size: 11.5px; letter-spacing: .16em;
+  color: var(--plit-ink-2); text-shadow: var(--plit-sh-btn);
+  transition: color .22s ease, transform .22s ease;
+}
+.plit-strip-arrow {
+  font-family: var(--plit-en); font-size: 14px; color: var(--plit-accent);
+  transition: transform .24s var(--plit-ease);
+}
+.plit-strip-hit:hover .plit-strip-more { color: var(--plit-ink); }
+.plit-strip-hit:hover .plit-strip-arrow { transform: translateX(3px); }
+
+.plit-root[data-wide="false"] .plit-strip { height: 82px; }
+.plit-root[data-wide="false"] .plit-strip-hit { padding: 10px 14px; gap: 8px; }
+.plit-root[data-wide="false"] .plit-strip-name { font-size: 18px; letter-spacing: .12em; }
+.plit-root[data-wide="false"] .plit-strip-stage { font-size: 10.5px; letter-spacing: .1em; }
+.plit-root[data-wide="false"] .plit-strip-others { display: none; }
+.plit-root[data-wide="false"] .plit-strip-right { gap: 10px; }
+.plit-root[data-wide="false"] .plit-strip-num { font-size: 29px; }
+.plit-root[data-wide="false"] .plit-strip .plit-seal { display: none; }
+.plit-root[data-wide="false"] .plit-strip-more { font-size: 11px; letter-spacing: .1em; }
+
+/* ============== 展开态：100% 无边框满出血日系温柔文艺电影海报 ============== */
+.plit-poster {
+  position: relative; width: 100%; overflow: hidden; border-radius: 3px;
+  height: 412px;
+  background: radial-gradient(ellipse 84% 72% at 44% 36%, #242830 0%, #14171c 62%, #0c0e12 100%);
+  color: var(--plit-ink);
+  isolation: isolate;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .32);
+  animation: plit-in .55s var(--plit-ease) both;
+}
+.plit-root[data-wide="false"] .plit-poster { height: 472px; }
+.plit-root:not(.is-anim) .plit-poster { animation: none; }
+@keyframes plit-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* 满出血画布 */
+.plit-canvas { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.plit-cover-img {
+  position: absolute; inset: 0; display: block;
+  background-size: cover; background-position: 50% 20%; background-repeat: no-repeat;
+  opacity: 0; transform: scale(1.024);
+  transition: opacity .95s var(--plit-ease), transform 8s linear, filter .6s ease;
+}
+.plit-cover-img.is-active { opacity: 1; transform: scale(1); }
+.plit-cover-img.is-sprite { background-size: auto 136%; background-position: 40% 6%; }
+.plit-root[data-wide="false"] .plit-cover-img.is-sprite { background-size: auto 148%; background-position: 50% 8%; }
+.plit-poster.is-neg .plit-cover-img { filter: saturate(.22) contrast(1.03) brightness(.9); }
+
+.plit-empty-art {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(ellipse 78% 68% at 44% 38%, #262b33, #111419 84%);
+}
+.plit-empty-glyph {
+  font-family: var(--plit-mincho); font-size: 132px; line-height: 1;
+  color: rgba(250, 248, 244, .08); user-select: none; transform: translate(-8%, -6%);
+}
+
+/* 空气感广域柔暗雾（绝不使用 backdrop-filter，人物主体 80%+ 清透） */
+.plit-veil-side {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 38% 78% at 94% 30%,
+      color-mix(in srgb, var(--plit-deep) 56%, transparent) 0%,
+      color-mix(in srgb, var(--plit-deep) 22%, transparent) 52%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 46% 28% at 12% 4%,
+      color-mix(in srgb, var(--plit-deep) 46%, transparent) 0%,
+      color-mix(in srgb, var(--plit-deep) 16%, transparent) 55%,
+      transparent 100%
+    );
+}
+.plit-veil-bot {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--plit-deep) 80%, transparent) 0%,
+    color-mix(in srgb, var(--plit-deep) 48%, transparent) 22%,
+    color-mix(in srgb, var(--plit-deep) 14%, transparent) 40%,
+    transparent 56%
+  );
+}
+
+/* —— 顶栏：左上 IGS 轻落款 + 右上极简剧照切换与无框收起 —— */
+.plit-top {
+  position: absolute; top: 18px; left: 22px; right: 18px; z-index: 4;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.plit-brand {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  pointer-events: none; text-shadow: var(--plit-sh-soft);
+}
+.plit-brand-pro {
+  font-family: var(--plit-en); font-style: italic; font-size: 11px;
+  letter-spacing: .14em; color: var(--plit-ink-3); white-space: nowrap;
+}
+.plit-top-right {
+  display: inline-flex; align-items: center; gap: 10px; flex: none;
+}
+.plit-cg-nav {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: var(--plit-en); font-size: 11px; font-style: italic;
+  letter-spacing: .1em; color: var(--plit-ink-2);
+  text-shadow: var(--plit-sh-btn);
+}
+.plit-cg-btn {
+  all: unset; cursor: pointer; display: inline-grid; place-items: center;
+  width: 24px; height: 24px;
+  font-style: normal; font-size: 16px; color: var(--plit-ink-2);
+  text-shadow: var(--plit-sh-btn);
+  transition: color .2s ease, transform .2s ease;
+}
+.plit-cg-btn:hover, .plit-cg-btn:focus-visible { color: var(--plit-ink); transform: scale(1.16); }
+
+.plit-close {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 2px;
+  font-family: var(--plit-mincho); font-size: 12px; letter-spacing: .16em;
+  color: var(--plit-ink-2); text-shadow: var(--plit-sh-btn);
+  transition: color .22s ease, transform .22s ease;
+}
+.plit-close:hover, .plit-close:focus-visible { color: var(--plit-ink); transform: translateY(-1px); }
+
+/* —— 右侧不对称竖排标题舞台（大岛依提亚式留白） —— */
+.plit-title-stage {
+  position: absolute; top: 62px; right: 28px; z-index: 3;
+  display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 11px;
+  max-height: 220px; pointer-events: none;
+}
+.plit-v-meta {
+  writing-mode: vertical-rl; text-orientation: mixed;
+  display: flex; align-items: center; gap: 9px; padding-top: 3px;
+  color: var(--plit-ink-2); text-shadow: var(--plit-sh-soft);
+}
+.plit-v-dot {
+  width: 4px; height: 4px; border-radius: 50%; background: var(--plit-accent); flex: none;
+}
+.plit-poster.is-neg .plit-v-dot { background: rgba(250, 248, 244, .5); }
+.plit-v-stage {
+  font-family: var(--plit-mincho); font-size: 11px; font-weight: 400;
+  letter-spacing: .26em; white-space: nowrap;
+}
+.plit-v-line { width: 1px; height: 20px; background: var(--plit-rule); flex: none; }
+.plit-v-sub {
+  font-family: var(--plit-mincho); font-size: 10px; font-style: normal;
+  letter-spacing: .22em; color: var(--plit-ink-3); white-space: nowrap;
+}
+.plit-name {
+  margin: 0;
+  writing-mode: vertical-rl; text-orientation: upright; text-wrap: balance;
+  font-family: var(--plit-mincho); font-size: 32px; font-weight: 400;
+  letter-spacing: .24em; line-height: 1.4; color: var(--plit-ink);
+  max-height: 215px;
+  text-shadow: var(--plit-sh-title);
+}
+
+/* —— 底部空气演职员区：零框纯汉字 + 三层虚化柔影 —— */
+.plit-dock {
+  position: absolute; left: 22px; right: 22px; bottom: 18px; z-index: 4;
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+/* 第一行：好感核心数值 + 极细发丝比例线 | 纯汉字无框角色切换目录 */
+.plit-row-main {
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px 18px;
+}
+.plit-favor-cluster {
+  display: inline-flex; align-items: flex-end; gap: 12px;
+}
+.plit-score {
+  display: inline-flex; align-items: flex-start; white-space: nowrap;
+  text-shadow: var(--plit-sh-pri);
+}
+.plit-score-num {
+  font-family: var(--plit-en); font-size: 40px; font-weight: 400; line-height: .8;
+  color: var(--plit-ink); font-variant-numeric: oldstyle-nums proportional-nums;
+}
+.plit-poster.is-neg .plit-score-num { color: var(--plit-ink-2); }
+.plit-delta {
+  font-family: var(--plit-en); font-size: 13px; font-style: italic;
+  margin-left: 3px; margin-top: 2px; line-height: 1; color: var(--plit-accent);
+}
+.plit-delta.is-down { color: var(--plit-ink-3); }
+
+/* 极细 1px 空气感比例丝线（非塑料进度条） */
+.plit-hair-wrap {
+  display: flex; flex-direction: column; gap: 5px; padding-bottom: 4px; width: 96px;
+}
+.plit-hair-label {
+  font-family: var(--plit-mincho); font-size: 10px; letter-spacing: .16em;
+  color: var(--plit-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: var(--plit-sh-soft);
+}
+.plit-hair-track { position: relative; height: 7px; display: flex; align-items: center; }
+.plit-hair-base { position: absolute; left: 0; right: 0; height: 1px; background: rgba(250, 248, 244, .24); }
+.plit-hair-fill {
+  position: absolute; left: 0; height: 1px; background: var(--plit-ink);
+  transition: width .55s var(--plit-ease);
+}
+.plit-poster.is-neg .plit-hair-fill { background: var(--plit-ink-3); }
+.plit-hair-shift { position: absolute; height: 1.5px; background: var(--plit-accent); }
+.plit-hair-pip {
+  position: absolute; width: 5px; height: 5px; border-radius: 50%;
+  transform: translateX(-50%); background: var(--plit-ink);
+  transition: left .55s var(--plit-ease);
+}
+.plit-hair-pip.is-hot {
+  background: var(--plit-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--plit-accent) 72%, transparent);
+}
+.plit-poster.is-neg .plit-hair-pip.is-hot { background: var(--plit-ink-2); box-shadow: none; }
+
+/* 纯汉字无框角色切换目录（与开场白完全一致：零底块、零框、三层虚化柔影，激活带同源小圆点） */
+.plit-cast-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px;
+}
+.plit-cast-btn {
+  all: unset; cursor: pointer; position: relative;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 2px;
+  font-family: var(--plit-mincho); font-size: 13.5px; letter-spacing: .14em;
+  color: var(--plit-ink-2); text-shadow: var(--plit-sh-btn);
+  transition: color .22s ease, transform .22s ease, letter-spacing .22s ease;
+}
+.plit-cast-btn::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: var(--plit-accent); transform: scaleX(0); transform-origin: 0 50%;
+  opacity: .88; transition: transform .26s var(--plit-ease);
+}
+.plit-cast-btn:hover, .plit-cast-btn:focus-visible {
+  color: var(--plit-ink); transform: translateY(-1px);
+}
+.plit-cast-btn:hover::after, .plit-cast-btn:focus-visible::after { transform: scaleX(1); }
+.plit-cast-btn.is-active {
+  color: var(--plit-ink); font-size: 14.5px; letter-spacing: .16em;
+  text-shadow: var(--plit-sh-pri);
+}
+.plit-cast-dot {
+  width: 5px; height: 5px; border-radius: 50%; flex: none;
+  background: var(--plit-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--plit-accent) 68%, transparent);
+}
+.plit-cast-btn.is-neg .plit-cast-dot { background: rgba(250, 248, 244, .58); box-shadow: none; }
+.plit-cast-num {
+  font-family: var(--plit-en); font-size: 12.5px; opacity: .82;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+
+/* 第二行：电影演职员表式数值行 + 右下温柔落款小印 */
+.plit-credits {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px 18px;
+}
+.plit-stats-line {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px;
+}
+.plit-dims, .plit-hero-list {
+  display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px;
+}
+.plit-sep-dot {
+  width: 3px; height: 3px; border-radius: 50%; background: var(--plit-rule);
+  align-self: center; flex: none;
+}
+.plit-item {
+  display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap;
+  text-shadow: var(--plit-sh-btn);
+}
+.plit-item-k {
+  font-family: var(--plit-mincho); font-size: 12px; letter-spacing: .12em;
+  color: var(--plit-ink-3);
+}
+.plit-item-v {
+  font-family: var(--plit-en); font-size: 13.5px; color: var(--plit-ink);
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+.plit-unit {
+  font-family: var(--plit-mincho); font-size: 11px; margin-left: 1px;
+  color: var(--plit-ink-2);
+}
+.plit-item.is-warn .plit-item-v { color: var(--plit-accent); }
+.plit-item-d {
+  font-family: var(--plit-en); font-size: 11px; font-style: italic;
+  margin-left: 2px; color: var(--plit-accent);
+}
+.plit-item-d.is-down { color: var(--plit-ink-3); }
+
+.plit-colophon {
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+  pointer-events: none; text-shadow: var(--plit-sh-soft);
+}
+.plit-cap-text {
+  font-family: var(--plit-en); font-style: italic; font-size: 11px;
+  letter-spacing: .12em; color: var(--plit-ink-3);
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ============== 手机窄屏（360px）：上中部 65%+ 完整透亮留给画面，下部温柔居中收束 ============== */
+.plit-root[data-wide="false"] .plit-veil-side {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--plit-deep) 44%, transparent) 0%, transparent 18%);
+}
+.plit-root[data-wide="false"] .plit-veil-bot {
+  background: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--plit-deep) 88%, transparent) 0%,
+    color-mix(in srgb, var(--plit-deep) 60%, transparent) 30%,
+    color-mix(in srgb, var(--plit-deep) 18%, transparent) 48%,
+    transparent 62%
+  );
+}
+.plit-root[data-wide="false"] .plit-top { top: 14px; left: 16px; right: 14px; }
+.plit-root[data-wide="false"] .plit-brand-pro { display: none; }
+
+/* 手机端角色名移至下部柔暗雾中上方横排，不遮挡人物面部 */
+.plit-root[data-wide="false"] .plit-title-stage {
+  top: auto; right: 16px; left: 16px; bottom: 162px;
+  max-height: none; flex-direction: column; align-items: center; text-align: center; gap: 5px;
+}
+.plit-root[data-wide="false"] .plit-v-meta {
+  writing-mode: horizontal-tb; justify-content: center; padding-top: 0; gap: 7px;
+}
+.plit-root[data-wide="false"] .plit-v-line { width: 14px; height: 1px; }
+.plit-root[data-wide="false"] .plit-v-stage,
+.plit-root[data-wide="false"] .plit-v-sub { font-size: 10.5px; letter-spacing: .2em; }
+.plit-root[data-wide="false"] .plit-name {
+  writing-mode: horizontal-tb; text-orientation: mixed; max-height: none;
+  font-size: 26px; letter-spacing: .24em; padding-left: .24em; line-height: 1.2;
+}
+
+.plit-root[data-wide="false"] .plit-dock {
+  left: 16px; right: 16px; bottom: 14px; gap: 10px; align-items: center;
+}
+.plit-root[data-wide="false"] .plit-row-main {
+  width: 100%; flex-direction: column; align-items: center; gap: 8px;
+}
+.plit-root[data-wide="false"] .plit-favor-cluster { align-items: flex-end; gap: 10px; }
+.plit-root[data-wide="false"] .plit-score-num { font-size: 32px; }
+.plit-root[data-wide="false"] .plit-hair-wrap { width: 82px; padding-bottom: 3px; }
+.plit-root[data-wide="false"] .plit-cast-bar { justify-content: center; gap: 4px 16px; }
+.plit-root[data-wide="false"] .plit-cast-btn { font-size: 13px; padding: 4px 2px; }
+.plit-root[data-wide="false"] .plit-credits {
+  width: 100%; justify-content: center; gap: 6px 12px;
+}
+.plit-root[data-wide="false"] .plit-stats-line { justify-content: center; gap: 5px 12px; }
+.plit-root[data-wide="false"] .plit-dims,
+.plit-root[data-wide="false"] .plit-hero-list { justify-content: center; gap: 4px 12px; }
+.plit-root[data-wide="false"] .plit-sep-dot { display: none; }
+.plit-root[data-wide="false"] .plit-colophon { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plit-root *, .plit-cover-img { animation: none !important; transition: none !important; transform: none !important; }
+}

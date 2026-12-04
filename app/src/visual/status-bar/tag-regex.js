@@ -3,16 +3,23 @@
 // 只作用于显示层，不影响发给模型的提示词；含引号或尖括号的标签不匹配（避免弄坏 data 属性），保持原样显示。
 // 只处理最近 5 层（深度 0 到 4），更早的楼保持原文，减轻渲染负担。
 import { getTavernHelper } from '../../host/tavern-helper-adapter.js';
-import { STATUS_BAR_CSS, STATUS_BAR_SCRIPTS } from './assets.js';
+import { getStatusBarStyle, normalizeStatusBarStyle } from '../../media/popup-bridge-unlock.js';
+import { STATUS_BAR_STYLES } from './assets.js';
 
 export const STATUS_BAR_REGEX_ID = 'igs-status-bar-tags';
 export const STATUS_BAR_FIND = String.raw`/(?:[\[［]igs-stat[:：][^\]］\n"'<>&]+[\]］][ \t]*\n?)+/gi`;
 
-export const STATUS_BAR_REPLACE = '\n```html\n<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}'
-    + `${STATUS_BAR_CSS}</style></head><body><div data-w="1"><div id="igs-sb-root" class="igs-sb" data-p="{{match}}"></div></div>`
-    + `<script>${STATUS_BAR_SCRIPTS.join('\n;\n')}</script></body></html>\n\`\`\`\n`;
+export function buildStatusBarReplace(style = 'floral') {
+    const id = normalizeStatusBarStyle(style);
+    const pack = STATUS_BAR_STYLES[id] || STATUS_BAR_STYLES.floral;
+    return '\n```html\n<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}'
+        + `${pack.css}</style></head><body><div data-w="1"><div id="igs-sb-root" class="igs-sb" data-sb-style="${id}" data-p="{{match}}"></div></div>`
+        + `<script>${pack.scripts.join('\n;\n')}</script></body></html>\n\`\`\`\n`;
+}
 
-export function statusBarRegex() {
+export const STATUS_BAR_REPLACE = buildStatusBarReplace('floral');
+
+export function statusBarRegex(style = 'floral') {
     return {
         id: STATUS_BAR_REGEX_ID,
         script_name: 'IGS 数值状态栏',
@@ -20,7 +27,7 @@ export function statusBarRegex() {
         run_on_edit: true,
         scope: 'global',
         find_regex: STATUS_BAR_FIND,
-        replace_string: STATUS_BAR_REPLACE,
+        replace_string: buildStatusBarReplace(style),
         source: { user_input: false, ai_output: true, slash_command: false, world_info: false },
         destination: { display: true, prompt: false },
         min_depth: 0,
@@ -28,8 +35,8 @@ export function statusBarRegex() {
     };
 }
 
-// 让酒馆里的正则与开关一致：on 时写入（一致则不写），off 时移除；其它全局正则原样保留。
-export async function syncStatusBarRegex(on, host = globalThis) {
+// 让酒馆里的正则与开关、样式一致：on 时写入（一致则不写），off 时移除；其它全局正则原样保留。
+export async function syncStatusBarRegex(on, host = globalThis, options = {}) {
     const helper = getTavernHelper(host);
     if (!helper || typeof helper.getTavernRegexes !== 'function' || typeof helper.replaceTavernRegexes !== 'function') {
         return { ok: false, reason: 'regex-api-missing' };
@@ -40,14 +47,15 @@ export async function syncStatusBarRegex(on, host = globalThis) {
     } catch {
         return { ok: false, reason: 'regex-read-failed' };
     }
+    const style = options && options.style ? normalizeStatusBarStyle(options.style) : getStatusBarStyle(host);
     const current = existing.find((item) => item && item.id === STATUS_BAR_REGEX_ID);
-    const wanted = statusBarRegex();
-    if (on ? current && JSON.stringify(current) === JSON.stringify(wanted) : !current) return { ok: true, changed: false };
+    const wanted = statusBarRegex(style);
+    if (on ? current && JSON.stringify(current) === JSON.stringify(wanted) : !current) return { ok: true, changed: false, style };
     const others = existing.filter((item) => item && item.id !== STATUS_BAR_REGEX_ID);
     try {
         await helper.replaceTavernRegexes(on ? [...others, wanted] : others, { scope: 'global' });
     } catch {
         return { ok: false, reason: 'regex-write-failed' };
     }
-    return { ok: true, changed: true };
+    return { ok: true, changed: true, style };
 }

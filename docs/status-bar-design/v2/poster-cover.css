@@ -1,0 +1,378 @@
+/* 重图文艺大海报状态栏（日系文艺电影海报 / 满版重图独立画刊封面）
+   - 收起态：轻盈融入酒馆 SmartTheme 底色，仅一枚微缩相纸画幅与素雅人名数字。
+   - 展开态：100% 满版全图铺底（CG / 角色卡封面 / 大半身立绘），画面留白处落竖排纤细宋体名与朱砂小印，
+             底缘借极轻电影暗雾排演职员字幕式数值（无分栏、无卡片、无粗块、无塑料进度条）。 */
+.pcv-root {
+  --pcv-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  --pcv-num: Georgia, "Baskerville", "Times New Roman", serif;
+  --pcv-hair: color-mix(in srgb, var(--sb-fg) 14%, var(--sb-bg));
+  --pcv-hair-2: color-mix(in srgb, var(--sb-fg) 26%, var(--sb-bg));
+  --pcv-ease: cubic-bezier(.22, .74, .22, 1);
+  /* 满版电影海报上的暖象牙墨色（在任意明暗 CG / 剧照上稳定清晰） */
+  --pcv-ink: #f6f2e9;
+  --pcv-ink-2: rgba(246, 242, 233, .76);
+  --pcv-ink-3: rgba(246, 242, 233, .52);
+  --pcv-rule: rgba(246, 242, 233, .22);
+  --pcv-accent: #e9c48c;
+  --pcv-seal: #c95a49;
+  margin-top: 14px;
+  padding: 4px 12px 10px;
+  position: relative;
+}
+.pcv-root * { box-sizing: border-box; }
+
+/* ============== 折叠态：偏细长中式文艺电影票根小海报（点开展开更多） ============== */
+.pcv-strip {
+  position: relative; width: 100%; height: 90px; overflow: hidden; border-radius: 3px;
+  background: radial-gradient(ellipse 84% 72% at 44% 36%, #2b3038 0%, #14171d 82%);
+  color: var(--pcv-ink);
+  isolation: isolate;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .24);
+}
+.pcv-strip-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.pcv-strip-img {
+  position: absolute; inset: 0; display: block;
+  background-size: cover; background-position: 50% 24%; background-repeat: no-repeat;
+  opacity: 0; transition: opacity .75s ease;
+}
+.pcv-strip-img.is-active { opacity: 1; }
+.pcv-strip-img.is-sprite { background-size: auto 230%; background-position: 60% 10%; }
+.pcv-strip.is-neg .pcv-strip-img { filter: saturate(.28) brightness(.9); }
+.pcv-strip-ph {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-family: var(--sb-ff-glyph); font-size: 62px; color: rgba(246, 242, 233, .08); user-select: none;
+}
+.pcv-strip-scrim {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(10, 11, 15, .84) 0%, rgba(10, 11, 15, .42) 48%, rgba(10, 11, 15, .76) 100%);
+}
+.pcv-strip-rule {
+  position: absolute; inset: 6px; z-index: 2; pointer-events: none;
+  border: 1px solid rgba(246, 242, 233, .14);
+}
+.pcv-strip-hit {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  position: relative; z-index: 3;
+  width: 100%; height: 100%;
+  padding: 12px 18px;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, .62);
+}
+.pcv-strip-left {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0;
+}
+.pcv-strip-top {
+  font-family: var(--pcv-num); font-size: 9.5px; font-style: italic; letter-spacing: .14em;
+  color: var(--pcv-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pcv-strip-main {
+  display: flex; align-items: baseline; gap: 10px; min-width: 0;
+}
+.pcv-strip-name {
+  font-family: var(--pcv-serif); font-size: 21px; letter-spacing: .16em; color: var(--pcv-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pcv-strip-stage {
+  font-family: var(--pcv-serif); font-size: 11px; letter-spacing: .14em; color: var(--pcv-ink-2);
+  white-space: nowrap; flex: none;
+}
+.pcv-strip-others {
+  display: flex; align-items: baseline; gap: 10px;
+  font-family: var(--pcv-serif); font-size: 10.5px; color: var(--pcv-ink-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pcv-strip-onum { font-family: var(--pcv-num); font-size: 10.5px; margin-left: 3px; }
+.pcv-strip-right {
+  display: inline-flex; align-items: center; gap: 12px; flex: none;
+}
+.pcv-strip-score { display: inline-flex; align-items: flex-start; white-space: nowrap; }
+.pcv-strip-num {
+  font-family: var(--pcv-num); font-size: 34px; line-height: .84; color: var(--pcv-ink);
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+.pcv-strip.is-neg .pcv-strip-num { color: var(--pcv-ink-2); }
+.pcv-strip-delta {
+  font-family: var(--pcv-num); font-size: 11.5px; font-style: italic;
+  margin-left: 3px; margin-top: 2px; color: var(--pcv-accent);
+}
+.pcv-strip-delta.is-down { color: var(--pcv-ink-2); }
+.pcv-strip-seal {
+  display: inline-grid; place-items: center; flex: none;
+  width: 19px; height: 19px; border-radius: 2px;
+  background: var(--pcv-seal); color: #f8f2ea;
+  font-family: var(--sb-ff-glyph); font-size: 11px; line-height: 1;
+  text-shadow: none;
+}
+.pcv-strip.is-neg .pcv-strip-seal { background: rgba(246, 242, 233, .2); border: 1px solid rgba(246, 242, 233, .4); }
+.pcv-strip-more {
+  font-family: var(--pcv-serif); font-size: 10.5px; letter-spacing: .16em;
+  color: var(--pcv-ink-2); transition: color .2s ease;
+}
+.pcv-strip-hit:hover .pcv-strip-more { color: var(--pcv-ink); }
+
+.pcv-root[data-wide="false"] .pcv-strip { height: 82px; }
+.pcv-root[data-wide="false"] .pcv-strip-hit { padding: 10px 14px; gap: 10px; }
+.pcv-root[data-wide="false"] .pcv-strip-name { font-size: 18px; letter-spacing: .1em; }
+.pcv-root[data-wide="false"] .pcv-strip-others { display: none; }
+.pcv-root[data-wide="false"] .pcv-strip-num { font-size: 28px; }
+.pcv-root[data-wide="false"] .pcv-strip-more { font-size: 9.5px; }
+
+/* ============== 展开态：满版全图文艺大海报 ============== */
+.pcv-poster {
+  position: relative; width: 100%; overflow: hidden; border-radius: 3px;
+  height: 416px;
+  background: radial-gradient(ellipse 84% 72% at 44% 36%, #2b3038 0%, #171a20 62%, #0e1014 100%);
+  color: var(--pcv-ink);
+  isolation: isolate;
+  animation: pcv-in .55s var(--pcv-ease) both;
+}
+.pcv-root[data-wide="false"] .pcv-poster { height: 460px; }
+.pcv-root:not(.is-anim) .pcv-poster { animation: none; }
+@keyframes pcv-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* 满版全图画布（整张海报 100% 是画） */
+.pcv-canvas { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.pcv-cover-img {
+  position: absolute; inset: 0; display: block;
+  background-size: cover; background-position: 50% 24%; background-repeat: no-repeat;
+  opacity: 0; transform: scale(1.028);
+  transition: opacity .95s var(--pcv-ease), transform 8s linear, filter .6s ease;
+}
+.pcv-cover-img.is-active { opacity: 1; transform: scale(1); }
+/* 透明立绘在满幅海报里作电影人像特写构图，略偏左留出右侧竖排题字空气 */
+.pcv-cover-img.is-sprite { background-size: auto 138%; background-position: 34% 6%; }
+.pcv-root[data-wide="false"] .pcv-cover-img.is-sprite { background-size: auto 152%; background-position: 36% 8%; }
+.pcv-poster.is-neg .pcv-cover-img { filter: saturate(.28) contrast(1.04) brightness(.92); }
+
+/* 无图时：胶片雾气留白画布 + 淡墨大楷水印 */
+.pcv-empty-art {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(ellipse 78% 68% at 42% 38%, #2e333c, #14171d 84%);
+}
+.pcv-empty-glyph {
+  font-family: var(--sb-ff-glyph); font-size: 136px; line-height: 1;
+  color: rgba(246, 242, 233, .1); user-select: none; transform: translate(-10%, -8%);
+}
+
+/* 极轻电影暗角：上缘 16% 仅承托一行小字，下缘 38% 渐隐承托演职员字幕，中部大片画面完全通透不压暗 */
+.pcv-veil-top {
+  position: absolute; left: 0; right: 0; top: 0; height: 74px; z-index: 1; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(10, 11, 15, .52) 0%, rgba(10, 11, 15, .16) 56%, transparent 100%);
+}
+.pcv-veil-side {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 42%; z-index: 1; pointer-events: none;
+  background: linear-gradient(to left, rgba(10, 11, 15, .44) 0%, rgba(10, 11, 15, .14) 55%, transparent 100%);
+}
+.pcv-veil-bot {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 178px; z-index: 1; pointer-events: none;
+  background: linear-gradient(to top, rgba(10, 11, 15, .9) 0%, rgba(10, 11, 15, .64) 46%, rgba(10, 11, 15, .18) 76%, transparent 100%);
+}
+
+/* 极细文艺画框内细线（距边 12px，低不透明度，像实体印制海报的压痕边） */
+.pcv-inner-rule {
+  position: absolute; inset: 12px; z-index: 2; pointer-events: none;
+  border: 1px solid rgba(246, 242, 233, .14);
+}
+
+/* —— 顶眉：极轻影展天头 —— */
+.pcv-top {
+  position: absolute; top: 20px; left: 24px; right: 24px; z-index: 4;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, .65);
+}
+.pcv-top-left {
+  display: inline-flex; align-items: baseline; gap: 10px; min-width: 0;
+}
+.pcv-issue {
+  font-family: var(--pcv-num); font-size: 10.5px; font-style: italic;
+  letter-spacing: .14em; color: var(--pcv-ink-2); white-space: nowrap;
+}
+.pcv-mast-title {
+  font-family: var(--pcv-serif); font-size: 11.5px; letter-spacing: .22em;
+  color: var(--pcv-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pcv-top-right {
+  display: inline-flex; align-items: center; gap: 10px; flex: none;
+}
+.pcv-cg-nav {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: var(--pcv-num); font-size: 10.5px; font-style: italic;
+  letter-spacing: .08em; color: var(--pcv-ink-2);
+}
+.pcv-cg-btn {
+  all: unset; cursor: pointer; display: inline-grid; place-items: center;
+  width: 20px; height: 20px; border-radius: 50%;
+  font-style: normal; font-size: 14px; color: var(--pcv-ink-2);
+  transition: color .2s ease, background-color .2s ease;
+}
+.pcv-cg-btn:hover, .pcv-cg-btn:focus-visible { color: var(--pcv-ink); background: rgba(246, 242, 233, .12); }
+
+.pcv-close {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 6px; border-radius: 2px;
+  font-family: var(--pcv-serif); font-size: 11px; letter-spacing: .16em;
+  color: var(--pcv-ink-2); transition: color .2s ease, background-color .2s ease;
+}
+.pcv-close:hover, .pcv-close:focus-visible { color: var(--pcv-ink); background: rgba(246, 242, 233, .14); }
+
+/* —— 右上空气留白处：竖排纤细宋体主标题 + 竖排阶段副题 + 小印 —— */
+.pcv-vertical {
+  position: absolute; top: 64px; right: 32px; z-index: 3;
+  display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 12px;
+  pointer-events: none;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, .62);
+}
+
+.pcv-vname-col {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.pcv-name {
+  writing-mode: vertical-rl;
+  font-family: var(--pcv-serif); font-size: 32px; font-weight: 400;
+  line-height: 1.05; letter-spacing: .28em; color: var(--pcv-ink);
+}
+
+.pcv-seal {
+  display: inline-grid; place-items: center;
+  width: 20px; height: 20px; border-radius: 2px;
+  background: var(--pcv-seal); color: #f8f2ea;
+  font-family: var(--sb-ff-glyph); font-size: 11.5px; line-height: 1;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+  text-shadow: none;
+}
+.pcv-poster.is-neg .pcv-seal { background: rgba(246, 242, 233, .22); color: var(--pcv-ink); border: 1px solid rgba(246, 242, 233, .42); }
+
+.pcv-vsub-col {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 4px;
+}
+.pcv-vline {
+  width: 1px; height: 30px; background: rgba(246, 242, 233, .42);
+}
+.pcv-vstage {
+  writing-mode: vertical-rl;
+  font-family: var(--pcv-serif); font-size: 12px; font-weight: 400;
+  letter-spacing: .32em; color: var(--pcv-ink-2);
+}
+.pcv-ven {
+  writing-mode: vertical-rl;
+  font-family: var(--pcv-num); font-size: 9.5px; font-style: italic;
+  letter-spacing: .16em; color: var(--pcv-ink-3);
+}
+
+/* —— 底部电影「演职员字幕区」（Billing Block，轻落于暗雾之上） —— */
+.pcv-billing {
+  position: absolute; left: 24px; right: 24px; bottom: 20px; z-index: 4;
+  display: flex; flex-direction: column; gap: 10px;
+}
+
+/* 第一行：大号细体衬线好感数字 + 极细 1px 墨线标尺 | 右侧角色轻点字幕链 */
+.pcv-row-main {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px 18px;
+}
+.pcv-favor-cluster {
+  display: flex; align-items: flex-end; gap: 14px;
+}
+.pcv-score {
+  display: inline-flex; align-items: flex-start; white-space: nowrap;
+}
+.pcv-score-num {
+  font-family: var(--pcv-num); font-size: 38px; font-weight: 400; line-height: .82;
+  color: var(--pcv-ink); font-variant-numeric: oldstyle-nums proportional-nums;
+}
+.pcv-poster.is-neg .pcv-score-num { color: var(--pcv-ink-2); }
+.pcv-delta {
+  font-family: var(--pcv-num); font-size: 12px; font-style: italic;
+  margin-left: 3px; margin-top: 2px; line-height: 1; color: var(--pcv-accent);
+}
+.pcv-delta.is-down { color: var(--pcv-ink-2); }
+
+.pcv-gauge-wrap {
+  display: flex; flex-direction: column; gap: 5px; padding-bottom: 3px; width: 112px;
+}
+.pcv-cap-micro {
+  font-family: var(--pcv-serif); font-size: 10.5px; letter-spacing: .12em;
+  color: var(--pcv-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pcv-scale-track { position: relative; height: 8px; display: flex; align-items: center; }
+.pcv-scale-base { position: absolute; left: 0; right: 0; height: 1px; background: rgba(246, 242, 233, .28); }
+.pcv-scale-fill {
+  position: absolute; left: 0; height: 1.5px; background: var(--pcv-ink);
+  transition: width .55s var(--pcv-ease);
+}
+.pcv-poster.is-neg .pcv-scale-fill { background: var(--pcv-ink-2); }
+.pcv-scale-shift { position: absolute; height: 2px; background: var(--pcv-accent); }
+.pcv-poster.is-neg .pcv-scale-shift { background: var(--pcv-ink); }
+.pcv-scale-pip {
+  position: absolute; width: 5px; height: 5px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--pcv-ink); transition: left .55s var(--pcv-ease);
+}
+.pcv-scale-pip.is-hot { background: var(--pcv-accent); }
+.pcv-poster.is-neg .pcv-scale-pip.is-hot { background: var(--pcv-ink); }
+
+/* 角色轻字幕切换链（沈清辞 62  /  林晚 18  /  顾长风 −38） */
+.pcv-cast-bar {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
+}
+.pcv-cast-btn {
+  all: unset; cursor: pointer; position: relative;
+  display: inline-flex; align-items: baseline; gap: 5px;
+  padding: 2px 0 4px;
+  font-family: var(--pcv-serif); font-size: 12px; letter-spacing: .08em;
+  color: var(--pcv-ink-3); border-bottom: 1px solid transparent;
+  transition: color .2s ease, border-color .2s ease;
+}
+.pcv-cast-btn:hover, .pcv-cast-btn:focus-visible { color: var(--pcv-ink-2); }
+.pcv-cast-btn.is-active { color: var(--pcv-ink); border-bottom-color: var(--pcv-accent); }
+.pcv-cast-btn.is-neg.is-active { border-bottom-color: var(--pcv-ink-2); }
+.pcv-cast-num {
+  font-family: var(--pcv-num); font-size: 11.5px;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+
+/* 第二行：极细透白分割线 + 次级三维与主角演职员表 */
+.pcv-credits {
+  padding-top: 9px; border-top: 1px solid var(--pcv-rule);
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: 6px 18px;
+}
+.pcv-dims, .pcv-hero-list {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px;
+}
+.pcv-item { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.pcv-item-k { font-family: var(--pcv-serif); font-size: 11px; letter-spacing: .08em; color: var(--pcv-ink-3); }
+.pcv-item-v {
+  font-family: var(--pcv-num); font-size: 12px; color: var(--pcv-ink-2);
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+.pcv-item.is-warn .pcv-item-v { color: var(--pcv-accent); }
+.pcv-item-d {
+  font-family: var(--pcv-num); font-size: 10px; font-style: italic;
+  margin-left: 2px; color: var(--pcv-accent);
+}
+.pcv-item-d.is-down { color: var(--pcv-ink-3); }
+
+/* —— 手机端 360px 竖长型文艺电影海报排布 —— */
+.pcv-root[data-wide="false"] .pcv-veil-top { height: 68px; }
+.pcv-root[data-wide="false"] .pcv-veil-bot {
+  height: 210px;
+  background: linear-gradient(to top, rgba(10, 11, 15, .92) 0%, rgba(10, 11, 15, .66) 50%, rgba(10, 11, 15, .18) 80%, transparent 100%);
+}
+.pcv-root[data-wide="false"] .pcv-inner-rule { inset: 10px; }
+.pcv-root[data-wide="false"] .pcv-top { top: 18px; left: 18px; right: 18px; }
+.pcv-root[data-wide="false"] .pcv-vertical { top: 56px; right: 24px; gap: 10px; }
+.pcv-root[data-wide="false"] .pcv-name { font-size: 28px; letter-spacing: .24em; }
+.pcv-root[data-wide="false"] .pcv-seal { width: 19px; height: 19px; font-size: 11px; }
+.pcv-root[data-wide="false"] .pcv-vname-col { gap: 8px; }
+.pcv-root[data-wide="false"] .pcv-vsub-col { gap: 8px; padding-top: 4px; }
+.pcv-root[data-wide="false"] .pcv-vline { height: 22px; }
+.pcv-root[data-wide="false"] .pcv-vstage { font-size: 11px; letter-spacing: .28em; }
+.pcv-root[data-wide="false"] .pcv-billing { left: 18px; right: 18px; bottom: 18px; gap: 9px; }
+.pcv-root[data-wide="false"] .pcv-score-num { font-size: 34px; }
+.pcv-root[data-wide="false"] .pcv-gauge-wrap { width: 92px; }
+.pcv-root[data-wide="false"] .pcv-credits { padding-top: 8px; gap: 6px 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pcv-root *, .pcv-cover-img { animation: none !important; transition: none !important; transform: none !important; }
+}

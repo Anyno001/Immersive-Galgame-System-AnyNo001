@@ -10,7 +10,7 @@ import { getBattleTheme } from './fx-battle-themes.js';
 import { DIALOG_SKIN_CHOICES, dialogSkinLabel, getDialogSkinChoices } from './dialog-skin-catalog.js';
 import { dlcBorrowSkin, dlcSkinVersion, getDlcSkin, listDlcSkins } from './dlc-skin-registry.js';
 import { pickWorldviewDialogSkin, worldviewDialogSkins } from './worldview-skins.js';
-import { getReferenceDialogTypography } from './dialog-theme-typography.js';
+import { getReferenceDialogTypography, preloadDialogFonts } from './dialog-theme-typography.js';
 import { cachedCoverPalette, coverPaletteOf, inkFor } from './title-cover-color.js';
 import { WX_BAR, WX_HSTROKE, WX_RUBBING, WX_SEAL_MASK_SMALL, WX_SLASH, maskOf, wxEdge } from './wuxia-ink-svg.js';
 import { WUXIA_MOON } from './dialog-theme-wuxia.js';
@@ -23,6 +23,20 @@ import { MAGIC_SPARKLE_MASK } from './dialog-theme-css-skins.js';
 // 画面只读快照与传入的回调，不碰存档；外观按皮肤取过场标题卡同一份主题（字体、墨色、底纱、卡片底）。
 export const TITLE_SCREEN_ID = 'igs-title-screen';
 export const TITLE_SKIN_ATTR = 'data-igs-title-skin';
+export const TITLE_LAYOUT_ATTR = 'data-igs-ts-layout';
+export const TITLE_SCREEN_STYLE_DEFAULT = 'tactical';
+export const TITLE_SCREEN_STYLES = Object.freeze([
+    Object.freeze(['tactical', '经典机能']),
+    Object.freeze(['ginza', '时尚画报 · 浅']),
+    Object.freeze(['ginza-dark', '时尚画报 · 暗']),
+    Object.freeze(['032c', '先锋画刊']),
+    Object.freeze(['literary', '日系文艺']),
+]);
+const TITLE_SCREEN_STYLE_IDS = new Set(TITLE_SCREEN_STYLES.map(([id]) => id));
+export function normalizeTitleScreenStyle(value) {
+    const id = String(value || '').trim();
+    return TITLE_SCREEN_STYLE_IDS.has(id) ? id : TITLE_SCREEN_STYLE_DEFAULT;
+}
 const STYLE_ID = 'igs-title-screen-style';
 const OPENING_CARD_MS = 2200;
 // 水墨武侠开场：朱砂印 1.76s 起钤、2.08s 落定，再留约 1.5s 才随卡淡出，不让印没看清就跳走。
@@ -142,6 +156,7 @@ export function buildTitleScreenModel({ snapshot, gate, card = {}, globalSkin, r
         cover,
         worldview,
         skin,
+        titleStyle: normalizeTitleScreenStyle(readerSettings.titleScreenStyle),
         hasLater: state.hasLater === true,
         busy: state.busy === true,
         newChat: state.hasLater === false,
@@ -213,7 +228,7 @@ export function titleTone(skin, worldview) {
 }
 const INTRO_MS = 1100;
 const COVER_WAIT_MS = 1500;
-const PALETTE_VARS = Object.freeze([['--igs-ts-cblock', 'block'], ['--igs-ts-cdeep', 'deep'], ['--igs-ts-cink', 'ink'], ['--igs-ts-cmuted', 'muted'], ['--igs-ts-cmink', 'mutedInk']]);
+const PALETTE_VARS = Object.freeze([['--igs-ts-cblock', 'block'], ['--igs-ts-cdeep', 'deep'], ['--igs-ts-cink', 'ink'], ['--igs-ts-cmuted', 'muted'], ['--igs-ts-cmink', 'mutedInk'], ['--igs-ts-cprint', 'print']]);
 
 function coverHtml(model) {
     if (!model.cover) return '<div class="igs-ts-cover is-empty" aria-hidden="true"><span class="igs-ts-cover-mono">IGS</span></div>';
@@ -270,9 +285,17 @@ function syncMedia(layer, model) {
 
 const MENU_EN = Object.freeze({ start: 'START', replay: 'REPLAY', continue: 'CONTINUE', worldview: 'WORLD', settings: 'CONFIG', 'user-char': 'PORTRAIT', 'my-stats': 'STATUS', latest: 'LATEST' });
 
-function menuHtml(model) {
+// GINZA 款品牌刊头（B版）：Cormorant Garamond 高定细衬线巨字 G + 实心色带 Cinzel IGS。
+const GINZA_IGS_MASTHEAD_SVG = '<svg viewBox="0 0 240 296" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    + '<text x="120" y="248" text-anchor="middle" fill="currentColor" font-family="Cormorant Garamond, Georgia, serif" font-size="308" font-weight="600" letter-spacing="-6">G</text>'
+    + '<rect x="70" y="122" width="144" height="44" fill="currentColor"/>'
+    + '<text x="142" y="155" text-anchor="middle" fill="#f7f5f0" font-family="Cinzel, Cormorant Garamond, serif" font-size="31" font-weight="700" letter-spacing="7">IGS</text>'
+    + '<text x="120" y="282" text-anchor="middle" fill="currentColor" font-family="IGS Oswald, Oswald, Arial Narrow, sans-serif" font-size="10.2" font-weight="600" letter-spacing="4" opacity="0.86">IMMERSIVE GALGAME SYSTEM</text>'
+    + '</svg>';
+
+function menuEntriesOf(model) {
     const replay = !model.newChat && model.hasLater;
-    const items = (model.resume ? [
+    return (model.resume ? [
         ['continue', '继续', model.resume.label],
         ['latest', '最新楼', MENU_EN.latest],
         ['settings', '设置', MENU_EN.settings],
@@ -283,8 +306,87 @@ function menuHtml(model) {
         model.userName ? ['user-char', '我的立绘', MENU_EN['user-char']] : null,
         ['worldview', '世界风格', MENU_EN.worldview],
         ['settings', '设置', MENU_EN.settings],
-    ]).filter(Boolean).map(([act, label, en], i) => `<button type="button" class="igs-ts-btn${i === 0 ? ' is-primary' : ''}" data-ts-act="${act}"${model.busy ? ' disabled' : ''}>`
-        + `<span class="igs-ts-no">${String(i + 1).padStart(2, '0')}</span><span class="igs-ts-zh">${esc(label)}</span><span class="igs-ts-btn-en">${en}</span></button>`).join('');
+    ]).filter(Boolean);
+}
+
+function ginzaMenuHtml(model, entries) {
+    const btns = entries.map(([act, label, en], i) => `<button type="button" class="igs-gz-btn${i === 0 ? ' is-primary' : ''}" data-ts-act="${act}"${model.busy ? ' disabled' : ''}>`
+        + `<span class="igs-gz-btn-zh">${esc(label)}</span><span class="igs-gz-btn-en">${esc(en)}</span></button>`).join('');
+    const wCode = worldCode(model.worldview);
+    const wEn = WORLD_EN[model.worldview] || 'MODERN';
+    const wZh = worldLabel(model.worldview);
+    const sZh = dialogSkinLabel(model.skin);
+    const photo = model.cover
+        ? `<div class="igs-gz-photo" aria-hidden="true">${COVER_IMG}</div>`
+        : '<div class="igs-gz-photo is-empty" aria-hidden="true"><span class="igs-gz-empty-mono">IGS</span></div>';
+    return `<div class="igs-gz-root">${photo}`
+        + `<div class="igs-gz-masthead" aria-hidden="true">${GINZA_IGS_MASTHEAD_SVG}</div>`
+        + `<div class="igs-gz-top" aria-hidden="true"><div class="igs-gz-top-lead">${esc(wZh)} · ${esc(sZh)}特辑</div>`
+        + `<div class="igs-gz-top-meta">IMMERSIVE GALGAME SYSTEM / PROLOGUE ISSUE00 / N°000</div></div>`
+        + '<button type="button" class="igs-gz-close" data-ts-act="close" aria-label="关闭阅读器">×</button>'
+        + `<div class="igs-gz-rail"><div class="igs-gz-issue" aria-hidden="true"><div class="igs-gz-issue-num">00</div><div class="igs-gz-issue-lines"><span>IGS ISSUE00</span><span>PROLOGUE</span></div></div>`
+        + `<nav class="igs-gz-menu" aria-label="主界面">${btns}</nav>`
+        + `<div class="igs-gz-note" aria-hidden="true"><div class="igs-gz-note-main">${esc(wCode)} · ${esc(wEn)}</div><div class="igs-gz-note-sub">${esc(wZh)} · ${esc(sZh)}</div></div></div>`
+        + `<div class="igs-gz-colophon" aria-hidden="true"><span>IMMERSIVE GALGAME SYSTEM · EDITION N°000</span><span>${esc(wCode)} ${esc(wEn)}</span></div>`
+        + `<div class="igs-gz-bottom"><div class="igs-gz-title" data-size="${titleSize(model.title)}">${esc(model.title)}</div>`
+        + '<div class="igs-gz-stamp" aria-hidden="true">Immersive Galgame System</div>'
+        + `<nav class="igs-gz-mobile-menu" aria-label="主界面">${btns}</nav></div></div>`;
+}
+
+function zero32cMenuHtml(model, entries) {
+    const btns = entries.map(([act, label, en], i) => `<button type="button" class="igs-z-btn${i === 0 ? ' is-primary' : ''}" data-ts-act="${act}"${model.busy ? ' disabled' : ''}>`
+        + `<span class="igs-z-btn-zh">${esc(label)}</span><span class="igs-z-btn-by" aria-hidden="true">·</span><span class="igs-z-btn-en">${esc(en)}</span></button>`).join('');
+    const wCode = worldCode(model.worldview);
+    const wEn = WORLD_EN[model.worldview] || 'MODERN';
+    const wZh = worldLabel(model.worldview);
+    const sZh = dialogSkinLabel(model.skin);
+    const photo = model.cover
+        ? `<div class="igs-z-photo" aria-hidden="true">${COVER_IMG}</div>`
+        : '<div class="igs-z-photo is-empty" aria-hidden="true"></div>';
+    return `<div class="igs-z-root">`
+        + `<div class="igs-z-spine" aria-hidden="true"><span class="igs-z-spine-txt">IGS MAGAZINE · N°000</span><span class="igs-z-spine-txt">${esc(wCode)} ${esc(wEn)}</span></div>`
+        + `${photo}<div class="igs-z-scrim-top" aria-hidden="true"></div><div class="igs-z-scrim-bottom" aria-hidden="true"></div>`
+        + '<div class="igs-z-masthead" aria-hidden="true"><div class="igs-z-masthead-word">IGS</div><div class="igs-z-tagline">Immersive Galgame System · Manual for Stories, Worlds, and Choices</div></div>'
+        + '<button type="button" class="igs-z-close" data-ts-act="close" aria-label="关闭阅读器">×</button>'
+        + `<div class="igs-z-dock"><div class="igs-z-title-wrap"><div class="igs-z-kicker"><span class="igs-z-kicker-dot" aria-hidden="true"></span><span>${esc(wCode)} ${esc(wEn)}</span><span>/</span><span>${esc(wZh)} · ${esc(sZh)}</span></div>`
+        + `<div class="igs-z-title" data-size="${titleSize(model.title)}">${esc(model.title)}</div></div>`
+        + `<nav class="igs-z-menu" aria-label="主界面">${btns}</nav></div>`
+        + '<div class="igs-z-foot" aria-hidden="true"><div class="igs-z-bc-wrap"><div class="igs-z-bc-card"><span class="igs-z-bc-bars"></span><div class="igs-z-bc-num"><span>000</span><span>IGS · PROLOGUE</span><span>00</span></div></div>'
+        + `<div class="igs-z-col-l">ISSUE000 · ${esc(wCode)} · ${esc(wEn)}</div></div>`
+        + '<div class="igs-z-col-r">Immersive Galgame System · Interactive Edition</div></div></div>';
+}
+
+function literaryMenuHtml(model, entries) {
+    const btns = entries.map(([act, label], i) => {
+        const pri = i === 0;
+        const dot = pri ? '<span class="igs-lit-btn-dot" aria-hidden="true"></span>' : '';
+        const arrow = pri ? '<span class="igs-lit-btn-arrow" aria-hidden="true">→</span>' : '';
+        const btn = `<button type="button" class="igs-lit-btn${pri ? ' is-primary' : ''}" data-ts-act="${act}"${model.busy ? ' disabled' : ''}>${dot}<span class="igs-lit-btn-zh">${esc(label)}</span>${arrow}</button>`;
+        return pri && entries.length > 1 ? btn + '<span class="igs-lit-sep" aria-hidden="true"></span>' : btn;
+    }).join('');
+    const wZh = worldLabel(model.worldview);
+    const sZh = dialogSkinLabel(model.skin);
+    const photo = model.cover
+        ? `<div class="igs-lit-photo" aria-hidden="true">${COVER_IMG}</div>`
+        : '<div class="igs-lit-photo is-empty" aria-hidden="true"><span class="igs-lit-empty-mono">IGS</span></div>';
+    return `<div class="igs-lit-root">${photo}`
+        + '<div class="igs-lit-veil-bot" aria-hidden="true"></div><div class="igs-lit-veil-side" aria-hidden="true"></div>'
+        + '<div class="igs-lit-brand" aria-hidden="true"><span class="igs-lit-brand-dot"></span><span class="igs-lit-brand-mark">IGS</span><span class="igs-lit-brand-rule"></span><span class="igs-lit-brand-sub">Prologue</span><span class="igs-lit-brand-zh">静候启幕</span></div>'
+        + '<button type="button" class="igs-lit-close" data-ts-act="close" aria-label="关闭阅读器">×</button>'
+        + `<div class="igs-lit-stage" aria-hidden="true"><div class="igs-lit-vmeta"><span class="igs-lit-vdot"></span><span class="igs-lit-vworld">${esc(wZh)} · 序章</span><span class="igs-lit-vline"></span><span class="igs-lit-vskin">${esc(sZh)}</span></div>`
+        + `<div class="igs-lit-title" data-size="${titleSize(model.title)}">${esc(model.title)}</div></div>`
+        + `<div class="igs-lit-bar"><nav class="igs-lit-menu" aria-label="主界面">${btns}</nav>`
+        + '<div class="igs-lit-colophon" aria-hidden="true"><span class="igs-lit-col-txt">Immersive Galgame System · Prologue Edition</span><span class="igs-lit-seal">幕</span></div>'
+        + '<div class="igs-lit-mfoot" aria-hidden="true"><span class="igs-lit-mfoot-txt">Immersive Galgame System · 静候启幕</span><span class="igs-lit-seal">幕</span></div></div></div>';
+}
+
+function menuHtml(model) {
+    const entries = menuEntriesOf(model);
+    if (model.titleStyle === 'ginza' || model.titleStyle === 'ginza-dark') return ginzaMenuHtml(model, entries);
+    if (model.titleStyle === '032c') return zero32cMenuHtml(model, entries);
+    if (model.titleStyle === 'literary') return literaryMenuHtml(model, entries);
+    const items = entries.map(([act, label, en], i) => `<button type="button" class="igs-ts-btn${i === 0 ? ' is-primary' : ''}" data-ts-act="${act}"${model.busy ? ' disabled' : ''}>`
+        + `<span class="igs-ts-no">${String(i + 1).padStart(2, '0')}</span><span class="igs-ts-zh">${esc(label)}</span><span class="igs-ts-btn-en">${esc(en)}</span></button>`).join('');
     return `<div class="igs-ts-base"></div>${coverHtml(model)}<div class="igs-ts-edge" aria-hidden="true"></div>${ARC_HTML}
 <div class="igs-ts-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="igs-ts-topbar" aria-hidden="true"><span class="igs-ts-mono">IGS</span><span class="igs-ts-code">Immersive Galgame System</span><span class="igs-ts-code is-dim">// Main Menu</span></div>
@@ -381,9 +483,17 @@ export function renderTitleScreen(overlay, model, handlers = {}) {
     const html = view === 'worldview' ? worldviewHtml(model) : menuHtml(model);
     layer.setAttribute(TITLE_SKIN_ATTR, skin);
     layer.setAttribute('data-igs-title-view', view);
+    const layout = normalizeTitleScreenStyle(model.titleStyle);
+    layer.setAttribute(TITLE_LAYOUT_ATTR, layout);
     const world = view === 'worldview' ? model.pick.worldview : model.worldview;
     layer.setAttribute(TONE_ATTR, titleTone(skin, world));
     layer.setAttribute(WORLD_ATTR, normalizeWorldview(world));
+    if (view === 'menu' && layout !== 'tactical') {
+        const fonts = layout === 'literary'
+            ? ['"Huiwen Mincho",serif', '"Cormorant Garamond",serif']
+            : ['"Cinzel",serif', '"Cormorant Garamond",serif'];
+        preloadDialogFonts(overlay.ownerDocument, fonts);
+    }
     if (htmlByLayer.get(layer) !== html) {
         layer.innerHTML = html;
         htmlByLayer.set(layer, html);
@@ -818,6 +928,303 @@ ${S}[${WORLD_ATTR}="magic"]:not([${TONE_ATTR}="ink"]) .igs-ts-dot.is-d1{width:10
 }
 @media (prefers-reduced-motion:reduce){
   ${S} *{animation-duration:.01ms!important;animation-delay:0s!important;transition:none!important;}
+}
+/* =====================================================================
+   时尚潮流海报款 1：IGS × GINZA（暖石纸 / 暗黑特刊）
+   重图像 · 轻描边 · L形纸面留白 · 手刷 IGS 刊头 · 原版取色同源专色
+   ===================================================================== */
+${S}:is([${TITLE_LAYOUT_ATTR}="ginza"],[${TITLE_LAYOUT_ATTR}="ginza-dark"]){
+  --igs-ts-print:var(--igs-ts-cprint,color-mix(in srgb,var(--igs-ts-block) 78%,#1a1414));
+  --igs-gz-paper:#eae6de;
+  --igs-gz-sub:rgba(24,22,20,.56);
+  --igs-gz-ink:var(--igs-ts-print);
+  --igs-gz-strong:color-mix(in srgb,var(--igs-ts-print) 92%,#181010);
+  --igs-gz-rule:color-mix(in srgb,var(--igs-ts-print) 22%,transparent);
+  --igs-gz-colophon:rgba(255,255,255,.72);
+  --igs-gz-serif:"Cormorant Garamond","Source Han Serif CN",Georgia,serif;
+  font-family:"Noto Sans SC","Source Han Sans CN","PingFang SC","Microsoft YaHei",sans-serif;
+}
+${S}[${TITLE_LAYOUT_ATTR}="ginza-dark"]{
+  --igs-gz-paper:#111216;
+  --igs-gz-sub:rgba(238,236,230,.56);
+  --igs-gz-ink:color-mix(in srgb,var(--igs-ts-block) 88%,#fff);
+  --igs-gz-strong:color-mix(in srgb,var(--igs-ts-block) 84%,#fff);
+  --igs-gz-rule:rgba(255,255,255,.14);
+  --igs-gz-colophon:rgba(238,236,230,.44);
+}
+.igs-gz-root{position:absolute;inset:0;overflow:hidden;background:var(--igs-gz-paper);color:var(--igs-gz-ink);}
+.igs-gz-photo{position:absolute;left:27.5cqw;top:9.5cqh;right:0;bottom:16.5cqh;overflow:hidden;background:var(--igs-ts-deep);}
+.igs-gz-photo::after{content:"";position:absolute;top:0;right:0;bottom:0;width:44px;background:linear-gradient(270deg,rgba(10,10,14,.36),transparent);pointer-events:none;}
+.igs-gz-photo.is-empty{display:flex;align-items:center;justify-content:center;background:linear-gradient(150deg,color-mix(in srgb,var(--igs-ts-block) 28%,var(--igs-ts-deep)),var(--igs-ts-deep) 78%);}
+.igs-gz-empty-mono{font-family:var(--igs-gz-serif);font-size:min(32cqh,22cqw);letter-spacing:.18em;color:rgba(255,255,255,.22);}
+.igs-gz-masthead{position:absolute;left:0;top:1.4cqh;z-index:6;width:27.5cqw;display:flex;justify-content:center;color:var(--igs-gz-strong);pointer-events:none;}
+.igs-gz-masthead svg{display:block;width:min(21cqw,29.5cqh);height:auto;overflow:visible;}
+.igs-gz-top{position:absolute;top:2.4cqh;right:5.2cqw;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:.35cqh;text-align:right;pointer-events:none;}
+.igs-gz-top-lead{font-size:clamp(12px,1.85cqh,15px);font-weight:800;letter-spacing:.06em;color:var(--igs-gz-strong);}
+.igs-gz-top-meta{font-family:var(--igs-ts-en);font-size:clamp(10px,1.35cqh,12px);font-weight:500;letter-spacing:.12em;color:var(--igs-gz-ink);opacity:.84;}
+.igs-gz-close{appearance:none;position:absolute;top:max(12px,2cqh);right:max(12px,1.4cqw);z-index:10;width:34px;height:34px;padding:0;border:0;background:none;color:var(--igs-gz-strong);font-family:var(--igs-ts-en);font-size:24px;font-weight:300;line-height:1;cursor:pointer;opacity:.65;transition:opacity .18s ease,transform .18s ease;}
+.igs-gz-close:hover,.igs-gz-close:focus-visible{outline:none;opacity:1;transform:scale(1.1);}
+.igs-gz-rail{position:absolute;left:3.4cqw;top:40cqh;width:20.7cqw;bottom:17.2cqh;z-index:6;display:flex;flex-direction:column;justify-content:space-between;}
+.igs-gz-issue{display:flex;align-items:flex-end;gap:12px;}
+.igs-gz-issue-num{font-family:var(--igs-ts-en);font-size:clamp(34px,6.8cqh,60px);font-weight:700;line-height:.82;letter-spacing:-.02em;color:var(--igs-gz-strong);}
+.igs-gz-issue-lines{display:flex;flex-direction:column;gap:2px;padding-bottom:2px;font-family:var(--igs-ts-en);font-size:clamp(9px,1.35cqh,11px);font-weight:600;letter-spacing:.14em;line-height:1.25;text-transform:uppercase;color:var(--igs-gz-ink);}
+.igs-gz-menu{display:flex;flex-direction:column;gap:.4cqh;margin:auto 0;padding:1.4cqh 0;}
+.igs-gz-btn{appearance:none;position:relative;display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;padding:.72cqh 0;border:0;border-bottom:1px solid var(--igs-gz-rule);background:none;color:var(--igs-gz-strong);font:inherit;text-align:left;cursor:pointer;transition:padding-left .22s ${EASE},opacity .18s ease;}
+.igs-gz-btn:last-child{border-bottom-color:transparent;}
+.igs-gz-btn:disabled{opacity:.42;cursor:default;}
+.igs-gz-btn-zh{font-size:clamp(14px,2.3cqh,19px);font-weight:600;letter-spacing:.12em;white-space:nowrap;}
+.igs-gz-btn-en{font-family:var(--igs-ts-en);font-size:clamp(10px,1.4cqh,12px);font-weight:400;letter-spacing:.18em;opacity:.56;text-transform:uppercase;white-space:nowrap;transition:opacity .2s ease,transform .2s ease;}
+.igs-gz-btn.is-primary{padding:.9cqh 0 1cqh;border-bottom:1.5px solid var(--igs-gz-strong);}
+.igs-gz-btn.is-primary .igs-gz-btn-zh{font-size:clamp(19px,3.2cqh,26px);font-weight:900;letter-spacing:.14em;}
+.igs-gz-btn.is-primary .igs-gz-btn-en{opacity:1;font-weight:700;}
+.igs-gz-btn:hover:not(:disabled),.igs-gz-btn:focus-visible{outline:none;padding-left:10px;}
+.igs-gz-btn:hover:not(:disabled) .igs-gz-btn-en,.igs-gz-btn:focus-visible .igs-gz-btn-en{opacity:1;transform:translateX(-2px);}
+.igs-gz-btn:hover:not(:disabled)::after,.igs-gz-btn:focus-visible::after{content:"";position:absolute;left:0;top:50%;width:4px;height:4px;border-radius:50%;background:var(--igs-gz-strong);transform:translateY(-50%);}
+.igs-gz-note{display:flex;flex-direction:column;gap:2px;}
+.igs-gz-note-main{font-family:var(--igs-ts-en);font-size:clamp(12px,1.9cqh,15px);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--igs-gz-strong);}
+.igs-gz-note-sub{font-size:clamp(10px,1.45cqh,12px);font-weight:600;letter-spacing:.06em;color:var(--igs-gz-ink);opacity:.8;}
+.igs-gz-colophon{position:absolute;right:10px;top:11.5cqh;bottom:18cqh;z-index:7;writing-mode:vertical-rl;display:flex;justify-content:space-between;font-family:var(--igs-ts-en);font-size:9px;font-weight:500;letter-spacing:.18em;color:var(--igs-gz-colophon);pointer-events:none;}
+.igs-gz-bottom{position:absolute;left:3.4cqw;right:3.4cqw;bottom:0;height:16.5cqh;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:24px;}
+.igs-gz-title{font-weight:900;line-height:1.04;letter-spacing:.03em;color:var(--igs-gz-strong);font-size:clamp(28px,7.6cqh,66px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.igs-gz-title[data-size="xl"]{font-size:clamp(36px,8.8cqh,76px);letter-spacing:.08em;}
+.igs-gz-title[data-size="m"]{font-size:clamp(24px,6.2cqh,52px);}
+.igs-gz-title[data-size="s"]{font-size:clamp(19px,4.3cqh,36px);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.igs-gz-stamp{flex:none;text-align:right;font-family:var(--igs-gz-serif);font-style:italic;font-size:clamp(13px,2.2cqh,18px);letter-spacing:.04em;color:var(--igs-gz-sub);white-space:nowrap;}
+.igs-gz-mobile-menu{display:none;}
+${S}[${PHASE_ATTR}="wait"] :is(.igs-gz-photo,.igs-gz-masthead,.igs-gz-rail,.igs-gz-bottom,.igs-gz-top){opacity:0;}
+${S}[${PHASE_ATTR}="intro"] .igs-gz-photo{animation:igs-ts-fade .55s ease both;}
+${S}[${PHASE_ATTR}="intro"] .igs-gz-masthead{animation:igs-ts-up .5s ${EASE} .1s both;}
+${S}[${PHASE_ATTR}="intro"] :is(.igs-gz-rail,.igs-gz-bottom,.igs-gz-top){animation:igs-ts-fade .5s ease .18s both;}
+
+/* =====================================================================
+   时尚潮流海报款 2：IGS × 032c（奢牌罗马 Cinzel 刊头）
+   100% 满出血大片 · 左缘实体书脊色带 · Cinzel 罗马刊头 · 无框演职员表目录
+   ===================================================================== */
+${S}[${TITLE_LAYOUT_ATTR}="032c"]{
+  --igs-z-spine-w:26px;
+  --igs-z-serif:"Cormorant Garamond","Source Han Serif CN",Georgia,serif;
+  --igs-z-cinzel:"Cinzel","Cormorant Garamond",Georgia,serif;
+  color:#fff;
+  font-family:"Noto Sans SC","Source Han Sans CN","PingFang SC","Microsoft YaHei",sans-serif;
+}
+.igs-z-root{position:absolute;inset:0;overflow:hidden;background:var(--igs-ts-deep);}
+.igs-z-photo{position:absolute;top:0;right:0;bottom:0;left:var(--igs-z-spine-w);overflow:hidden;background:var(--igs-ts-deep);}
+.igs-z-photo.is-empty{background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--igs-ts-block) 28%,var(--igs-ts-deep)),var(--igs-ts-deep) 78%);}
+.igs-z-scrim-top{position:absolute;top:0;left:var(--igs-z-spine-w);right:0;height:36cqh;background:linear-gradient(180deg,rgba(8,9,12,.38) 0%,rgba(8,9,12,.08) 58%,transparent 100%);pointer-events:none;}
+.igs-z-scrim-bottom{position:absolute;bottom:0;left:var(--igs-z-spine-w);right:0;height:52cqh;background:linear-gradient(0deg,color-mix(in srgb,var(--igs-ts-deep) 92%,#050608) 0%,color-mix(in srgb,var(--igs-ts-deep) 60%,transparent) 48%,transparent 100%);pointer-events:none;}
+.igs-z-spine{position:absolute;left:0;top:0;bottom:0;width:var(--igs-z-spine-w);z-index:8;background:var(--igs-ts-block);color:var(--igs-ts-on-block);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:20px 0;box-shadow:inset -1px 0 0 rgba(0,0,0,.22),2px 0 12px rgba(0,0,0,.26);pointer-events:none;}
+.igs-z-spine-txt{writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--igs-ts-en);font-size:10px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;opacity:.86;white-space:nowrap;}
+.igs-z-masthead{position:absolute;top:1.4cqh;left:calc(var(--igs-z-spine-w) + 2.4cqw);right:2.4cqw;z-index:5;display:flex;flex-direction:column;align-items:center;pointer-events:none;}
+.igs-z-masthead-word{font-family:var(--igs-z-cinzel);font-size:clamp(72px,23.5cqh,194px);font-weight:700;line-height:.84;letter-spacing:.22em;padding-left:.22em;color:rgba(238,240,244,.88);text-transform:uppercase;white-space:nowrap;}
+.igs-z-tagline{margin-top:1cqh;font-family:var(--igs-z-serif);font-size:clamp(13px,2.4cqh,22px);font-weight:400;letter-spacing:.06em;color:rgba(255,255,255,.92);text-shadow:0 2px 14px rgba(0,0,0,.55);text-align:center;white-space:nowrap;}
+.igs-z-close{appearance:none;position:absolute;top:max(12px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));z-index:12;width:36px;height:36px;padding:0;border:0;background:none;color:rgba(255,255,255,.78);font-family:var(--igs-ts-en);font-size:26px;font-weight:300;line-height:1;cursor:pointer;transition:color .18s ease,transform .18s ease;}
+.igs-z-close:hover,.igs-z-close:focus-visible{outline:none;color:#fff;transform:scale(1.1);}
+.igs-z-dock{position:absolute;left:calc(var(--igs-z-spine-w) + 5cqw);right:5cqw;bottom:13.2cqh;z-index:7;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2cqh;}
+.igs-z-title-wrap{display:flex;flex-direction:column;align-items:center;gap:.7cqh;}
+.igs-z-kicker{display:inline-flex;align-items:center;gap:10px;font-family:var(--igs-ts-en);font-size:clamp(10px,1.45cqh,12px);font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:rgba(255,255,255,.74);}
+.igs-z-kicker-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--igs-ts-block);}
+.igs-z-title{font-size:clamp(28px,6.4cqh,58px);font-weight:900;line-height:1.08;letter-spacing:.08em;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.45);}
+.igs-z-title[data-size="xl"]{font-size:clamp(36px,7.6cqh,68px);letter-spacing:.14em;}
+.igs-z-title[data-size="m"]{font-size:clamp(24px,5.4cqh,48px);}
+.igs-z-title[data-size="s"]{font-size:clamp(19px,3.8cqh,34px);max-width:24em;}
+.igs-z-menu{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 24px;max-width:84cqw;}
+.igs-z-btn{appearance:none;position:relative;display:inline-flex;align-items:baseline;gap:7px;padding:6px 10px;border:0;background:none;color:rgba(255,255,255,.88);font:inherit;cursor:pointer;transition:color .18s ease,transform .18s ease,filter .18s ease;}
+.igs-z-btn:disabled{opacity:.42;cursor:default;}
+.igs-z-btn-zh{font-size:clamp(14px,2.35cqh,19px);font-weight:800;letter-spacing:.12em;white-space:nowrap;}
+.igs-z-btn-by{font-family:var(--igs-z-serif);font-style:italic;font-size:clamp(11px,1.7cqh,14px);opacity:.6;}
+.igs-z-btn-en{font-family:var(--igs-ts-en);font-size:clamp(11px,1.65cqh,14px);font-weight:500;letter-spacing:.18em;text-transform:uppercase;opacity:.72;white-space:nowrap;}
+.igs-z-btn.is-primary{padding:8px 22px;background:var(--igs-ts-block);color:var(--igs-ts-on-block);}
+.igs-z-btn.is-primary .igs-z-btn-zh{font-size:clamp(16px,2.6cqh,21px);font-weight:900;}
+.igs-z-btn.is-primary .igs-z-btn-by,.igs-z-btn.is-primary .igs-z-btn-en{opacity:.86;}
+.igs-z-btn:not(.is-primary):hover:not(:disabled),.igs-z-btn:not(.is-primary):focus-visible{outline:none;color:#fff;transform:translateY(-2px);}
+.igs-z-btn:not(.is-primary):hover:not(:disabled)::after,.igs-z-btn:not(.is-primary):focus-visible::after{content:"";position:absolute;left:10px;right:10px;bottom:1px;height:2px;background:var(--igs-ts-block);}
+.igs-z-btn.is-primary:hover:not(:disabled),.igs-z-btn.is-primary:focus-visible{outline:none;filter:brightness(1.08);transform:translateY(-2px);}
+.igs-z-foot{position:absolute;left:calc(var(--igs-z-spine-w) + 2.4cqw);right:2.4cqw;bottom:max(10px,2.2cqh);z-index:7;display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none;}
+.igs-z-bc-wrap{display:flex;flex-direction:column;gap:4px;}
+.igs-z-bc-card{display:inline-flex;flex-direction:column;padding:4px 6px 3px;background:rgba(255,255,255,.94);color:#101014;width:fit-content;}
+.igs-z-bc-bars{display:block;width:${BARCODE.width}px;height:18px;background:${BARCODE.image};}
+.igs-z-bc-num{display:flex;justify-content:space-between;gap:8px;margin-top:2px;font-family:var(--igs-ts-en);font-size:7.5px;letter-spacing:.14em;}
+.igs-z-col-l,.igs-z-col-r{font-family:var(--igs-z-serif);font-size:clamp(10px,1.45cqh,12px);letter-spacing:.04em;color:rgba(255,255,255,.74);}
+.igs-z-col-r{text-align:right;}
+${S}[${PHASE_ATTR}="wait"] :is(.igs-z-photo,.igs-z-spine,.igs-z-masthead,.igs-z-dock,.igs-z-foot){opacity:0;}
+${S}[${PHASE_ATTR}="intro"] .igs-z-photo{animation:igs-ts-fade .55s ease both;}
+${S}[${PHASE_ATTR}="intro"] .igs-z-spine{animation:igs-ts-drop .5s ${EASE} .08s both;}
+${S}[${PHASE_ATTR}="intro"] .igs-z-masthead{animation:igs-ts-up .5s ${EASE} .14s both;}
+${S}[${PHASE_ATTR}="intro"] :is(.igs-z-dock,.igs-z-foot){animation:igs-ts-fade .5s ease .22s both;}
+
+/* =====================================================================
+   日系温柔文艺（100%无边框满出血 · 默认柔暗雾 · 纯汉字三层虚化柔影）
+   ===================================================================== */
+${S}[${TITLE_LAYOUT_ATTR}="literary"]{
+  --igs-lit-zh:"Huiwen Mincho","Source Han Serif CN","Songti SC",serif;
+  --igs-lit-en:"Cormorant Garamond",Georgia,serif;
+  --igs-lit-ink:#faf8f4;
+  --igs-lit-sub:rgba(250,248,244,.92);
+  --igs-lit-faint:rgba(250,248,244,.62);
+  --igs-lit-muted:var(--igs-ts-cmuted,#7c645e);
+  --igs-lit-accent:color-mix(in srgb,var(--igs-lit-muted) 48%,#faf8f4);
+  --igs-lit-accent-line:color-mix(in srgb,var(--igs-ts-block) 68%,#faf8f4);
+  --igs-lit-seal-bg:color-mix(in srgb,var(--igs-lit-muted) 72%,#221e1c);
+  --igs-lit-rule:rgba(250,248,244,.34);
+  --igs-lit-veil:color-mix(in srgb,var(--igs-ts-deep) 74%,#0c0e12);
+  --igs-lit-sh-btn:0 1px 4px rgba(6,8,12,.74),0 3px 14px rgba(6,8,12,.64),0 0 28px rgba(6,8,12,.56);
+  --igs-lit-sh-pri:0 1px 5px rgba(6,8,12,.8),0 4px 18px rgba(6,8,12,.68),0 0 26px color-mix(in srgb,var(--igs-ts-block) 34%,rgba(6,8,12,.5));
+  --igs-lit-sh:0 2px 18px rgba(8,10,14,.52),0 0 28px rgba(8,10,14,.26);
+  --igs-lit-sh-soft:0 1px 14px rgba(8,10,14,.48),0 0 22px rgba(8,10,14,.22);
+  color:var(--igs-lit-ink);
+  font-family:var(--igs-lit-zh);
+}
+.igs-lit-root{position:absolute;inset:0;overflow:hidden;background:var(--igs-ts-deep);}
+.igs-lit-photo{position:absolute;inset:0;overflow:hidden;background:var(--igs-ts-deep);}
+.igs-lit-photo .igs-ts-cover-img{object-position:50% 18%;}
+.igs-lit-photo.is-empty{display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 36%,color-mix(in srgb,var(--igs-lit-muted) 26%,var(--igs-ts-deep)),var(--igs-ts-deep) 80%);}
+.igs-lit-empty-mono{font-family:var(--igs-lit-en);font-size:min(30cqh,22cqw);letter-spacing:.28em;color:rgba(250,248,244,.16);}
+.igs-lit-veil-bot{position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,color-mix(in srgb,var(--igs-lit-veil) 72%,transparent) 0%,color-mix(in srgb,var(--igs-lit-veil) 40%,transparent) 18%,color-mix(in srgb,var(--igs-lit-veil) 12%,transparent) 36%,transparent 52%);}
+.igs-lit-veil-side{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 35% 74% at 94% 34%,color-mix(in srgb,var(--igs-lit-veil) 48%,transparent) 0%,color-mix(in srgb,var(--igs-lit-veil) 18%,transparent) 52%,transparent 100%),radial-gradient(ellipse 44% 28% at 11% 4%,color-mix(in srgb,var(--igs-lit-veil) 44%,transparent) 0%,color-mix(in srgb,var(--igs-lit-veil) 16%,transparent) 55%,transparent 100%);}
+.igs-lit-brand{position:absolute;left:4.4cqw;top:max(14px,4.2cqh);z-index:6;display:flex;align-items:center;gap:10px;pointer-events:none;text-shadow:var(--igs-lit-sh-soft);}
+.igs-lit-brand-dot{width:5px;height:5px;border-radius:50%;background:var(--igs-lit-accent);flex:none;opacity:.92;}
+.igs-lit-brand-mark{font-family:var(--igs-lit-en);font-size:clamp(13px,2.05cqh,17px);font-weight:500;letter-spacing:.28em;color:var(--igs-lit-ink);line-height:1;}
+.igs-lit-brand-rule{width:22px;height:1px;background:var(--igs-lit-rule);flex:none;}
+.igs-lit-brand-sub{font-family:var(--igs-lit-en);font-style:italic;font-size:clamp(11px,1.65cqh,14px);letter-spacing:.12em;color:var(--igs-lit-sub);white-space:nowrap;}
+.igs-lit-brand-zh{font-family:var(--igs-lit-zh);font-size:clamp(10.5px,1.45cqh,12.5px);letter-spacing:.22em;color:var(--igs-lit-sub);margin-left:2px;white-space:nowrap;}
+.igs-lit-close{appearance:none;position:absolute;top:max(12px,3.1cqh);right:max(12px,2.2cqw);z-index:10;width:36px;height:36px;padding:0;border:0;background:none;color:var(--igs-lit-sub);font-family:var(--igs-lit-en);font-size:25px;font-weight:300;line-height:1;cursor:pointer;text-shadow:var(--igs-lit-sh-soft);transition:color .22s ease,transform .22s ease;}
+.igs-lit-close:hover,.igs-lit-close:focus-visible{outline:none;color:var(--igs-lit-ink);transform:scale(1.08);}
+.igs-lit-stage{position:absolute;right:5.4cqw;top:11.2cqh;z-index:6;display:flex;flex-direction:row-reverse;align-items:flex-start;gap:1.5cqw;max-height:62cqh;pointer-events:none;}
+.igs-lit-vmeta{writing-mode:vertical-rl;text-orientation:mixed;display:flex;align-items:center;gap:10px;padding-top:4px;color:var(--igs-lit-sub);text-shadow:var(--igs-lit-sh-soft);}
+.igs-lit-vdot{width:4px;height:4px;border-radius:50%;background:var(--igs-lit-accent);flex:none;}
+.igs-lit-vworld{font-family:var(--igs-lit-zh);font-size:clamp(11px,1.55cqh,13.5px);font-weight:400;letter-spacing:.26em;white-space:nowrap;}
+.igs-lit-vline{width:1px;height:22px;background:var(--igs-lit-rule);flex:none;}
+.igs-lit-vskin{font-family:var(--igs-lit-zh);font-size:clamp(10.5px,1.45cqh,12.5px);letter-spacing:.24em;color:var(--igs-lit-faint);white-space:nowrap;}
+.igs-lit-title{writing-mode:vertical-rl;text-orientation:upright;text-wrap:balance;font-family:var(--igs-lit-zh);font-weight:400;color:var(--igs-lit-ink);letter-spacing:.22em;line-height:1.48;max-height:58cqh;font-size:clamp(27px,4.9cqh,44px);text-shadow:var(--igs-lit-sh);}
+.igs-lit-title[data-size="xl"]{font-size:clamp(34px,6.2cqh,56px);letter-spacing:.28em;}
+.igs-lit-title[data-size="m"]{font-size:clamp(23px,4.1cqh,36px);letter-spacing:.2em;line-height:1.56;max-height:40cqh;}
+.igs-lit-title[data-size="s"]{font-size:clamp(20px,3.45cqh,30px);letter-spacing:.16em;line-height:1.62;max-height:39cqh;}
+.igs-lit-bar{position:absolute;left:4.4cqw;right:4.4cqw;bottom:max(14px,4.1cqh);z-index:7;display:flex;align-items:baseline;justify-content:space-between;gap:20px;}
+.igs-lit-menu{display:flex;flex-wrap:wrap;align-items:center;gap:8px 2.4cqw;}
+.igs-lit-btn{appearance:none;position:relative;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 2px;border:0;background:none;color:var(--igs-lit-sub);font-family:var(--igs-lit-zh);text-align:left;cursor:pointer;text-shadow:var(--igs-lit-sh-btn);transition:color .24s ease,transform .22s ease;}
+.igs-lit-btn:disabled{opacity:.42;cursor:default;}
+.igs-lit-btn-dot{width:6px;height:6px;border-radius:50%;background:var(--igs-lit-accent-line);box-shadow:0 0 10px color-mix(in srgb,var(--igs-lit-accent-line) 65%,transparent);flex:none;transition:transform .24s ease;}
+.igs-lit-btn-zh{font-size:clamp(15px,2.25cqh,18.5px);font-weight:400;letter-spacing:.16em;line-height:1.2;white-space:nowrap;transition:letter-spacing .24s ease;}
+.igs-lit-btn-arrow{font-family:var(--igs-lit-en);font-size:clamp(15px,2.2cqh,19px);line-height:1;color:var(--igs-lit-accent-line);transition:transform .26s ${EASE};}
+.igs-lit-btn.is-primary{padding:6px 4px 6px 0;margin-right:.35cqw;color:var(--igs-lit-ink);gap:10px;text-shadow:var(--igs-lit-sh-pri);}
+.igs-lit-btn.is-primary .igs-lit-btn-zh{font-size:clamp(19.5px,3.1cqh,25px);letter-spacing:.24em;}
+.igs-lit-btn.is-primary .igs-lit-btn-arrow{margin-left:2px;}
+.igs-lit-sep{width:3px;height:3px;border-radius:50%;background:var(--igs-lit-rule);opacity:.72;margin-right:.2cqw;pointer-events:none;}
+.igs-lit-btn::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:1px;background:var(--igs-lit-accent-line);transform:scaleX(0);transform-origin:0 50%;opacity:.9;transition:transform .28s ${EASE};}
+.igs-lit-btn.is-primary::after{left:16px;}
+.igs-lit-btn:hover:not(:disabled),.igs-lit-btn:focus-visible{outline:none;color:var(--igs-lit-ink);transform:translateY(-1px);}
+.igs-lit-btn:hover:not(:disabled) .igs-lit-btn-zh,.igs-lit-btn:focus-visible .igs-lit-btn-zh{letter-spacing:.22em;}
+.igs-lit-btn.is-primary:hover:not(:disabled) .igs-lit-btn-dot,.igs-lit-btn.is-primary:focus-visible .igs-lit-btn-dot{transform:scale(1.25);}
+.igs-lit-btn.is-primary:hover:not(:disabled) .igs-lit-btn-zh,.igs-lit-btn.is-primary:focus-visible .igs-lit-btn-zh{letter-spacing:.28em;}
+.igs-lit-btn.is-primary:hover:not(:disabled) .igs-lit-btn-arrow,.igs-lit-btn.is-primary:focus-visible .igs-lit-btn-arrow{transform:translateX(5px);}
+.igs-lit-btn:hover:not(:disabled)::after,.igs-lit-btn:focus-visible::after{transform:scaleX(1);}
+.igs-lit-colophon{flex:none;display:flex;align-items:center;gap:10px;pointer-events:none;text-shadow:var(--igs-lit-sh-soft);}
+.igs-lit-col-txt{font-family:var(--igs-lit-en);font-style:italic;font-size:clamp(11px,1.55cqh,13.5px);letter-spacing:.14em;color:var(--igs-lit-faint);white-space:nowrap;}
+.igs-lit-seal{width:19px;height:19px;border-radius:2px;background:var(--igs-lit-seal-bg);color:#faf8f4;display:inline-flex;align-items:center;justify-content:center;font-family:var(--igs-lit-zh);font-size:10px;line-height:1;opacity:.88;text-shadow:none;}
+.igs-lit-mfoot{display:none;}
+${S}[${PHASE_ATTR}="wait"] :is(.igs-lit-photo,.igs-lit-brand,.igs-lit-stage,.igs-lit-bar){opacity:0;}
+${S}[${PHASE_ATTR}="intro"] .igs-lit-photo{animation:igs-ts-fade .6s ease both;}
+${S}[${PHASE_ATTR}="intro"] .igs-lit-stage{animation:igs-ts-fade .55s ease .14s both;}
+${S}[${PHASE_ATTR}="intro"] :is(.igs-lit-brand,.igs-lit-bar){animation:igs-ts-fade .5s ease .24s both;}
+
+@container (max-aspect-ratio:1/1){
+  .igs-gz-photo{left:24cqw;top:16.8cqh;right:0;bottom:32.6cqh;}
+  .igs-gz-masthead{left:3.2cqw;top:1.2cqh;width:26cqw;justify-content:flex-start;}
+  .igs-gz-masthead svg{width:100%;}
+  .igs-gz-top{top:2.4cqh;right:11cqw;left:32cqw;}
+  .igs-gz-top-lead{font-size:clamp(11px,3.1cqw,14px);}
+  .igs-gz-top-meta{font-size:clamp(8.5px,2.2cqw,10.5px);line-height:1.35;}
+  .igs-gz-close{top:1.4cqh;right:2.2cqw;}
+  .igs-gz-rail{left:3.6cqw;top:24cqh;width:18.5cqw;bottom:33.2cqh;}
+  .igs-gz-issue{flex-direction:column;align-items:flex-start;gap:4px;}
+  .igs-gz-issue-num{font-size:clamp(32px,10.6cqw,44px);}
+  .igs-gz-issue-lines{font-size:8.5px;letter-spacing:.08em;}
+  .igs-gz-rail .igs-gz-menu{display:none;}
+  .igs-gz-note-main{font-size:9.5px;letter-spacing:.06em;line-height:1.25;}
+  .igs-gz-note-sub{font-size:8.5px;line-height:1.3;}
+  .igs-gz-colophon{top:18cqh;bottom:34cqh;right:6px;font-size:8px;}
+  .igs-gz-bottom{left:4.6cqw;right:4.6cqw;top:67.8cqh;bottom:max(10px,2.2cqh);height:auto;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:1.2cqh;}
+  .igs-gz-title{flex:none;overflow:visible;font-size:clamp(24px,8.2cqw,36px);line-height:1.12;padding-top:.5cqh;}
+  .igs-gz-title[data-size="xl"]{font-size:clamp(30px,10cqw,44px);}
+  .igs-gz-title[data-size="m"]{font-size:clamp(21px,7cqw,31px);}
+  .igs-gz-title[data-size="s"]{font-size:clamp(17px,5cqw,23px);}
+  .igs-gz-stamp{display:none;}
+  .igs-gz-mobile-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35cqh 5cqw;padding-top:.7cqh;border-top:1px solid var(--igs-gz-rule);}
+  .igs-gz-mobile-menu .igs-gz-btn{padding:.95cqh 0;}
+  .igs-gz-mobile-menu .igs-gz-btn.is-primary{grid-column:1/-1;padding:.85cqh 0 1.05cqh;}
+  .igs-gz-mobile-menu .igs-gz-btn-zh{font-size:clamp(13.5px,3.8cqw,16px);}
+  .igs-gz-mobile-menu .igs-gz-btn.is-primary .igs-gz-btn-zh{font-size:clamp(18px,5.4cqw,22px);}
+
+  ${S}[${TITLE_LAYOUT_ATTR}="032c"]{--igs-z-spine-w:15px;}
+  .igs-z-spine{padding:16px 0;}
+  .igs-z-spine-txt{font-size:8px;letter-spacing:.22em;}
+  .igs-z-masthead{top:2.2cqh;left:calc(var(--igs-z-spine-w) + 3cqw);right:3cqw;}
+  .igs-z-masthead-word{font-size:clamp(64px,26cqw,124px);letter-spacing:.2em;padding-left:.2em;}
+  .igs-z-tagline{margin-top:1.2cqh;font-size:clamp(11px,3.2cqw,14px);white-space:normal;max-width:88%;line-height:1.3;}
+  .igs-z-scrim-bottom{height:55cqh;}
+  .igs-z-dock{left:calc(var(--igs-z-spine-w) + 5cqw);right:5cqw;bottom:11.4cqh;gap:1.7cqh;}
+  .igs-z-title{font-size:clamp(24px,8cqw,34px);}
+  .igs-z-title[data-size="xl"]{font-size:clamp(30px,10cqw,42px);}
+  .igs-z-title[data-size="m"]{font-size:clamp(21px,6.8cqw,30px);}
+  .igs-z-title[data-size="s"]{font-size:clamp(16px,4.9cqw,22px);}
+  .igs-z-menu{max-width:100%;gap:6px 14px;}
+  .igs-z-btn{padding:5px 6px;}
+  .igs-z-btn.is-primary{flex:0 0 76%;margin:0 12% 4px;justify-content:center;padding:9px 20px;}
+  .igs-z-btn-zh{font-size:14px;}
+  .igs-z-btn-by{display:none;}
+  .igs-z-btn-en{font-size:10.5px;letter-spacing:.14em;}
+  .igs-z-foot{left:calc(var(--igs-z-spine-w) + 4cqw);right:4cqw;bottom:max(10px,2cqh);}
+  .igs-z-bc-bars{height:15px;}
+  .igs-z-col-l,.igs-z-col-r{font-size:9.5px;}
+
+  .igs-lit-veil-side{background:linear-gradient(180deg,color-mix(in srgb,var(--igs-lit-veil) 38%,transparent) 0%,transparent 16%);}
+  .igs-lit-veil-bot{background:linear-gradient(0deg,color-mix(in srgb,var(--igs-lit-veil) 78%,transparent) 0%,color-mix(in srgb,var(--igs-lit-veil) 48%,transparent) 24%,color-mix(in srgb,var(--igs-lit-veil) 14%,transparent) 38%,transparent 48%);}
+  .igs-lit-brand{left:5.5cqw;top:max(12px,2.6cqh);gap:8px;}
+  .igs-lit-brand-mark{font-size:13px;letter-spacing:.24em;}
+  .igs-lit-brand-rule{width:14px;}
+  .igs-lit-brand-sub{font-size:11px;letter-spacing:.16em;}
+  .igs-lit-brand-zh{display:none;}
+  .igs-lit-close{top:max(10px,1.7cqh);right:3.2cqw;font-size:24px;}
+  .igs-lit-stage{right:6cqw;left:6cqw;top:auto;bottom:24.4cqh;max-height:none;flex-direction:column;align-items:center;text-align:center;gap:.85cqh;}
+  .igs-lit-vmeta{writing-mode:horizontal-tb;justify-content:center;padding-top:0;gap:8px;}
+  .igs-lit-vworld,.igs-lit-vskin{font-size:11px;letter-spacing:.22em;}
+  .igs-lit-vline{width:16px;height:1px;}
+  .igs-lit-title{writing-mode:horizontal-tb;text-orientation:mixed;max-height:none;font-size:clamp(23px,7.2cqw,30px);letter-spacing:.18em;padding-left:.18em;line-height:1.32;}
+  .igs-lit-title[data-size="xl"]{font-size:clamp(28px,8.8cqw,36px);letter-spacing:.26em;padding-left:.26em;}
+  .igs-lit-title[data-size="m"]{font-size:clamp(21px,6.2cqw,26px);letter-spacing:.14em;padding-left:.14em;}
+  .igs-lit-title[data-size="s"]{font-size:clamp(17.5px,5cqw,22px);letter-spacing:.1em;padding-left:.1em;max-width:16em;}
+  .igs-lit-bar{left:5cqw;right:5cqw;bottom:max(12px,2.5cqh);flex-direction:column;align-items:center;gap:1.05cqh;}
+  .igs-lit-menu{width:100%;max-width:312px;justify-content:center;align-items:center;gap:4px 26px;}
+  .igs-lit-sep,.igs-lit-colophon{display:none;}
+  .igs-lit-btn{justify-content:center;text-align:center;min-height:42px;padding:6px 4px;}
+  .igs-lit-btn-zh{font-size:15px;letter-spacing:.16em;padding-left:.16em;}
+  .igs-lit-btn.is-primary{flex:0 0 100%;margin:0 0 4px;padding:6px 0;min-height:46px;justify-content:center;gap:12px;}
+  .igs-lit-btn.is-primary .igs-lit-btn-zh{font-size:19.5px;letter-spacing:.28em;padding-left:.28em;}
+  .igs-lit-btn.is-primary .igs-lit-btn-arrow{font-size:16px;margin-left:0;}
+  .igs-lit-btn.is-primary::after{left:28%;right:28%;}
+  .igs-lit-mfoot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:.4cqh;pointer-events:none;text-shadow:var(--igs-lit-sh-soft);}
+  .igs-lit-mfoot-txt{font-family:var(--igs-lit-en);font-style:italic;font-size:10.5px;letter-spacing:.14em;color:var(--igs-lit-faint);}
+  .igs-lit-mfoot .igs-lit-seal{width:15px;height:15px;font-size:8.5px;}
+}
+@container (min-aspect-ratio:1/1) and (max-height:460px){
+  .igs-gz-top,.igs-gz-note,.igs-gz-stamp,.igs-gz-colophon{display:none;}
+  .igs-gz-photo{top:4cqh;bottom:15cqh;}
+  .igs-gz-masthead{width:min(22cqw,28cqh);top:1.5cqh;}
+  .igs-gz-rail{top:29cqh;bottom:15cqh;}
+  .igs-gz-issue{display:none;}
+  .igs-gz-bottom{height:15cqh;}
+  .igs-gz-title{font-size:clamp(20px,8cqh,38px);}
+
+  .igs-z-tagline,.igs-z-foot{display:none;}
+  .igs-z-masthead-word{font-size:clamp(46px,22cqh,104px);}
+  .igs-z-dock{bottom:6cqh;gap:1.4cqh;}
+  .igs-z-title{font-size:clamp(20px,8cqh,36px);}
+
+  .igs-lit-brand-zh,.igs-lit-colophon{display:none;}
+  .igs-lit-stage{top:6cqh;max-height:56cqh;}
+  .igs-lit-title{font-size:clamp(20px,5.6cqh,32px);max-height:54cqh;}
+  .igs-lit-bar{bottom:2.5cqh;}
+  .igs-lit-menu{gap:6px 1.8cqw;}
 }
 `;
 

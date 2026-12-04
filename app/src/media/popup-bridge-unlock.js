@@ -3,8 +3,47 @@
 // 源码只留暗号的哈希，不留明文。
 const STORAGE_KEY = 'igs.popupBridge';
 const SHOWN_KEY = 'igs.popupBridgeShown';
+export const STATUS_BAR_STYLE_KEY = 'igs.statusBar.style';
 export const POPUP_BRIDGE_TOGGLE_EVENT = 'igs:popup-bridge-toggled';
 const CODE_HASH = 'abedc24c';
+
+export const STATUS_BAR_STYLE_IDS = Object.freeze(['floral', 'poster-ginza', 'poster-vogue', 'poster-jp', 'poster-literary', 'poster']);
+export const STATUS_BAR_STYLE_OPTIONS = Object.freeze([
+    ['floral', '素笺'],
+    ['poster-ginza', '时尚刊'],
+    ['poster-vogue', '潮流志'],
+    ['poster-jp', '展馆海报'],
+    ['poster-literary', '日系文艺'],
+    ['poster', '中式剧照'],
+]);
+export const STATUS_BAR_STYLE_NOTES = Object.freeze({
+    floral: '素笺装帧：超简约原版，小圆头像、微弧花枝与五枚图标排。',
+    'poster-ginza': '时尚刊：暖灰卡纸、手绘大 G 压图角与斜杠导语，主色随当前 CG 实时取色切换；折叠为细长小海报。',
+    'poster-vogue': '潮流志：紧字距特粗无衬线刊头与极简双锚点排版，折叠为细长小海报，强调色随 CG 实时取色切换。',
+    'poster-jp': '展馆海报：雪白展馆纸面、展期斜杠数字、淡花影与右缘竖排英文，墨色随 CG 实时取色微调。',
+    'poster-literary': '日系文艺：无边框满出血柔暗雾、纯汉字虚化柔影目录与右侧竖排明朝题字，点睛色随 CG 实时取色切换。',
+    poster: '中式剧照：满版暗调剧照、竖排宋体题字与小印，印色随 CG 实时取色切换；折叠为电影票根小海报。',
+});
+
+export function normalizeStatusBarStyle(raw) {
+    const id = String(raw || '').trim();
+    return STATUS_BAR_STYLE_IDS.includes(id) ? id : 'floral';
+}
+
+export function getStatusBarStyle(globalObject) {
+    try { return normalizeStatusBarStyle(storageOf(globalObject)?.getItem(STATUS_BAR_STYLE_KEY)); } catch { return 'floral'; }
+}
+
+export function setStatusBarStyle(next, globalObject) {
+    const style = normalizeStatusBarStyle(next);
+    try {
+        const storage = storageOf(globalObject);
+        if (style === 'floral') storage?.removeItem(STATUS_BAR_STYLE_KEY);
+        else storage?.setItem(STATUS_BAR_STYLE_KEY, style);
+    } catch { /* 存不了就只在本次生效 */ }
+    try { (globalObject || globalThis).dispatchEvent?.(new (globalObject || globalThis).CustomEvent(POPUP_BRIDGE_TOGGLE_EVENT, { detail: { on: isPopupBridgeOn(globalObject), style } })); } catch { /* 没有事件接口就不通知 */ }
+    return style;
+}
 
 function storageOf(globalObject) {
     try { return (globalObject || globalThis).localStorage || null; } catch { return null; }

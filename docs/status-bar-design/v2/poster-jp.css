@@ -1,0 +1,458 @@
+/* 日系美术馆特别展横版海报状态栏（参考「千年の物語」特别展海报：白纸留白 × 青瓷墨明朝 × 淡青瓷花影 × 右缘竖排衬线英文 × 展期式大衬线数字斜杠排布 · 全程零横线 · 手机端保持小横屏） */
+.pj-root {
+  --pj-mincho: "Yu Mincho", "Hiragino Mincho ProN", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --pj-serif: "Baskerville", "Garamond", "Times New Roman", Georgia, serif;
+  --pj-sans: "Hiragino Sans", "Yu Gothic", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --pj-paper: #fcfdfb;
+  --pj-ink: #244442;
+  --pj-ink-2: #4b6967;
+  --pj-ink-3: #7d9694;
+  --pj-ink-4: #a8bdbc;
+  --pj-accent: #2f6c66;
+  --pj-warm: #a86446;
+  --pj-ease: cubic-bezier(.22, .74, .22, 1);
+  margin-top: 16px;
+  padding: 4px 12px 10px;
+  position: relative;
+}
+.pj-root * { box-sizing: border-box; }
+
+/* ============== 折叠态：偏细长美术馆特别展小海报（点击直接展开更多） ============== */
+.pj-strip {
+  position: relative; width: 100%; height: 92px; overflow: hidden; border-radius: 3px;
+  background: var(--pj-paper); color: var(--pj-ink);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .14), 0 1px 3px rgba(0, 0, 0, .06);
+  isolation: isolate;
+}
+.pj-strip.is-neg {
+  --pj-ink: #3c454c;
+  --pj-ink-2: #626c74;
+  --pj-ink-3: #8c959c;
+  --pj-accent: #525d66;
+}
+.pj-strip-wm {
+  position: absolute; top: -18px; right: -8px; width: 118px; height: 118px;
+  z-index: 2; pointer-events: none;
+  color: var(--pj-wm, #c8dcd8); transition: color .55s ease;
+  opacity: .52;
+}
+.pj-strip-wm svg, .pj-floral-wm svg { width: 100%; height: 100%; display: block; }
+.pj-strip.is-neg .pj-strip-wm { filter: saturate(0) opacity(.62); }
+.pj-strip-hit {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  position: relative; z-index: 3;
+  width: 100%; height: 100%;
+  display: grid; grid-template-columns: 1fr 44% auto;
+  align-items: stretch; column-gap: 14px;
+  padding: 10px 14px 10px 18px;
+}
+.pj-strip-info {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0;
+}
+.pj-strip-title {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0;
+}
+.pj-strip-eyebrow {
+  font-family: var(--pj-mincho); font-size: 9px; letter-spacing: .2em;
+  color: var(--pj-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pj-strip-name-row {
+  display: flex; align-items: baseline; gap: 9px; min-width: 0;
+}
+.pj-strip-name {
+  font-family: var(--pj-mincho); font-size: 22px; font-weight: 400; letter-spacing: .16em;
+  color: var(--pj-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pj-strip-stage {
+  font-family: var(--pj-mincho); font-size: 10.5px; letter-spacing: .12em;
+  color: var(--pj-ink-2); white-space: nowrap; flex: none;
+}
+.pj-strip-others {
+  display: flex; align-items: baseline; gap: 10px;
+  font-family: var(--pj-mincho); font-size: 10px; letter-spacing: .06em;
+  color: var(--pj-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pj-strip-onum { font-family: var(--pj-serif); font-size: 10.5px; margin-left: 3px; }
+.pj-strip-metric {
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+}
+.pj-strip-slash {
+  width: 8px; height: 34px; position: relative; flex: none;
+}
+.pj-strip-slash::after {
+  content: ""; position: absolute; left: 50%; top: 1px; bottom: 1px; width: 1px;
+  background: var(--pj-ink-4); transform: rotate(19deg);
+}
+.pj-strip-score { display: inline-flex; align-items: flex-start; white-space: nowrap; }
+.pj-strip-num {
+  font-family: var(--pj-serif); font-size: 32px; line-height: .88; color: var(--pj-ink);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.pj-strip-delta {
+  font-family: var(--pj-serif); font-size: 11px; font-style: italic;
+  margin-left: 3px; margin-top: 2px; color: var(--pj-accent);
+}
+.pj-strip-delta.is-down { color: var(--pj-warm); }
+.pj-strip-stage-box {
+  position: relative; overflow: hidden; border-radius: 1px;
+  background: linear-gradient(155deg, #dce6e4 0%, #eef2f0 56%, #d9e3e1 100%);
+}
+.pj-strip-img {
+  position: absolute; inset: 0; display: block;
+  background-size: cover; background-position: 50% 24%; background-repeat: no-repeat;
+  opacity: 0; transition: opacity .75s ease;
+}
+.pj-strip-img.is-active { opacity: 1; }
+.pj-strip-img.is-sprite { background-size: auto 220%; background-position: 50% 10%; }
+.pj-strip.is-neg .pj-strip-img { filter: saturate(.28); }
+.pj-strip-ph {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-family: var(--pj-mincho); font-size: 28px; color: rgba(36, 68, 66, .16);
+}
+.pj-strip-more {
+  writing-mode: vertical-rl; align-self: center;
+  font-family: var(--pj-mincho); font-size: 10px; letter-spacing: .24em;
+  color: var(--pj-ink-3); transition: color .2s ease;
+}
+.pj-strip-hit:hover .pj-strip-more { color: var(--pj-ink); }
+
+.pj-root[data-wide="false"] .pj-strip { height: 84px; }
+.pj-root[data-wide="false"] .pj-strip-hit {
+  grid-template-columns: 1fr 38% auto;
+  padding: 9px 10px 9px 13px; column-gap: 9px;
+}
+.pj-root[data-wide="false"] .pj-strip-name { font-size: 18px; letter-spacing: .1em; }
+.pj-root[data-wide="false"] .pj-strip-stage { display: none; }
+.pj-root[data-wide="false"] .pj-strip-others { display: none; }
+.pj-root[data-wide="false"] .pj-strip-slash { display: none; }
+.pj-root[data-wide="false"] .pj-strip-num { font-size: 26px; }
+.pj-root[data-wide="false"] .pj-strip-more { font-size: 9px; letter-spacing: .16em; }
+
+/* ============== 展开态：日系美术馆特别展横版海报（白纸留白 × 青瓷墨 × 零横线） ============== */
+.pj-poster {
+  position: relative; width: 100%; overflow: hidden; border-radius: 3px;
+  height: 376px;
+  background: var(--pj-paper);
+  color: var(--pj-ink);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .18), 0 1px 4px rgba(0, 0, 0, .08);
+  display: grid;
+  grid-template-columns: 39% 1fr;
+  grid-template-rows: auto 1fr auto;
+  padding: 20px 24px 18px 28px;
+  column-gap: 22px;
+  isolation: isolate;
+  animation: pj-in .56s var(--pj-ease) both;
+}
+.pj-poster.is-neg {
+  --pj-ink: #3c454c;
+  --pj-ink-2: #626c74;
+  --pj-ink-3: #8c959c;
+  --pj-accent: #525d66;
+}
+.pj-root:not(.is-anim) .pj-poster { animation: none; }
+@keyframes pj-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* 右上角极淡花影水印（内联 SVG + currentColor，切 CG 时实时随开场白取色方案换色） */
+.pj-floral-wm {
+  position: absolute; top: -10px; right: -8px; width: 220px; height: 220px;
+  z-index: 3; pointer-events: none;
+  color: var(--pj-wm, #c8dcd8); transition: color .55s ease;
+  opacity: .6;
+}
+.pj-poster.is-neg .pj-floral-wm { filter: saturate(0) opacity(.68); }
+
+/* —— 顶行眉标：左展名，右切图与收起（无横线） —— */
+.pj-top {
+  grid-column: 1 / -1; grid-row: 1;
+  position: relative; z-index: 4;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 14px;
+}
+.pj-eyebrow {
+  font-family: var(--pj-mincho); font-size: 11px; letter-spacing: .22em;
+  color: var(--pj-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pj-top-ctl {
+  display: inline-flex; align-items: center; gap: 10px; flex: none; white-space: nowrap;
+}
+.pj-cg-nav {
+  display: inline-flex; align-items: center; gap: 2px; white-space: nowrap;
+  font-family: var(--pj-serif); font-size: 11px; letter-spacing: .1em;
+  color: var(--pj-ink-3); font-variant-numeric: tabular-nums;
+}
+.pj-cg-idx { white-space: nowrap; }
+.pj-cg-btn {
+  all: unset; cursor: pointer; display: inline-grid; place-items: center;
+  width: 19px; height: 19px; border-radius: 50%; font-size: 14px; line-height: 1;
+  color: var(--pj-ink-2); transition: color .18s ease, background-color .18s ease;
+}
+.pj-cg-btn:hover, .pj-cg-btn:focus-visible { color: var(--pj-ink); background: rgba(36, 68, 66, .08); }
+.pj-close {
+  all: unset; cursor: pointer; white-space: nowrap;
+  padding: 2px 6px; border-radius: 2px;
+  font-family: var(--pj-mincho); font-size: 11px; letter-spacing: .24em;
+  color: var(--pj-ink-2); transition: color .18s ease, background-color .18s ease;
+}
+.pj-close:hover, .pj-close:focus-visible { color: var(--pj-ink); background: rgba(36, 68, 66, .08); }
+
+/* —— 左列：白纸展墙排版（超大细明朝体姓名 + 副题 + 展期式大衬线数字/斜杠区块） —— */
+.pj-left {
+  grid-column: 1; grid-row: 2;
+  position: relative; z-index: 4;
+  display: flex; flex-direction: column; justify-content: space-between;
+  min-width: 0; padding: 4px 4px 4px 0;
+}
+.pj-title-block {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+}
+.pj-name {
+  font-family: var(--pj-mincho); font-size: 40px; font-weight: 400;
+  line-height: 1.12; letter-spacing: .16em; color: var(--pj-ink);
+}
+.pj-sub-group {
+  display: flex; flex-direction: column; gap: 3px;
+}
+.pj-stage {
+  font-family: var(--pj-mincho); font-size: 12.5px; letter-spacing: .16em;
+  color: var(--pj-ink-2);
+}
+.pj-sub-en {
+  font-family: var(--pj-serif); font-size: 10.5px; letter-spacing: .06em;
+  color: var(--pj-ink-3);
+}
+
+/* 展期式数字区块：斜杠两侧等量对称大衬线数字（好感 / 信任）+ 下方微行收住其余维度，严格复刻「千年の物語」左下块 */
+.pj-date-block {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 9px;
+  margin-top: 10px;
+}
+.pj-date-pair {
+  display: flex; align-items: flex-end; gap: 14px;
+}
+.pj-score-col {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: none;
+}
+.pj-score-cap {
+  font-family: var(--pj-mincho); font-size: 10px; letter-spacing: .24em;
+  color: var(--pj-ink-3); line-height: 1;
+}
+.pj-score {
+  display: inline-flex; align-items: flex-start; white-space: nowrap;
+}
+.pj-score-num {
+  font-family: var(--pj-serif); font-size: 40px; font-weight: 400; line-height: .84;
+  color: var(--pj-ink); font-variant-numeric: lining-nums tabular-nums;
+}
+.pj-score-num.is-sub { color: var(--pj-ink-2); }
+.pj-delta {
+  font-family: var(--pj-serif); font-size: 12px; font-style: italic;
+  margin-left: 3px; margin-top: 1px; line-height: 1; color: var(--pj-accent);
+}
+.pj-delta.is-down { color: var(--pj-warm); }
+.pj-slash {
+  flex: none; width: 12px; height: 42px; position: relative;
+}
+.pj-slash::after {
+  content: ""; position: absolute; left: 50%; top: 2px; bottom: 0; width: 1px;
+  background: var(--pj-ink-4); transform: rotate(19deg);
+}
+.pj-sub-dims {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px;
+}
+.pj-sdim { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.pj-sdim-k {
+  font-family: var(--pj-mincho); font-size: 10.5px; letter-spacing: .12em;
+  color: var(--pj-ink-3);
+}
+.pj-sdim-v {
+  font-family: var(--pj-serif); font-size: 12px; color: var(--pj-ink-2);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.pj-item-d {
+  font-family: var(--pj-serif); font-size: 10px; font-style: italic;
+  margin-left: 2px; color: var(--pj-accent);
+}
+.pj-item-d.is-down { color: var(--pj-warm); }
+
+/* —— 右列：干净无遮挡大幅展图 + 最右边缘竖排衬线英文（复刻「Story of a Thousand Years」） —— */
+.pj-right {
+  grid-column: 2; grid-row: 2;
+  position: relative; z-index: 2;
+  display: flex; align-items: stretch; gap: 10px;
+  min-width: 0; min-height: 0;
+}
+.pj-stage-box {
+  position: relative; flex: 1; min-width: 0; overflow: hidden; border-radius: 1px;
+  background: linear-gradient(155deg, #dce6e4 0%, #eef2f0 56%, #d9e3e1 100%);
+}
+.pj-canvas { position: absolute; inset: 0; overflow: hidden; }
+.pj-cover-img {
+  position: absolute; inset: 0; display: block;
+  background-size: cover; background-position: 50% 24%; background-repeat: no-repeat;
+  opacity: 0; transform: scale(1.022);
+  transition: opacity .95s var(--pj-ease), transform 8s linear, filter .6s ease;
+}
+.pj-cover-img.is-active { opacity: 1; transform: scale(1); }
+.pj-cover-img.is-sprite { background-size: auto 136%; background-position: 50% 7%; }
+.pj-poster.is-neg .pj-cover-img { filter: saturate(.28) contrast(.96); }
+
+.pj-empty-art {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: linear-gradient(155deg, #dbe5e3 0%, #edf2f0 58%, #dce5e3 100%);
+}
+.pj-empty-glyph {
+  font-family: var(--pj-mincho); font-size: 98px; font-weight: 300; line-height: 1;
+  color: rgba(36, 68, 66, .12); user-select: none;
+}
+
+/* 展图左下极小图注（复刻青瓷图左下角「※ 二重透刻…」标注） */
+.pj-photo-note {
+  position: absolute; left: 10px; bottom: 8px; z-index: 2;
+  max-width: calc(100% - 20px);
+  font-family: var(--pj-mincho); font-size: 9.5px; letter-spacing: .1em;
+  color: rgba(255, 255, 255, .86);
+  text-shadow: 0 1px 8px rgba(14, 26, 26, .58);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* 最右缘竖排经典衬线英文（无任何底框与横线，轻盈竖落） */
+.pj-en-vert {
+  flex: none; writing-mode: vertical-rl;
+  align-self: center;
+  font-family: var(--pj-serif); font-size: 20px; font-weight: 400;
+  letter-spacing: .08em; line-height: 1;
+  color: var(--pj-ink-3);
+  user-select: none; white-space: nowrap;
+  max-height: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* —— 底行留白区：左主角展馆时刻式微字，右角色目录切换（零横线） —— */
+.pj-bottom {
+  grid-column: 1 / -1; grid-row: 3;
+  position: relative; z-index: 4;
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: 6px 20px;
+  padding-top: 14px;
+}
+.pj-hero-list {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px;
+  margin: 0; padding: 0; border: 0;
+}
+.pj-hsep { color: var(--pj-ink-4); font-size: 10px; user-select: none; }
+.pj-item { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.pj-item-k {
+  font-family: var(--pj-mincho); font-size: 10.5px; letter-spacing: .1em;
+  color: var(--pj-ink-3);
+}
+.pj-item-v {
+  font-family: var(--pj-serif); font-size: 11.5px; color: var(--pj-ink-2);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.pj-item.is-warn .pj-item-v { color: var(--pj-warm); }
+
+.pj-cast {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px;
+}
+.pj-cast-btn {
+  all: unset; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--pj-mincho); font-size: 12px; letter-spacing: .12em;
+  color: var(--pj-ink-3); transition: color .2s ease;
+}
+.pj-cast-btn:hover, .pj-cast-btn:focus-visible { color: var(--pj-ink-2); }
+.pj-cast-btn.is-active { color: var(--pj-ink); }
+.pj-cast-o {
+  width: 5px; height: 5px; border-radius: 50%; flex: none;
+  background: transparent; transition: background-color .2s ease;
+}
+.pj-cast-btn.is-active .pj-cast-o { background: var(--pj-accent); }
+.pj-cast-name { white-space: nowrap; }
+.pj-cast-num {
+  font-family: var(--pj-serif); font-size: 12.5px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* —— 手机端 360px 竖长型「千年の物語」：左轴统一流 + 100% 满宽出血展图 + 底部一字匀称展期数值 —— */
+.pj-root[data-wide="false"] .pj-poster {
+  height: auto; min-height: 496px;
+  display: flex; flex-direction: column;
+  padding: 16px 18px 16px 18px;
+  gap: 0;
+}
+.pj-root[data-wide="false"] .pj-floral-wm { width: 158px; height: 158px; top: 70px; right: -8px; opacity: .54; }
+.pj-root[data-wide="false"] .pj-top { padding-bottom: 12px; }
+.pj-root[data-wide="false"] .pj-eyebrow { font-size: 10px; letter-spacing: .16em; }
+.pj-root[data-wide="false"] .pj-cg-nav { font-size: 10px; }
+.pj-root[data-wide="false"] .pj-close { font-size: 10px; letter-spacing: .18em; }
+
+.pj-root[data-wide="false"] .pj-left { display: contents; }
+.pj-root[data-wide="false"] .pj-title-block { order: 2; padding-bottom: 14px; gap: 5px; }
+.pj-root[data-wide="false"] .pj-name { font-size: 35px; letter-spacing: .16em; }
+.pj-root[data-wide="false"] .pj-stage { font-size: 11px; letter-spacing: .14em; }
+.pj-root[data-wide="false"] .pj-sub-en { font-size: 9.5px; }
+
+/* 中段 100% 左右满边出血展图，竖排英文轻盈浮在图右内缘（完全复刻「千年の物語」对称画幅） */
+.pj-root[data-wide="false"] .pj-right {
+  order: 3; position: relative; height: 224px;
+  margin: 0 -18px; gap: 0;
+}
+.pj-root[data-wide="false"] .pj-stage-box { border-radius: 0; }
+.pj-root[data-wide="false"] .pj-en-vert {
+  position: absolute; top: 50%; right: 10px; transform: translateY(-50%); z-index: 3;
+  font-size: 14px; letter-spacing: .08em;
+  color: rgba(255, 255, 255, .82);
+  text-shadow: 0 1px 10px rgba(18, 34, 34, .48);
+  max-height: 88%;
+}
+.pj-root[data-wide="false"] .pj-photo-note { font-size: 9px; left: 14px; bottom: 8px; }
+
+/* 底部①：统一左轴单行展期数值带（好感 62+4 / 信任 54+2  了解 41  芥蒂 8 全部同顶同底一字匀称排开） */
+.pj-root[data-wide="false"] .pj-date-block {
+  order: 4; margin-top: 16px;
+  display: flex; flex-direction: row; align-items: flex-end; justify-content: flex-start;
+  gap: 20px;
+}
+.pj-root[data-wide="false"] .pj-date-pair {
+  display: flex; align-items: flex-end; gap: 11px; flex: none;
+}
+.pj-root[data-wide="false"] .pj-score-col { gap: 4px; }
+.pj-root[data-wide="false"] .pj-score-cap { font-size: 9.5px; letter-spacing: .18em; }
+.pj-root[data-wide="false"] .pj-score-num { font-size: 30px; }
+.pj-root[data-wide="false"] .pj-score-num.is-sub { font-size: 24px; line-height: .94; }
+.pj-root[data-wide="false"] .pj-delta { font-size: 10.5px; margin-left: 2px; }
+.pj-root[data-wide="false"] .pj-slash { width: 10px; height: 32px; }
+
+.pj-root[data-wide="false"] .pj-sub-dims {
+  display: flex; align-items: flex-end; gap: 18px; flex: none;
+}
+.pj-root[data-wide="false"] .pj-sub-dims .pj-hsep { display: none; }
+.pj-root[data-wide="false"] .pj-sdim {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+}
+.pj-root[data-wide="false"] .pj-sdim-k { font-size: 9.5px; letter-spacing: .16em; line-height: 1; }
+.pj-root[data-wide="false"] .pj-sdim-v { font-size: 22px; line-height: .92; color: var(--pj-ink-2); }
+
+/* 底部②③：同左轴的极简人物切换行 + 馆时微注脚（干净统一，不再左右拉扯） */
+.pj-root[data-wide="false"] .pj-bottom {
+  order: 5; padding-top: 13px;
+  display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 7px;
+}
+.pj-root[data-wide="false"] .pj-cast {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 14px;
+}
+.pj-root[data-wide="false"] .pj-cast-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; letter-spacing: .1em;
+}
+.pj-root[data-wide="false"] .pj-cast-o { width: 4px; height: 4px; }
+.pj-root[data-wide="false"] .pj-cast-num { font-size: 11.5px; }
+
+.pj-root[data-wide="false"] .pj-hero-list { gap: 2px 7px; }
+.pj-root[data-wide="false"] .pj-item { gap: 4px; }
+.pj-root[data-wide="false"] .pj-item-k { font-size: 9.5px; letter-spacing: .08em; }
+.pj-root[data-wide="false"] .pj-item-v { font-size: 10.5px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pj-root *, .pj-cover-img { animation: none !important; transition: none !important; transform: none !important; }
+}

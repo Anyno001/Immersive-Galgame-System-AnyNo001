@@ -103,6 +103,29 @@ export function createPublicApi(app) {
                 return Array.isArray(rows) ? JSON.parse(JSON.stringify(rows)) : [];
             } catch (error) { return []; }
         },
+        // 当前聊天的已收录 CG / 照片 / 场景图只读快照（异步，供隐藏模式海报状态栏轮换使用）：[{ key, src, kind, caption, favorite, updatedAt, messageId }]。
+        async cgs(options = {}) {
+            try {
+                const read = app.statsReaders && app.statsReaders.cgs;
+                const rows = typeof read === 'function' ? await read(options) : [];
+                return Array.isArray(rows) ? JSON.parse(JSON.stringify(rows)) : [];
+            } catch (error) { return []; }
+        },
+        // CG / 场景图库更新版本号（同步只读整数，新 CG 落盘时递增，供状态栏即时刷新）。
+        cgsVersion() {
+            try {
+                const read = app.statsReaders && app.statsReaders.cgsVersion;
+                return typeof read === 'function' ? Number(read()) || 0 : 0;
+            } catch (error) { return 0; }
+        },
+        // 杂志海报头图元信息（同步只读）：{ title, worldview, worldEn }。
+        posterMeta() {
+            try {
+                const read = app.statsReaders && app.statsReaders.posterMeta;
+                const info = typeof read === 'function' ? read() : null;
+                return info && typeof info === 'object' ? JSON.parse(JSON.stringify(info)) : null;
+            } catch (error) { return null; }
+        },
     };
     groupedApi.stats = statsApi;
     // 对外播手机通知卡：只播演出，不写正文与聊天数据；阅读器没开不播；同步返回，异常吞掉。

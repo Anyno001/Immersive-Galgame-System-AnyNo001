@@ -48,9 +48,20 @@
         if (all[i].getAttribute('is_user') !== 'true' && all[i].getAttribute('is_system') !== 'true') { lastAi = all[i]; break; }
       }
       var id = mes.getAttribute('mesid');
-      return { latest: lastAi ? lastAi === mes : true, mesKey: id != null && id !== '' ? 'mes:' + id : mes };
+      var numId = id != null && id !== '' && !isNaN(Number(id)) ? Number(id) : null;
+      return { latest: lastAi ? lastAi === mes : true, mesKey: id != null && id !== '' ? 'mes:' + id : mes, messageId: numId };
     } catch (e) { /* 取不到按最新楼处理 */ }
-    return { latest: true, mesKey: null };
+    return { latest: true, mesKey: null, messageId: null };
+  }
+
+  function absUrl(raw) {
+    var s = String(raw || '').trim();
+    if (!s || /^(?:data:|blob:|https?:\/\/)/i.test(s)) return s;
+    try {
+      var base = host && host.location && host.location.href;
+      if (base) return new URL(s, base).href;
+    } catch (e) { /* 原样返回 */ }
+    return s;
   }
 
   var names = parseNames(root.getAttribute('data-p') || '');
@@ -116,7 +127,12 @@
     window.IGSData.chars = pick.map(function (r) {
       var dims = {}, prev = {}, dl = info.latest ? state.deltas[r.name] || {} : {};
       DIMS.forEach(function (k) { dims[k] = Math.round(Number(r.dims && r.dims[k]) || 0); if (dl[k]) prev[k] = dims[k] - dl[k]; });
-      if (r.avatar) avatars[r.name] = r.avatarKind === 'sprite' ? { src: r.avatar, size: '260% auto', pos: '50% 3%' } : { src: r.avatar, size: 'cover', pos: '50% 18%' };
+      if (r.avatar) {
+        var avUrl = absUrl(r.avatar);
+        avatars[r.name] = r.avatarKind === 'sprite'
+          ? { src: avUrl, size: '260% auto', pos: '50% 3%', portraitSize: '175% auto', portraitPos: '50% 6%', kind: 'sprite' }
+          : { src: avUrl, size: 'cover', pos: '50% 18%', portraitSize: 'cover', portraitPos: '50% 18%', kind: 'avatar' };
+      }
       return { name: r.name, stage: r.stage || '', dims: dims, prev: prev };
     });
     window.IGSAvatars = avatars;
@@ -138,26 +154,69 @@
     } catch (e) { /* 不能调高度就算了 */ }
   }
 
-  function draw(animate) {
+  var cgsBusy = false;
+  var cgsFetchedAt = 0;
+  var cgsLastRev = -1;
+
+  function loadCgsIfNeeded(api, info, force) {
+    if (!window.IGSConcept || !window.IGSConcept.needsCgs) return;
+    if (!Array.isArray(window.IGSData.cgs)) window.IGSData.cgs = [];
+    window.IGSData.cgsLoaded = true;
+    if (!api || !api.stats || typeof api.stats.cgs !== 'function') return;
+    var rev = typeof api.stats.cgsVersion === 'function' ? (Number(api.stats.cgsVersion()) || 0) : 0;
+    var revChanged = rev !== cgsLastRev && cgsLastRev >= 0;
+    if (cgsBusy) return;
+    if (!force && !revChanged && cgsFetchedAt > 0 && Date.now() - cgsFetchedAt < 15000) return;
+    cgsBusy = true;
+    cgsLastRev = rev;
+    var query = { limit: 8 };
+    if (info && info.messageId != null) query.messageId = info.messageId;
+    Promise.resolve(api.stats.cgs(query)).then(function (list) {
+      cgsBusy = false;
+      cgsFetchedAt = Date.now();
+      if (Array.isArray(list)) {
+        window.IGSData.cgs = list.map(function (it) { return it && it.src ? Object.assign({}, it, { src: absUrl(it.src) }) : it; }).filter(Boolean);
+        window.IGSData.cgsLoaded = true;
+        draw(false);
+      }
+    }, function () {
+      cgsBusy = false;
+      cgsFetchedAt = Date.now();
+    });
+  }
+
+  function draw(animate, forceCgs) {
     var api = findIGS();
     if (!api || !fillData(api)) { document.body.style.display = 'none'; resize(true); return; }
+    var info = mesInfo();
+    if (api.stats && typeof api.stats.posterMeta === 'function') {
+      try { window.IGSData.posterMeta = api.stats.posterMeta() || null; } catch (e) { /* */ }
+    }
+    loadCgsIfNeeded(api, info, !!forceCgs);
     document.body.style.display = '';
     copyTheme();
-    var sig = JSON.stringify([window.IGSData.chars, window.IGSData.hero, expanded, window.IGSAvatars]);
+    var cgKeys = Array.isArray(window.IGSData.cgs) ? window.IGSData.cgs.map(function (g) { return g && g.key; }) : [];
+    var sig = JSON.stringify([window.IGSData.chars, window.IGSData.hero, expanded, window.IGSAvatars, cgKeys, window.IGSData.posterMeta]);
     if (sig === lastSig) return;
     lastSig = sig;
     root.classList.toggle('is-anim', !!animate);
     window.IGSConcept.render(root, window.IGSData, { expanded: expanded, w: root.clientWidth || 360 });
+    if (window.IGSConcept.after) window.IGSConcept.after(root);
     if (!window.IGSData.hero.length) { var h = root.querySelector('.d-hero'); if (h) h.remove(); }
     resize(false);
   }
 
   root.addEventListener('click', function (e) {
-    if (!e.target.closest('[data-sb-toggle]')) return;
-    expanded = !expanded;
-    try { host.localStorage[expanded ? 'setItem' : 'removeItem']('igs.statusBar.expanded', '1'); } catch (err) { /* 记不住就算了 */ }
-    lastSig = '';
-    draw(true);
+    if (e.target.closest('[data-sb-toggle]')) {
+      expanded = !expanded;
+      try { host.localStorage[expanded ? 'setItem' : 'removeItem']('igs.statusBar.expanded', '1'); } catch (err) { /* 记不住就算了 */ }
+      lastSig = '';
+      draw(true, expanded);
+      return;
+    }
+    if (e.target.closest('[data-pcv-char],[data-pcv-prev],[data-pcv-next],[data-pv-char],[data-pv-prev],[data-pv-next],[data-pj-char],[data-pj-prev],[data-pj-next],[data-pgz-char],[data-pgz-prev],[data-pgz-next],[data-plit-char],[data-plit-prev],[data-plit-next]')) {
+      setTimeout(function () { resize(false); }, 0);
+    }
   });
 
   copyTheme();

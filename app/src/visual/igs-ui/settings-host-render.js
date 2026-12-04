@@ -79,6 +79,7 @@ import { dialogSkinLabel, getDialogSkinChoices } from './dialog-skin-catalog.js'
 import { DIALOG_SKIN_XIANXIA_INK } from './dialog-theme-xianxia.js';
 import { DIALOG_SKIN_QINGLV, normalizeQinglvArt, normalizeQinglvLayout } from './dialog-theme-guofeng.js';
 import { BREAD_DIARY_PAPERS, DIALOG_SKIN_BREAD_DIARY, normalizeBreadDiaryPaper } from './dialog-theme-bread-diary.js';
+import { TITLE_SCREEN_STYLES, normalizeTitleScreenStyle } from './title-screen.js';
 import { DIALOG_SKIN_MAGIC_ACADEMY, MAGIC_HOUSES, magicHouseChoices, magicHouseFor, normalizeMagicAccent } from './dialog-theme-css-skins.js';
 import { VOICE_BARK_FREQUENCIES, normalizeVoiceBarkSettings } from './voice-bark.js';
 import { TTS_API_FORMATS, TTS_BILINGUAL_MODES, TTS_CACHE_LIMIT, TTS_THOUGHT_BILINGUAL_MODES, TTS_CUSTOM_METHODS, TTS_CUSTOM_RESPONSES, TTS_PROVIDERS, TTS_RATES, TTS_RESPONSE_FORMATS, TTS_TRANSPORTS, findSystemVoice, hasNaturalSystemVoice, listSystemVoices, normalizeTtsSettings, parseVoicePool, systemVoiceOptions, ttsApiVoiceGroups, ttsApiVoiceOptions, ttsMixedContentRisk, ttsNarratorVoiceGroups } from './tts.js';
@@ -100,7 +101,7 @@ import { renderPromptEntryFields } from './prompt-entries-fields.js';
 import { getLastPromptReport } from '../../scene/prompt-triggers.js';
 import { resolveRenderQuality } from './render-quality.js';
 import { isMatteUnlocked } from '../../media/matte-unlock.js';
-import { isPopupBridgeOn, isPopupBridgeShown } from '../../media/popup-bridge-unlock.js';
+import { getStatusBarStyle, isPopupBridgeOn, isPopupBridgeShown, STATUS_BAR_STYLE_NOTES, STATUS_BAR_STYLE_OPTIONS } from '../../media/popup-bridge-unlock.js';
 
 // 这几个分类的页面按当前角色卡显示（适配世界、本卡对话框风格提示、仪表盘现状）。
 const READER_SCOPE_CATEGORIES = new Set(['dash', 'style', 'text', 'ui', 'perf', 'sound']);
@@ -974,7 +975,11 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             get hiddenModeField() {
                 if (!isPopupBridgeShown(hostGlobal)) return '';
                 const on = isPopupBridgeOn(hostGlobal);
-                return `<div class="igs-source-filter"><div class="igs-source-filter-title">隐藏模式</div><div class="igs-settings-row"><button type="button" class="igs-switch${on ? ' is-on' : ''}" data-action="popup-bridge-off" aria-pressed="${on}"><i></i><span>数值状态栏</span></button></div><div class="igs-source-filter-note">开启后会在最新一楼末尾显示好感与主角数值，数值变动以普通弹窗提醒（受「显示提示弹窗」控制），点击魔法棒或快捷入口将直接打开设置面板。关闭后恢复阅读器界面。</div></div>`;
+                const style = getStatusBarStyle(hostGlobal);
+                const stylePicker = on
+                    ? `<div class="igs-settings-row" style="margin-top:8px">${field('', '状态栏样式', segmentedInput('', style, STATUS_BAR_STYLE_OPTIONS, '状态栏样式', { action: 'status-bar-style' }))}</div><div class="igs-source-filter-note">${esc(STATUS_BAR_STYLE_NOTES[style] || '')}</div>`
+                    : '';
+                return `<div class="igs-source-filter"><div class="igs-source-filter-title">隐藏模式</div><div class="igs-settings-row"><button type="button" class="igs-switch${on ? ' is-on' : ''}" data-action="popup-bridge-off" aria-pressed="${on}"><i></i><span>数值状态栏</span></button></div>${stylePicker}<div class="igs-source-filter-note">开启后会在最新一楼末尾显示好感与主角数值，数值变动以普通弹窗提醒（受「显示提示弹窗」控制），点击魔法棒或快捷入口将直接打开设置面板。关闭后恢复阅读器界面。</div></div>`;
             },
             get fontSizeField() { return field('readerSettings.fontSize', '字体大小', selectInput('readerSettings.fontSize', reader.fontSize, [12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30].map((n) => [n, `${n}px`]))); },
             get dialogFontWeightField() { return field('readerSettings.dialogFontWeight', '对话框字重', selectInput('readerSettings.dialogFontWeight', reader.dialogFontWeight == null ? 'null' : reader.dialogFontWeight, [['null', '跟随当前样式'], [300, '细体'], [400, '常规'], [500, '中等'], [700, '粗体']])); },
@@ -1000,6 +1005,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             get toolbarScaleField() { return field('readerSettings.toolbarScale', '工具栏大小', selectInput('readerSettings.toolbarScale', reader.toolbarScale, [20, 40, 60, 80, 100, 120, 140, 160, 180, 200].map((n) => [n, `${n}%`]))); },
             get inputPlacementField() { return field('readerSettings.inputPlacement', '输入框位置', selectInput('readerSettings.inputPlacement', reader.inputPlacement === 'float' ? 'float' : 'dialog', [['dialog', '在对话框里'], ['float', '悬浮上方']])); },
             get toolbarDockField() { return field('readerSettings.toolbarDock', '工具栏位置', selectInput('readerSettings.toolbarDock', reader.toolbarDock || 'top', [['float', '紧贴对话框'], ['top', '顶部固定']])); },
+            get titleScreenStyleField() { return field('readerSettings.titleScreenStyle', '主界面款式', selectInput('readerSettings.titleScreenStyle', normalizeTitleScreenStyle(reader.titleScreenStyle), TITLE_SCREEN_STYLES)); },
             get resumePromptField() { return field('readerSettings.resumePrompt', '续读提示', selectInput('readerSettings.resumePrompt', reader.resumePrompt === 'simple' ? 'simple' : 'title', [['title', '主界面样式'], ['simple', '简易弹窗']])); },
             get toolbarSplitField() { return field('readerSettings.toolbarSplit', '按钮分布', selectInput('readerSettings.toolbarSplit', reader.toolbarSplit || 'split', [['split', '顶栏+对话框下'], ['top', '全在顶栏'], ['dialog', '全在对话框下']])); },
             get toolbarPlateField() { return field('readerSettings.toolbarPlate', '工具栏背景', selectInput('readerSettings.toolbarPlate', reader.toolbarPlate || 'off', [['blur', '毛玻璃模糊'], ['solid', '纯色背景'], ['off', '无背景']])); },

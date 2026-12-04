@@ -1,0 +1,339 @@
+/* 东京时尚刊海报状态栏（参考 GINZA Magazine House 封面：暖灰卡纸 × 手绘朱红大 G 压图角 × 右上朱红斜杠导语 × 左侧粗红大数字 × 底部粗红大标题 · 全程零横线） */
+.pgz-root {
+  --pgz-paper: #d7cfc7;
+  --pgz-paper-deep: #cbc2b9;
+  --pgz-red: #b50c12;
+  --pgz-red-2: rgba(181, 12, 18, .76);
+  --pgz-red-3: rgba(181, 12, 18, .48);
+  --pgz-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  --pgz-disp: "Arial Black", "Bahnschrift", "Impact", "Helvetica Neue", sans-serif;
+  --pgz-ease: cubic-bezier(.22, .74, .22, 1);
+  margin-top: 16px;
+  padding: 4px 12px 10px;
+  position: relative;
+}
+.pgz-root * { box-sizing: border-box; }
+
+/* ============== 折叠态：偏细长 GINZA 暖灰朱红小海报（点开展开更多） ============== */
+.pgz-strip {
+  position: relative; width: 100%; height: 92px; overflow: hidden; border-radius: 3px;
+  background: var(--pgz-paper); color: var(--pgz-red);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
+  isolation: isolate;
+  transition: background-color .55s ease, color .55s ease;
+}
+.pgz-strip.is-neg {
+  --pgz-paper: #cec9c4;
+  --pgz-red: #52383b;
+  --pgz-red-2: rgba(82, 56, 59, .78);
+  --pgz-red-3: rgba(82, 56, 59, .48);
+}
+.pgz-strip-hit {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  position: relative; z-index: 2;
+  width: 100%; height: 100%;
+  display: grid; grid-template-columns: auto 1fr 42% auto;
+  align-items: center; column-gap: 14px;
+  padding: 10px 14px 10px 14px;
+}
+.pgz-strip-g {
+  width: 52px; height: 64px; flex: none; display: block;
+  color: var(--pgz-red); transition: color .55s ease;
+}
+.pgz-strip-g svg, .pgz-brush-g svg { width: 100%; height: 100%; display: block; }
+.pgz-strip-info {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0;
+}
+.pgz-strip-text {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0;
+}
+.pgz-strip-kicker {
+  font-family: var(--pgz-sans); font-size: 9px; font-weight: 700; letter-spacing: .12em;
+  color: var(--pgz-red-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pgz-strip-name {
+  font-family: var(--pgz-sans); font-size: 21px; font-weight: 900; letter-spacing: -.01em;
+  color: var(--pgz-red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pgz-strip-others {
+  display: flex; align-items: baseline; gap: 8px;
+  font-family: var(--pgz-sans); font-size: 10px; font-weight: 600; color: var(--pgz-red-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pgz-strip-score {
+  display: inline-flex; align-items: flex-start; flex: none; white-space: nowrap;
+}
+.pgz-strip-num {
+  font-family: var(--pgz-disp); font-size: 36px; font-weight: 900; line-height: .82;
+  letter-spacing: -.04em; color: var(--pgz-red); font-variant-numeric: tabular-nums;
+}
+.pgz-strip-delta {
+  font-family: var(--pgz-sans); font-size: 11px; font-weight: 800;
+  margin-left: 2px; margin-top: 1px; color: var(--pgz-red);
+}
+.pgz-strip-delta.is-down { color: var(--pgz-red-3); }
+.pgz-strip-stage {
+  position: relative; height: 100%; overflow: hidden; border-radius: 1px;
+  background: #1a1716;
+}
+.pgz-strip-img {
+  position: absolute; inset: 0; display: block;
+  background-size: cover; background-position: 50% 22%; background-repeat: no-repeat;
+  opacity: 0; transition: opacity .75s ease;
+}
+.pgz-strip-img.is-active { opacity: 1; }
+.pgz-strip-img.is-sprite { background-size: auto 230%; background-position: 50% 10%; }
+.pgz-strip.is-neg .pgz-strip-img { filter: saturate(.28) contrast(1.04); }
+.pgz-strip-ph {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-family: var(--pgz-disp); font-size: 32px; color: rgba(255, 255, 255, .14);
+}
+.pgz-strip-more {
+  writing-mode: vertical-rl; align-self: center;
+  font-family: var(--pgz-sans); font-size: 10px; font-weight: 800; letter-spacing: .2em;
+  color: var(--pgz-red-2); transition: color .2s ease;
+}
+.pgz-strip-hit:hover .pgz-strip-more { color: var(--pgz-red); }
+
+.pgz-root[data-wide="false"] .pgz-strip { height: 84px; }
+.pgz-root[data-wide="false"] .pgz-strip-hit {
+  grid-template-columns: auto 1fr 34% auto;
+  column-gap: 8px; padding: 9px 9px 9px 10px;
+}
+.pgz-root[data-wide="false"] .pgz-strip-g { width: 40px; height: 50px; }
+.pgz-root[data-wide="false"] .pgz-strip-kicker { font-size: 8px; letter-spacing: .04em; }
+.pgz-root[data-wide="false"] .pgz-strip-name { font-size: 17px; }
+.pgz-root[data-wide="false"] .pgz-strip-others { display: none; }
+.pgz-root[data-wide="false"] .pgz-strip-num { font-size: 27px; }
+.pgz-root[data-wide="false"] .pgz-strip-more { font-size: 9px; letter-spacing: .14em; }
+
+/* ============== 展开态：GINZA 暖灰卡纸 × 手绘朱红大 G 封面（桌面横版 / 手机原版竖长） ============== */
+.pgz-poster {
+  position: relative; width: 100%; overflow: hidden; border-radius: 3px;
+  height: 416px;
+  background: var(--pgz-paper);
+  color: var(--pgz-red);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .24);
+  display: grid;
+  grid-template-columns: 27% 1fr 16px;
+  grid-template-rows: auto 1fr auto;
+  padding: 16px 8px 16px 20px;
+  column-gap: 0;
+  isolation: isolate;
+  transition: background-color .55s ease, color .55s ease;
+  animation: pgz-in .54s var(--pgz-ease) both;
+}
+.pgz-poster.is-neg {
+  --pgz-paper: #cdc8c3;
+  --pgz-red: #4d3538;
+  --pgz-red-2: rgba(77, 53, 56, .78);
+  --pgz-red-3: rgba(77, 53, 56, .48);
+}
+.pgz-root:not(.is-anim) .pgz-poster { animation: none; }
+@keyframes pgz-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* 标志性手绘朱红大 G（自由压在左上角留白与大片左上角之上，内联 SVG 实时跟随取色换色） */
+.pgz-brush-g {
+  position: absolute; top: 8px; left: 10px; width: 146px; height: 178px;
+  z-index: 6; pointer-events: none;
+  color: var(--pgz-red); transition: color .55s ease;
+}
+
+/* —— 右上角：GINZA 标志性右对齐朱红斜杠专题导语 + 切图与收起 —— */
+.pgz-top {
+  grid-column: 2; grid-row: 1;
+  position: relative; z-index: 4;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+  padding: 0 12px 10px 40px;
+  text-align: right;
+}
+.pgz-top-bar {
+  display: inline-flex; align-items: center; gap: 10px;
+  margin-bottom: 2px;
+}
+.pgz-cg-nav {
+  display: inline-flex; align-items: center; gap: 2px; white-space: nowrap;
+  font-family: var(--pgz-sans); font-size: 10px; font-weight: 700; letter-spacing: .08em;
+  color: var(--pgz-red-2); font-variant-numeric: tabular-nums;
+}
+.pgz-cg-idx { white-space: nowrap; }
+.pgz-cg-btn {
+  all: unset; cursor: pointer; display: inline-grid; place-items: center;
+  width: 18px; height: 18px; border-radius: 50%; font-size: 13px; line-height: 1;
+  color: var(--pgz-red); transition: background-color .18s ease;
+}
+.pgz-cg-btn:hover, .pgz-cg-btn:focus-visible { background: rgba(181, 12, 18, .1); }
+.pgz-close {
+  all: unset; cursor: pointer; white-space: nowrap;
+  padding: 2px 7px; border-radius: 2px;
+  font-family: var(--pgz-sans); font-size: 10px; font-weight: 800; letter-spacing: .16em;
+  color: var(--pgz-red); transition: background-color .18s ease;
+}
+.pgz-close:hover, .pgz-close:focus-visible { background: rgba(181, 12, 18, .12); }
+
+.pgz-lead-copy {
+  font-family: var(--pgz-sans); font-size: 13.5px; font-weight: 900; letter-spacing: .02em;
+  color: var(--pgz-red); line-height: 1.25;
+}
+.pgz-coverlines {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+}
+.pgz-cline {
+  display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 2px 5px;
+  font-family: var(--pgz-sans); font-size: 10.5px; font-weight: 700; line-height: 1.35;
+  color: var(--pgz-red);
+}
+.pgz-slash-sep { color: var(--pgz-red-3); font-weight: 400; margin: 0 2px; }
+.pgz-item { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+.pgz-item-k { font-weight: 700; color: var(--pgz-red-2); }
+.pgz-item-v { font-family: var(--pgz-disp); font-size: 11px; font-weight: 800; color: var(--pgz-red); font-variant-numeric: tabular-nums; }
+.pgz-item.is-warn .pgz-item-v { text-decoration: underline; text-underline-offset: 2px; }
+.pgz-item-d { font-family: var(--pgz-sans); font-size: 9.5px; font-weight: 800; margin-left: 1px; color: var(--pgz-red); }
+.pgz-item-d.is-down { color: var(--pgz-red-3); }
+.pgz-hero-list {
+  display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 2px 5px;
+  margin: 0; padding: 0; border: 0;
+}
+
+/* —— 左侧暖灰边栏：粗红期号式大数字（如 12）+ 英文小标 + 左下人物署名 —— */
+.pgz-left {
+  grid-column: 1; grid-row: 2;
+  position: relative; z-index: 4;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 118px 14px 10px 4px;
+  min-width: 0;
+}
+.pgz-issue-block {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+}
+.pgz-score { display: inline-flex; align-items: flex-start; white-space: nowrap; }
+.pgz-score-num {
+  font-family: var(--pgz-disp); font-size: 52px; font-weight: 900; line-height: .82;
+  letter-spacing: -.05em; color: var(--pgz-red); font-variant-numeric: tabular-nums;
+}
+.pgz-delta {
+  font-family: var(--pgz-sans); font-size: 13px; font-weight: 900;
+  margin-left: 3px; margin-top: 2px; color: var(--pgz-red);
+}
+.pgz-delta.is-down { color: var(--pgz-red-3); }
+.pgz-issue-sub {
+  font-family: var(--pgz-sans); font-size: 8.5px; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; line-height: 1.35; color: var(--pgz-red);
+}
+.pgz-credit {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+}
+.pgz-credit-name {
+  font-family: var(--pgz-sans); font-size: 14px; font-weight: 900; letter-spacing: .06em;
+  color: var(--pgz-red);
+}
+.pgz-credit-sub {
+  font-family: var(--pgz-sans); font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
+  color: var(--pgz-red-2);
+}
+
+/* —— 中右主剧照（干净大片，左上角被手绘红 G 轻压） —— */
+.pgz-stage {
+  grid-column: 2; grid-row: 2;
+  position: relative; z-index: 2;
+  overflow: hidden; min-width: 0; min-height: 0;
+  margin-right: 6px;
+  background: #141110;
+}
+.pgz-canvas { position: absolute; inset: 0; overflow: hidden; }
+.pgz-cover-img {
+  position: absolute; inset: 0; display: block;
+  background-size: cover; background-position: 50% 22%; background-repeat: no-repeat;
+  opacity: 0; transform: scale(1.024);
+  transition: opacity .9s var(--pgz-ease), transform 8s linear, filter .6s ease;
+}
+.pgz-cover-img.is-active { opacity: 1; transform: scale(1); }
+.pgz-cover-img.is-sprite { background-size: auto 138%; background-position: 52% 6%; }
+.pgz-poster.is-neg .pgz-cover-img { filter: saturate(.25) contrast(1.06); }
+.pgz-empty-art {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(ellipse 76% 68% at 50% 38%, #2e2422, #120f0f 85%);
+}
+.pgz-empty-glyph {
+  font-family: var(--pgz-disp); font-size: 112px; color: rgba(255, 255, 255, .08); user-select: none;
+}
+.pgz-photo-note {
+  position: absolute; left: 10px; bottom: 8px; z-index: 2;
+  font-family: var(--pgz-sans); font-size: 9.5px; font-weight: 600; letter-spacing: .08em;
+  color: rgba(255, 255, 255, .82); text-shadow: 0 1px 8px rgba(0, 0, 0, .65);
+  max-width: calc(100% - 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* 最右缘极细白色竖排刊号微字（复刻 GINZA 右边栏白字） */
+.pgz-spine {
+  grid-column: 3; grid-row: 1 / -1;
+  writing-mode: vertical-rl;
+  align-self: center; justify-self: center;
+  font-family: var(--pgz-sans); font-size: 7.5px; font-weight: 600; letter-spacing: .16em;
+  color: rgba(255, 255, 255, .74); user-select: none; white-space: nowrap;
+  max-height: 92%; overflow: hidden;
+}
+
+/* —— 底部暖灰通栏：GINZA 标志性特粗朱红大标题 + 角色斜杠切页 —— */
+.pgz-bottom {
+  grid-column: 1 / 3; grid-row: 3;
+  position: relative; z-index: 4;
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: 6px 18px;
+  padding: 12px 12px 0 2px;
+}
+.pgz-headline {
+  font-family: var(--pgz-sans); font-size: 27px; font-weight: 900; line-height: 1.05;
+  letter-spacing: -.01em; color: var(--pgz-red);
+}
+.pgz-cast {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px;
+}
+.pgz-cast-btn {
+  all: unset; cursor: pointer;
+  display: inline-flex; align-items: baseline; gap: 4px;
+  font-family: var(--pgz-sans); font-size: 11.5px; font-weight: 700;
+  color: var(--pgz-red-3); transition: color .18s ease;
+}
+.pgz-cast-btn:hover, .pgz-cast-btn:focus-visible { color: var(--pgz-red-2); }
+.pgz-cast-btn.is-active { color: var(--pgz-red); font-weight: 900; }
+.pgz-cast-dot {
+  width: 5px; height: 5px; border-radius: 50%; align-self: center;
+  background: transparent; transition: background-color .18s ease;
+}
+.pgz-cast-btn.is-active .pgz-cast-dot { background: var(--pgz-red); }
+.pgz-cast-num { font-family: var(--pgz-disp); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* —— 手机端 360px 原汁原味竖长型 GINZA 封面 —— */
+.pgz-root[data-wide="false"] .pgz-poster {
+  height: 504px;
+  grid-template-columns: 28% 1fr 12px;
+  padding: 12px 4px 13px 12px;
+}
+.pgz-root[data-wide="false"] .pgz-brush-g {
+  top: 6px; left: 6px; width: 114px; height: 140px;
+}
+.pgz-root[data-wide="false"] .pgz-top { padding: 0 6px 8px 18px; }
+.pgz-root[data-wide="false"] .pgz-lead-copy { font-size: 10.5px; }
+.pgz-root[data-wide="false"] .pgz-cline { font-size: 9px; gap: 1px 4px; }
+.pgz-root[data-wide="false"] .pgz-item-v { font-size: 9.5px; }
+.pgz-root[data-wide="false"] .pgz-left { padding: 94px 8px 8px 2px; }
+.pgz-root[data-wide="false"] .pgz-score-num { font-size: 38px; }
+.pgz-root[data-wide="false"] .pgz-delta { font-size: 11px; }
+.pgz-root[data-wide="false"] .pgz-issue-sub { font-size: 7.5px; }
+.pgz-root[data-wide="false"] .pgz-credit-name { font-size: 12px; }
+.pgz-root[data-wide="false"] .pgz-credit-sub { font-size: 9px; }
+.pgz-root[data-wide="false"] .pgz-stage { margin-right: 4px; }
+.pgz-root[data-wide="false"] .pgz-photo-note { display: none; }
+.pgz-root[data-wide="false"] .pgz-spine { font-size: 6.5px; }
+.pgz-root[data-wide="false"] .pgz-bottom {
+  padding: 10px 6px 0 0; gap: 6px 10px;
+  flex-direction: column; align-items: flex-start;
+}
+.pgz-root[data-wide="false"] .pgz-headline { font-size: 21px; }
+.pgz-root[data-wide="false"] .pgz-cast-btn { font-size: 10.5px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pgz-root *, .pgz-cover-img, .pgz-strip-img { animation: none !important; transition: none !important; transform: none !important; }
+}
