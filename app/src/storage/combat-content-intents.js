@@ -23,18 +23,26 @@ export function validCombatContentIntent(value, chatId) {
 
 export function createCombatContentIntents(storage) {
     const memory = new Map();
-    function read(chatId) {
-        if (!chatId) return { ok: false, reason: 'combat-session-unavailable' };
+    // 损坏或不合规的战斗内容待写意图无法据以补交，直接丢弃避免永久阻断主角建档。
+    function discard(chatId) {
         try {
-            const raw = storage ? storage.getItem(combatContentIntentKey(chatId)) : memory.get(chatId) ?? null;
-            if (raw === null) return { ok: true, intent: null };
-            const intent = JSON.parse(raw);
-            return validCombatContentIntent(intent, chatId)
-                ? { ok: true, intent }
-                : { ok: false, reason: 'combat-content-intent-invalid' };
+            if (storage) storage.removeItem(combatContentIntentKey(chatId));
+            else memory.delete(chatId);
+            return { ok: true, intent: null, discarded: true };
         } catch {
             return { ok: false, reason: 'combat-content-intent-read-failed' };
         }
+    }
+    function read(chatId) {
+        if (!chatId) return { ok: false, reason: 'combat-session-unavailable' };
+        let raw;
+        try { raw = storage ? storage.getItem(combatContentIntentKey(chatId)) : memory.get(chatId) ?? null; } catch {
+            return { ok: false, reason: 'combat-content-intent-read-failed' };
+        }
+        if (raw === null) return { ok: true, intent: null };
+        let intent;
+        try { intent = JSON.parse(raw); } catch { return discard(chatId); }
+        return validCombatContentIntent(intent, chatId) ? { ok: true, intent } : discard(chatId);
     }
     function save(chatId, intent, { allowUpdate = false } = {}) {
         const before = read(chatId);

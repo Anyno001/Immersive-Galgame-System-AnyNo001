@@ -519,6 +519,7 @@ export function createOriginEngine(host) {
             const wallet = await readWallet();
             if (!alive()) return finishStale();
             if (!wallet.ok && !wallet.pending) {
+                if (transientDatabaseRead(wallet)) return databaseWaiting(wallet.reason);
                 return databaseFailure(wallet, 'read');
             }
             blocked = null;
@@ -574,8 +575,13 @@ export function createOriginEngine(host) {
         return verified;
     }
     async function saveDatabase(job) {
-        pendingSaves.set(job.chatId, job);
-        if (chatId === job.chatId) pendingSave = job;
+        const failOrQuiet = (result, fallback) => (job.bestEffort
+            ? { ok: false, reason: result?.reason || fallback }
+            : databaseFailure(result || { reason: fallback }));
+        if (!job.bestEffort) {
+            pendingSaves.set(job.chatId, job);
+            if (chatId === job.chatId) pendingSave = job;
+        }
         let verified;
         if (job.sharedDebit && typeof host.spendSharedPoints === 'function') {
             const spent = job.debitAttempted && typeof host.recoverSharedPointsOp === 'function'
@@ -591,17 +597,17 @@ export function createOriginEngine(host) {
             if (!job.ownerAlive()) return { ok: false, reason: 'request-stale' };
             if (!spent?.ok) {
                 if (!job.alive()) return recoverDatabaseBranch(job);
-                return databaseFailure(spent || { reason: 'points-write-failed' });
+                return failOrQuiet(spent, 'points-write-failed');
             }
             if (Number.isSafeInteger(spent.balance)) walletValue = spent.balance;
             verified = job.originVerified || job.store.read({ fresh: true });
-            if (!verified?.ok) return databaseFailure(verified || { reason: 'origin-database-read-failed' });
+            if (!verified?.ok) return failOrQuiet(verified, 'origin-database-read-failed');
             if (!job.alive()) return recoverDatabaseBranch(job);
             return publishDatabase(job, verified);
         }
         verified = await commitOriginRecord(job);
         if (!job.ownerAlive()) return { ok: false, reason: 'request-stale' };
-        if (!verified.ok) return databaseFailure(verified);
+        if (!verified.ok) return failOrQuiet(verified, 'origin-database-write-failed');
         if (job.sharedCredit && typeof host.creditSharedPoints === 'function') {
             const credited = await host.creditSharedPoints({
                 ...job.sharedCredit, locked: true, shouldStart: job.alive,
@@ -609,11 +615,11 @@ export function createOriginEngine(host) {
             if (!job.ownerAlive()) return { ok: false, reason: 'request-stale' };
             if (!credited?.ok) {
                 if (!job.alive()) return recoverDatabaseBranch(job);
-                return databaseFailure(credited || { reason: 'points-write-failed' });
+                return failOrQuiet(credited, 'points-write-failed');
             }
             if (Number.isSafeInteger(credited.balance)) walletValue = credited.balance;
         }
-        if (!job.alive()) return recoverDatabaseBranch(job);
+        if (!job.alive()) return job.bestEffort ? { ok: false, reason: 'request-stale' } : recoverDatabaseBranch(job);
         return publishDatabase(job, verified);
     }
     async function recoverDatabaseBranch(job) {
@@ -679,19 +685,21 @@ export function createOriginEngine(host) {
         const ownerAlive = event?.ownerAlive || databaseLease();
         const requestedPath = event?.requestedPath || pathLease(Boolean(event));
         const currentRevision = () => !event?.generation || event.revision === JSON.stringify(databaseRaw());
+        const bestEffort = Boolean(event?.bestEffort);
+        const failQueue = (result) => (bestEffort ? { ok: false, reason: result?.reason || 'origin-database-write-failed' } : databaseFailure(result));
         const run = async () => {
             if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
             if (!currentRevision()) return { ok: false, reason: 'origin-generation-conflict' };
             if (blocked || pendingSave || !databaseState) {
-                if (event && !event.generation) deferredEvents.push({ fn, ownerAlive, requestedPath });
-                return { ok: false, reason: blocked || 'origin-database-unavailable', ...(event && !event.generation ? { deferred: true } : {}) };
+                if (event && !event.generation && !bestEffort) deferredEvents.push({ fn, ownerAlive, requestedPath });
+                return { ok: false, reason: blocked || 'origin-database-unavailable', ...(event && !event.generation && !bestEffort ? { deferred: true } : {}) };
             }
             let read = database.read({ fresh: true });
             if (!read.ok && ['combat-table-missing', 'igs-layout-unconfirmed', 'origin-database-read-failed'].includes(read.reason)) {
                 read = await database.load({ shouldStart: ownerAlive });
                 if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
             }
-            if (!read.ok) return databaseFailure(read);
+            if (!read.ok) return failQueue(read);
             if (read.revision !== databaseState.revision) {
                 // ACU 按楼层/滑页保存表格快照：切滑页、删楼或模板重置会导致库内 revision 回退到早期祖先或变空，
                 // 甚至在多滑页间出现同父分叉。只要库内记录本身合法，自动对齐基线并合并缺失分支记录，不触发假冲突。
@@ -703,20 +711,26 @@ export function createOriginEngine(host) {
                     databaseState = read;
                 } else if (advanced) {
                     const adopted = adoptDatabase(read.raw);
-                    if (!adopted.ok) return databaseFailure(adopted);
+                    if (!adopted.ok) return failQueue(adopted);
                     databaseState = read;
                     if (!currentRevision()) return { ok: false, reason: 'origin-generation-conflict' };
                 } else if (!event?.generation && read.raw) {
                     mergeMissingFromRaw(ledger, read.raw);
                     databaseState = read;
                 } else {
-                    return databaseFailure({ reason: 'origin-database-conflict' });
+                    return failQueue({ reason: 'origin-database-conflict' });
                 }
             }
             const wallet = await readWallet();
             if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
             if (!currentRevision()) return { ok: false, reason: 'origin-generation-conflict' };
-            if (!wallet.ok && !wallet.pending) return databaseFailure(wallet);
+            if (!wallet.ok && !wallet.pending) {
+                // 外部积分引擎尚有待结算记录时只拒绝本次操作，不把整个随身系统锁进阻断态。
+                if (wallet.reason === 'points-intent-pending' || wallet.reason === 'points-settlement-pending') {
+                    return { ok: false, reason: wallet.reason };
+                }
+                return failQueue(wallet);
+            }
             const pendingEconomy = wallet.pending === true;
             if (!pendingEconomy && pointsEconomyReady()) {
                 const messages = (ctx() || {}).chat || [];
@@ -725,12 +739,12 @@ export function createOriginEngine(host) {
                     if (typeof host.ensurePointsFloors === 'function') {
                         const saved = await host.ensurePointsFloors(missingFloors.map(f => f.messageId));
                         if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
-                        if (!saved?.ok) return databaseFailure(saved || { reason: 'points-floor-save-failed' });
+                        if (!saved?.ok) return failQueue(saved || { reason: 'points-floor-save-failed' });
                     } else {
                         for (const floor of missingFloors) {
                             const saved = await host.ensurePointsFloor(floor.messageId);
                             if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
-                            if (!saved?.ok) return databaseFailure(saved || { reason: 'points-floor-save-failed' });
+                            if (!saved?.ok) return failQueue(saved || { reason: 'points-floor-save-failed' });
                         }
                     }
                 }
@@ -739,7 +753,7 @@ export function createOriginEngine(host) {
             const opsBefore = ledger.ops.length;
             const previous = { ledger, meta, cache, known };
             const copy = deserializeLedger(databaseRaw(), chatId);
-            if (!copy.ok) return databaseFailure(copy);
+            if (!copy.ok) return failQueue(copy);
             ledger = copy.ledger;
             meta = { ...meta };
             cache = null;
@@ -785,7 +799,7 @@ export function createOriginEngine(host) {
                 const writtenPath = pathLease(true);
                 job = { ...effects, intent, result, ledger, meta, known, beforeKnown: previous.known,
                     chatId, store: database, walletMode: pendingEconomy ? 'pending' : (wallet.mode || 'legacy'),
-                    sharedDebit, sharedCredit,
+                    sharedDebit, sharedCredit, bestEffort,
                     wallet: pendingEconomy ? 0 : wallet.balance, ownerAlive, alive: () => ownerAlive() && writtenPath() };
             } finally {
                 staging = null;
@@ -794,7 +808,7 @@ export function createOriginEngine(host) {
             return saveDatabase(job);
         };
         const locked = () => typeof host.withPointsLock === 'function' ? host.withPointsLock(run) : run();
-        databaseTail = databaseTail.then(locked, locked).catch(() => ownerAlive()
+        databaseTail = databaseTail.then(locked, locked).catch(() => (ownerAlive() && !bestEffort)
             ? databaseFailure({ reason: 'origin-database-write-failed' }) : { ok: false, reason: 'request-stale' });
         return databaseTail;
     }
@@ -822,12 +836,31 @@ export function createOriginEngine(host) {
             setRecovery({ stage: 'save', status: 'loading', reason: blocked || '', busy: true });
             if (job.published) return job.result || { ok: true };
             if (!job.alive()) return recoverDatabaseBranch(job);
-            const present = database.read({ intent: job.intent, fresh: true });
+            let present = database.read({ intent: job.intent, fresh: true });
+            if (!present.ok && ['combat-table-missing', 'igs-layout-unconfirmed', 'origin-database-read-failed'].includes(present.reason)) {
+                present = await database.load({ shouldStart: ownerAlive, intent: job.intent });
+                if (!ownerAlive() || job.chatId !== chatId) return { ok: false, reason: 'request-stale' };
+            }
             if (!present.ok) return databaseFailure(present);
+            const parent = job.intent.record?.payload.parent ?? job.intent.revision;
+            if (present.revision !== job.intent.revision && present.revision !== parent && job.intent?.raw) {
+                const rolledBack = !present.raw
+                    || (Array.isArray(databaseState?.revisions) && databaseState.revisions.includes(present.revision));
+                if (rolledBack) {
+                    const rebased = database.prepare(present, job.intent.raw);
+                    if (!rebased.ok) return databaseFailure(rebased);
+                    job.intent = rebased;
+                }
+            }
             if (present.revision !== job.intent.revision && job.walletMode !== 'pending' && !job.debitAttempted && !job.originVerified) {
                 const wallet = await readWallet({ intent: job.intent });
                 if (!job.alive()) return { ok: false, reason: 'request-stale' };
-                if (!wallet.ok || wallet.balance !== job.wallet) return databaseFailure({ reason: wallet.reason || 'origin-wallet-changed' });
+                if (!wallet.ok) return databaseFailure({ reason: wallet.reason || 'origin-wallet-unavailable' });
+                // 仅扣分操作需要校验余额是否仍足够；非扣分操作或余额仍充足时更新快照继续保存，避免 origin-wallet-changed 永久死锁。
+                if (job.sharedDebit && wallet.balance < job.sharedDebit.cost) {
+                    return databaseFailure({ reason: 'points-insufficient' });
+                }
+                job.wallet = wallet.balance;
             }
             return saveDatabase(job);
         };
@@ -940,7 +973,15 @@ export function createOriginEngine(host) {
                 return;
             }
             ensure();
-            if (blocked) return;
+            if (blocked) {
+                // 若上次仅是可恢复的读取/瞬态失败且无挂起保存，新一轮发消息时自动尝试恢复，不永久停滞。
+                const fatalBlocked = new Set([
+                    'origin-save-newer', 'origin-save-corrupt', 'origin-save-invalid',
+                    'origin-economy-invalid', 'origin-database-invalid', 'origin-database-loading', 'origin-no-chat',
+                ]);
+                if (database && !pendingSave && !fatalBlocked.has(blocked)) loadDatabase();
+                return;
+            }
             remember();
             const chat = (ctx() || {}).chat || [];
             const last = chat[chat.length - 1];
@@ -968,7 +1009,7 @@ export function createOriginEngine(host) {
                     }
                     if (changed) persist();
                     return { ok: true };
-                }, { requestedPath: pathLease(true) });
+                }, { requestedPath: pathLease(true), bestEffort: true });
             }
         } catch (e) { try { console.error('[Origin] 注入失败', e); } catch (_) { /* */ } }
     }

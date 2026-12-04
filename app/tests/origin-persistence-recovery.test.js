@@ -6,6 +6,9 @@ import { createOriginRuntime } from '../src/core/origin-runtime.js';
 import { createPointsFloorRecord } from '../src/host/points-floor-record.js';
 import { createCombatChatRecord } from '../src/host/combat-chat-record.js';
 import { createCachedTableClient } from '../src/data/shujuku/combat-tables.js';
+import { createCombatRewardIntents, combatRewardIntentsKey } from '../src/storage/combat-reward-intents.js';
+import { createCombatContentIntents, combatContentIntentKey } from '../src/storage/combat-content-intents.js';
+import { createAttributeIntent, attributeIntentKey } from '../src/storage/attribute-intent.js';
 import { commitMetadataKey } from '../src/host/chat-metadata-slot.js';
 import { readIgsChatEvidence } from '../src/storage/igs-chat-evidence.js';
 import { createMemoryStorage } from '../src/storage/preset-store.js';
@@ -354,4 +357,94 @@ test('ACU insertRow/updateCell 抛异常时作废缓存并返回结构化失败�
     const written = await rec.write({ messageId: 0, swipeId: 0 }, 'c-1', { status: 'lobby' });
     assert.deepEqual(written, { ok: false, reason: 'combat-record-save-failed' });
     assert.equal(msg.extra?.igsCombat, undefined, 'saveChat 返回 false 时必须回滚 extra.igsCombat');
+});
+
+test('已确认 v2 聊天丢掉 IGS·存储 标记行时自动按 v2 放行并补回标记，不永久卡死 igs-layout-marker-missing', async (t) => {
+    const f = createV2OriginFixture(t);
+    f.runtime.sync();
+    await settle(f.runtime.engine);
+    assert.equal((await f.runtime.engine.dispatch({ type: 'setWorld', value: '苍蓝星域' })).ok, true);
+    assert.equal(f.game.ctx.chatMetadata.igsLayoutV2, 1);
+
+    // 仅删掉 IGS·存储 里的标记行，但保留 IGS随身·日志 里的业务行
+    const layoutUid = IGS_TABLE_SPECS.layout.uid;
+    f.db.sheets[layoutUid].content = [f.db.sheets[layoutUid].content[0]];
+    f.chatStore.get().client.invalidate();
+
+    // 读取不报 igs-layout-marker-missing，且下一次写入自动补回 IGS·存储 标记行
+    assert.equal(f.chatStore.get().layout().ok, true);
+    assert.equal(f.chatStore.get().layout().layout, 'v2');
+    assert.equal((await f.runtime.engine.dispatch({ type: 'setDirection', value: '继续探索' })).ok, true);
+    assert.equal(f.runtime.engine.isBlocked(), null);
+    assert.equal(f.chatStore.get().layout().marked, true, 'IGS·存储 标记行已自动补回');
+    assert.equal(f.runtime.engine.getState().world, '苍蓝星域');
+    assert.equal(f.runtime.engine.getState().direction, '继续探索');
+});
+
+test('无阻断顺畅恢复：onPromptReady 绑定失败不锁死，外部钱包变动后 retrySave 不死锁，下轮发消息自动恢复读取失败', async (t) => {
+    const f = createV2OriginFixture(t);
+    f.runtime.sync();
+    await settle(f.runtime.engine);
+    f.game.user('开局');
+    f.game.ai('收到启动奖励' + blk('积分|+20|初始'));
+    await settle(f.runtime.engine);
+
+    // 1) onPromptReady 后台 bindPending 遇到写库失败时，不得把整个随身系统锁进 blocked / pendingSave
+    assert.equal((await f.runtime.engine.dispatch({ type: 'addItem', name: '探路灯', count: 1 })).ok, true);
+    const origInsert = f.db.api.insertRow;
+    f.db.api.insertRow = () => false;
+    const notesBefore = f.game.notes.length;
+    f.game.emit('prompt_ready', { chat: [{ role: 'user', content: '点亮探路灯' }], dryRun: false });
+    await settle(f.runtime.engine);
+    assert.equal(f.runtime.engine.isBlocked(), null, 'onPromptReady 后台绑定失败不得阻断随身系统');
+    assert.equal(f.runtime.engine.recoveryStatus().canRetrySave, false);
+    assert.equal(f.game.notes.length, notesBefore);
+
+    // 2) 非扣分操作保存失败后，即使外部共享积分余额发生变化，retrySave 也必须顺畅成功而不是永久死锁 origin-wallet-changed
+    const failed = await f.runtime.engine.dispatch({ type: 'setWorld', value: '新世界' });
+    assert.equal(failed.ok, false);
+    assert.equal(f.runtime.engine.recoveryStatus().canRetrySave, true);
+    f.db.api.insertRow = origInsert;
+    // 模拟外部来源给共享积分表入账 +10（余额从 20 变为 30）
+    const { pointsRecord } = await import('../src/scene/points/points-log.js');
+    const floorId = f.game.ctx.chat[1].extra.igs_points_uid;
+    assert.equal((await f.chatStore.get().points.commit(pointsRecord({
+        sourceId: 'combat:ext:1', chatId: f.game.ctx.chatId, anchor: { floorId, swipeId: 0 },
+        parent: null, kind: 'credit', domain: 'combat', amount: 10,
+    }))).ok, true);
+    const retried = await f.runtime.engine.retrySave();
+    assert.equal(retried.ok, true, JSON.stringify(retried));
+    assert.equal(f.runtime.engine.isBlocked(), null);
+    assert.equal(f.runtime.engine.getState().world, '新世界');
+    assert.equal(f.runtime.engine.getState().points, 30);
+
+    // 3) 发生可恢复读取失败后，新一轮发消息（onPromptReady）自动静默重读恢复
+    const origExport = f.db.api.exportTableAsJson;
+    f.db.api.exportTableAsJson = () => { throw new Error('temp-glitch'); };
+    assert.equal((await f.runtime.engine.retryRead()).ok, false);
+    assert.ok(f.runtime.engine.isBlocked());
+    f.db.api.exportTableAsJson = origExport;
+    f.game.emit('prompt_ready', { chat: [{ role: 'user', content: '继续冒险' }], dryRun: false });
+    await settle(f.runtime.engine);
+    assert.equal(f.runtime.engine.isBlocked(), null, '新一轮对话自动从读取失败中恢复');
+});
+
+test('损坏的战斗奖励/战斗内容/属性本地意图均自动丢弃，不永久阻断读写', () => {
+    const storage = createMemoryStorage();
+    const chatId = 'chat-corrupt-intents';
+    storage.setItem(combatRewardIntentsKey(chatId), '{broken');
+    storage.setItem(combatContentIntentKey(chatId), '{"version":1,"chatId":"other"}');
+    storage.setItem(attributeIntentKey(chatId), 'not-json');
+
+    const rewardRead = createCombatRewardIntents(storage).read(chatId);
+    assert.deepEqual(rewardRead, { ok: true, offers: [], discarded: true });
+    assert.equal(storage.getItem(combatRewardIntentsKey(chatId)), null);
+
+    const contentRead = createCombatContentIntents(storage).read(chatId);
+    assert.deepEqual(contentRead, { ok: true, intent: null, discarded: true });
+    assert.equal(storage.getItem(combatContentIntentKey(chatId)), null);
+
+    const attrRead = createAttributeIntent(storage, chatId).read();
+    assert.deepEqual(attrRead, { ok: true, intent: null, discarded: true });
+    assert.equal(storage.getItem(attributeIntentKey(chatId)), null);
 });

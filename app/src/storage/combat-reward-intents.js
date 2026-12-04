@@ -16,14 +16,23 @@ export function validCombatRewardIntents(value, chatId) {
 }
 
 export function createCombatRewardIntents(storage) {
+    // 损坏或不合规的奖励待写意图无法据以恢复，直接丢弃避免永久卡死战斗读写。
+    function discard(chatId) {
+        try {
+            storage.removeItem(combatRewardIntentsKey(chatId));
+            return { ok: true, offers: [], discarded: true };
+        } catch {
+            return fail('combat-offer-intent-read-failed');
+        }
+    }
     function read(chatId) {
         if (!chatId || typeof storage?.getItem !== 'function') return fail('combat-offer-intent-unavailable');
-        try {
-            const raw = storage.getItem(combatRewardIntentsKey(chatId));
-            if (raw === null) return { ok: true, offers: [] };
-            const value = JSON.parse(raw);
-            return validCombatRewardIntents(value, chatId) ? { ok: true, offers: value.offers } : fail('combat-offer-intent-invalid');
-        } catch { return fail('combat-offer-intent-read-failed'); }
+        let raw;
+        try { raw = storage.getItem(combatRewardIntentsKey(chatId)); } catch { return fail('combat-offer-intent-read-failed'); }
+        if (raw === null) return { ok: true, offers: [] };
+        let value;
+        try { value = JSON.parse(raw); } catch { return discard(chatId); }
+        return validCombatRewardIntents(value, chatId) ? { ok: true, offers: value.offers } : discard(chatId);
     }
 
     function change(chatId, offer, remove) {

@@ -26,7 +26,12 @@ export function createOriginStore({ tables, kind = 'ledger' } = {}) {
             return { ok: false, reason: 'origin-database-conflict' };
         }
         if (!merged.ok) return merged;
-        return { ...merged, layout: result.layout || (isV2 ? 'v2' : 'legacy'), ...(recoverable ? { incomplete: true } : {}) };
+        return {
+            ...merged,
+            layout: result.layout || (isV2 ? 'v2' : 'legacy'),
+            ...(result.layoutPending ? { layoutPending: true } : {}),
+            ...(recoverable ? { incomplete: true } : {}),
+        };
     }
     function subscribe(listener) {
         if (typeof tables.subscribe === 'function') return tables.subscribe(listener);
@@ -58,11 +63,12 @@ export function createOriginStore({ tables, kind = 'ledger' } = {}) {
         if (!shouldStart()) return { ok: false, reason: 'request-stale' };
         tables.client?.invalidate?.();
         let before = read({ intent });
-        if (!before.ok && ['combat-table-missing', 'igs-layout-unconfirmed', 'origin-database-read-failed'].includes(before.reason)) {
+        if ((!before.ok && ['combat-table-missing', 'igs-layout-unconfirmed', 'origin-database-read-failed'].includes(before.reason))
+            || (before.ok && before.layoutPending)) {
             const recoveryRecords = intent?.record ? [{ kind, record: intent.record }] : [];
             const made = await tables.ensure({ shouldStart, ...(recoveryRecords.length ? { recoveryRecords } : {}) });
             if (!shouldStart()) return { ok: false, reason: 'request-stale' };
-            if (!made?.ok) return { ok: false, reason: made?.reason || before.reason };
+            if (!made?.ok) return { ok: false, reason: made?.reason || before.reason || 'origin-database-ensure-failed' };
             tables.client?.invalidate?.();
             before = read({ intent });
         }

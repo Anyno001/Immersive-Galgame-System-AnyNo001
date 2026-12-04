@@ -111,8 +111,20 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
                 && confirmedLayout === 'v2') {
                 return markedLayoutCache.result;
             }
-            const result = resolveIgsLayout(loaded.sheets, readProof, { recoveryRecords, cellMax, decode: decodeCached });
-            if (!result.ok) return result;
+            let result = resolveIgsLayout(loaded.sheets, readProof, { recoveryRecords, cellMax, decode: decodeCached });
+            if (!result.ok) {
+                // 若聊天元数据已有 igsLayoutV2 === 1（确认过的 v2 聊天）且旧表均无业务行，仅因 ACU 丢掉 IGS·存储 标记行导致
+                // igs-layout-marker-missing，自动按待补标记的 v2 放行并在下次 ensureLayout 补回标记，避免整聊四个子系统全部卡死。
+                const hasLegacyRows = loaded.sheets.some(sheet => Object.values(COMBAT_TABLE_SPECS).some(spec => spec.name === sheet.name) && sheet.rows.length);
+                if (result.reason === 'igs-layout-marker-missing' && readV2Stamp() && !hasLegacyRows) {
+                    confirmedLayout = null;
+                    markedLayoutCache = null;
+                    everConfirmedV2 = true;
+                    return { ok: true, status: 'ready', layout: 'v2', marked: false, markerPending: false,
+                        hasRecords: false, hasEvidence: false, id: IGS_LAYOUT_ID };
+                }
+                return result;
+            }
             if (!everConfirmedV2 && readV2Stamp()) everConfirmedV2 = true;
             const writingAny = legacy.isWriting() || modern.isWriting() || marker.isWriting();
             // 若当前所有 IGS 新旧表均无数据行、无布局标记且非写入中：
