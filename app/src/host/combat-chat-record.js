@@ -78,7 +78,7 @@ export function createCombatChatRecord(host = globalThis) {
             target.extra = extra;
         }
         try {
-            await ctx.saveChat();
+            if (await ctx.saveChat() === false) throw new Error('save-failed');
         } catch {
             if (!sameFloor()) return stale();
             for (const backup of backups.reverse()) {

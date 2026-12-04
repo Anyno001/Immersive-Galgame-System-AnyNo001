@@ -589,11 +589,14 @@ export function createOriginEngine(host) {
                 });
             job.debitAttempted = true;
             if (!job.ownerAlive()) return { ok: false, reason: 'request-stale' };
-            if (!job.alive()) return databaseFailure({ reason: 'origin-database-path-changed' });
-            if (!spent?.ok) return databaseFailure(spent || { reason: 'points-write-failed' });
+            if (!spent?.ok) {
+                if (!job.alive()) return recoverDatabaseBranch(job);
+                return databaseFailure(spent || { reason: 'points-write-failed' });
+            }
             if (Number.isSafeInteger(spent.balance)) walletValue = spent.balance;
             verified = job.originVerified || job.store.read({ fresh: true });
             if (!verified?.ok) return databaseFailure(verified || { reason: 'origin-database-read-failed' });
+            if (!job.alive()) return recoverDatabaseBranch(job);
             return publishDatabase(job, verified);
         }
         verified = await commitOriginRecord(job);
@@ -620,15 +623,23 @@ export function createOriginEngine(host) {
         let present = database.read({ intent: job.intent, fresh: true });
         if (!present.ok) return databaseFailure(present);
         const parent = job.intent.record?.payload.parent ?? job.intent.revision;
-        if (present.revision !== job.intent.revision && present.revision !== parent) {
+        const rolledBack = present.revision !== job.intent.revision && present.revision !== parent
+            && (!present.raw || (Array.isArray(databaseState?.revisions) && databaseState.revisions.includes(present.revision)));
+        if (present.revision !== job.intent.revision && present.revision !== parent && !rolledBack) {
             return databaseFailure({ reason: 'origin-database-conflict' });
         }
-        if (present.incomplete || present.revision !== job.intent.revision) {
-            present = await database.commit(job.intent, { shouldStart: alive });
+        let targetIntent = job.intent;
+        if (rolledBack && job.intent?.raw) {
+            const rebased = database.prepare(present, job.intent.raw);
+            if (!rebased.ok) return databaseFailure(rebased);
+            targetIntent = rebased;
+        }
+        if (present.incomplete || present.revision !== targetIntent.revision) {
+            present = await database.commit(targetIntent, { shouldStart: alive });
             if (!alive()) return { ok: false, reason: 'request-stale' };
             if (!present.ok) return databaseFailure(present);
         }
-        const wallet = job.walletMode === 'pending' ? { ok: true, balance: 0, mode: 'pending' } : await readWallet({ intent: job.intent });
+        const wallet = job.walletMode === 'pending' ? { ok: true, balance: 0, mode: 'pending' } : await readWallet({ intent: targetIntent });
         if (!job.ownerAlive()) return { ok: false, reason: 'request-stale' };
         if (!requestedPath()) return databaseFailure({ reason: 'origin-database-path-changed' });
         if (!wallet.ok && !wallet.pending) return databaseFailure(wallet);
@@ -638,7 +649,7 @@ export function createOriginEngine(host) {
         try {
             const restored = adoptDatabase(present.raw);
             if (!restored.ok) return databaseFailure(restored);
-            known = present.revision === job.intent.revision ? job.known : job.beforeKnown;
+            known = present.revision === targetIntent.revision ? job.known : job.beforeKnown;
             blocked = null;
             staging = effects;
             onDeleted();
@@ -648,6 +659,7 @@ export function createOriginEngine(host) {
             const writtenPath = pathLease(true);
             recovered = { ...effects, events: [['recover']], notifications: [], intent, ledger, meta, known,
                 beforeKnown: previous.known, wallet: wallet.balance, result: { ok: true, recovered: true },
+                originVerified: null, sharedDebit: null, sharedCredit: null, debitAttempted: false,
                 alive: () => job.ownerAlive() && writtenPath() };
         } finally {
             staging = null;

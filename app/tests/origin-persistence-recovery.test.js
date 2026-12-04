@@ -4,6 +4,8 @@ import { createIgsChatStore } from '../src/data/shujuku/igs-chat-store.js';
 import { IGS_TABLE_SPECS } from '../src/data/shujuku/igs-table-specs.js';
 import { createOriginRuntime } from '../src/core/origin-runtime.js';
 import { createPointsFloorRecord } from '../src/host/points-floor-record.js';
+import { createCombatChatRecord } from '../src/host/combat-chat-record.js';
+import { createCachedTableClient } from '../src/data/shujuku/combat-tables.js';
 import { commitMetadataKey } from '../src/host/chat-metadata-slot.js';
 import { readIgsChatEvidence } from '../src/storage/igs-chat-evidence.js';
 import { createMemoryStorage } from '../src/storage/preset-store.js';
@@ -136,7 +138,14 @@ test('ACU 整表清空并整页重载后：v2 布局由 igsLayoutV2 保持不误
     assert.equal(f.runtime.engine.isBlocked(), null);
     assert.equal(f.runtime.engine.getState().world, '无限回廊');
     assert.equal(f.runtime.engine.getState().bag.find((item) => item.name === '维度罗盘')?.count, 1);
+    assert.equal(f.runtime.engine.getState().points, 20, '共享积分表清空后必须经 chatMetadata.igsPointsBackup 保留余额，不得归零');
     assert.ok(f.db.sheets[IGS_TABLE_SPECS.origin.uid].content.length > 1, '恢复后的存档已同步回 IGS随身·日志');
+    // 再消费或入账时，IGS共享·积分 自动补建并回填备份流水
+    f.game.user('再领奖励');
+    f.game.ai('再次结算' + blk('积分|+15|第二任务'));
+    await settle(f.runtime.engine);
+    assert.equal(f.runtime.engine.getState().points, 35);
+    assert.ok(f.db.sheets[IGS_TABLE_SPECS.points.uid].content.length >= 3, 'IGS共享·积分 已自动回填旧流水并追加新流水');
 });
 
 test('启动/切聊天瞬态等待不报读取失败，且 ACU 重载空表后自动等待并重读', async (t) => {
@@ -295,4 +304,54 @@ test('数据库存在损坏记录时仍严格 fail-closed，不用元数据备�
     f.reloadAll();
     await settle(f.runtime.engine);
     assert.equal(f.runtime.engine.isBlocked(), 'origin-database-invalid');
+});
+
+test('损坏的本地积分待写意图自动丢弃，不永久锁死随身系统与共享积分', async (t) => {
+    const f = createV2OriginFixture(t);
+    f.runtime.sync();
+    await settle(f.runtime.engine);
+    f.game.user('开局');
+    f.game.ai('初始奖励' + blk('积分|+20|启动'));
+    await settle(f.runtime.engine);
+    assert.equal(f.runtime.engine.getState().points, 20);
+
+    // 模拟浏览器异常导致 localStorage 中的积分意图截断损坏
+    const pendingKey = `igs:points:pending:v1:${encodeURIComponent(f.game.ctx.chatId)}`;
+    f.storage.setItem(pendingKey, '{"broken":true');
+
+    f.reloadAll();
+    await settle(f.runtime.engine);
+    assert.equal(f.runtime.engine.isBlocked(), null);
+    assert.equal(f.runtime.engine.getState().points, 20);
+    assert.equal(f.storage.getItem(pendingKey), null, '损坏的本地积分意图应已自动清除');
+});
+
+test('ACU insertRow/updateCell 抛异常时作废缓存并返回结构化失败，combat-chat-record 在 saveChat 返回 false 时回滚', async () => {
+    let calls = 0;
+    const api = {
+        exportTableAsJson: () => ({ sheet_a: { uid: 'sheet_a', name: '测试表', content: [['row_id', '名'], ['1', `v${++calls}`]] } }),
+        insertRow: async () => { throw new Error('sqlite-busy'); },
+        updateCell: async () => { throw new Error('sqlite-busy'); },
+    };
+    const client = createCachedTableClient({ api });
+    assert.equal(client.readTables().ok, true);
+    const verBefore = client.version();
+    const ins = await client.insertRow('测试表', { 名: '新行' });
+    assert.deepEqual(ins, { ok: false, reason: 'insert-failed' });
+    assert.ok(client.version() > verBefore, '抛异常后必须作废缓存');
+    const verMid = client.version();
+    const upd = await client.updateCell('测试表', 1, '名', '改名');
+    assert.deepEqual(upd, { ok: false, reason: 'update-failed' });
+    assert.ok(client.version() > verMid, 'updateCell 抛异常后必须作废缓存');
+    client.dispose();
+
+    const msg = { is_user: false, mes: '开战', swipe_id: 0, swipes: ['开战'], swipe_info: [{ extra: {} }], extra: {} };
+    const chat = [msg];
+    const host = {
+        SillyTavern: { getContext: () => ({ chat, saveChat: async () => false }) },
+    };
+    const rec = createCombatChatRecord(host);
+    const written = await rec.write({ messageId: 0, swipeId: 0 }, 'c-1', { status: 'lobby' });
+    assert.deepEqual(written, { ok: false, reason: 'combat-record-save-failed' });
+    assert.equal(msg.extra?.igsCombat, undefined, 'saveChat 返回 false 时必须回滚 extra.igsCombat');
 });

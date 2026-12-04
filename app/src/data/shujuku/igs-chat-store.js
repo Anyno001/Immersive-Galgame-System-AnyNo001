@@ -365,7 +365,7 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
             return run;
         };
         held.origin = createOriginStore({ tables: tables(['origin'], { origin: 'ledger' }), kind: 'origin' });
-        held.points = createPointsStore({ tables: tables(['points'], { points: 'ledger' }), kind: 'points', chat, chatId });
+        held.points = createPointsStore({ tables: tables(['points'], { points: 'ledger' }), kind: 'points', chat, chatId, chatMetadata });
         return held;
     }
     return { get, reset: retire, dispose() { disposed = true; retire(); } };

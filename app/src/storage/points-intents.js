@@ -4,16 +4,25 @@ import { pointsHash } from '../scene/points/points-policy.js';
 
 export function createPointsIntents(storage) {
     const keyFor = chatId => `igs:points:pending:v1:${encodeURIComponent(chatId)}`;
+    // 损坏或不合规的本地积分意图无法据以补交，留着会永久卡死随身系统/积分/战斗读写：直接丢弃，按无待写意图处理。
+    function discard(chatId) {
+        try {
+            storage.removeItem(keyFor(chatId));
+            return { ok: true, record: null, discarded: true };
+        } catch {
+            return { ok: false, reason: 'points-intent-read-failed' };
+        }
+    }
     function read(chatId) {
         if (!chatId) return { ok: false, reason: 'points-no-chat' };
-        try {
-            const raw = storage.getItem(keyFor(chatId));
-            if (raw === null) return { ok: true, record: null };
-            const record = JSON.parse(raw);
-            if (!isPointsRecord(record) || record.payload?.chatId !== chatId
-                || record.id !== `pt|${pointsHash(record.payload)}`) return { ok: false, reason: 'points-intent-invalid' };
-            return { ok: true, record };
-        } catch { return { ok: false, reason: 'points-intent-read-failed' }; }
+        let raw;
+        try { raw = storage.getItem(keyFor(chatId)); } catch { return { ok: false, reason: 'points-intent-read-failed' }; }
+        if (raw === null) return { ok: true, record: null };
+        let record;
+        try { record = JSON.parse(raw); } catch { return discard(chatId); }
+        if (!isPointsRecord(record) || record.payload?.chatId !== chatId
+            || record.id !== `pt|${pointsHash(record.payload)}`) return discard(chatId);
+        return { ok: true, record };
     }
     function save(chatId, record) {
         const before = read(chatId);
