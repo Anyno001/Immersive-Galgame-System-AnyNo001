@@ -1150,6 +1150,8 @@ export function createSettingsHost(deps) {
             }
             else if (kind === 'note-draft') result = await draftHeroNote(op, name);
             else if (kind === 'currency-retry') result = await op('currency', 'retry');
+            else if (kind === 'currency-cancel') result = await op('currency', 'cancel');
+            else if (kind === 'currency-restart') result = await op('currency', 'restart');
             else if (kind === 'hero-set') result = await op('hero', 'set', name, { value: valuePart });
             else if (kind === 'skill-tier') result = valuePart ? await op('hero', 'edit', name, { tier: valuePart }) : { ok: true, cancelled: true };
             else if (kind === 'hero-slot') {
@@ -1379,7 +1381,7 @@ export function createSettingsHost(deps) {
         } catch (error) {
             result = { ok: false, reason: 'stats-op-threw', thrown: error };
         }
-        if (['currency-retry', 'money-config', 'money-config-manual'].includes(kind) && result?.ok === false) {
+        if (['currency-retry', 'currency-restart', 'money-config', 'money-config-manual'].includes(kind) && result?.ok === false) {
             if (state.activeSettings === panel && result.reason !== 'request-stale' && typeof settingsDialogs.alert === 'function')
                 await settingsDialogs.alert(describeCurrencyFailure(result));
         } else if (result && result.ok === false && result.reason && !result.cancelled && typeof settingsDialogs.alert === 'function') {

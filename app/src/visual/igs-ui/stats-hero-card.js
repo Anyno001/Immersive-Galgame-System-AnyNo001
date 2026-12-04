@@ -40,12 +40,14 @@ export function renderStatsWallets(model) {
     const currency = model.currency;
     const retry = currency && !currency.ready
         ? `<button class="igs-settings-action" data-action="stats-op:currency-retry" type="button"${currency.pending ? ' disabled' : ''}${currency.reason ? ` title="${esc(describeCurrencyFailure(currency))}"` : ''}>${currency.pending ? currency.slow ? '仍在处理' : '处理中' : currency.editing ? '继续修改货币' : '重新识别货币'}</button>` : '';
+    const pendingControls = currency && !currency.ready && currency.pending && !currency.editing
+        ? `<button class="igs-settings-action" data-action="stats-op:currency-cancel" type="button">中止</button><button class="igs-settings-action" data-action="stats-op:currency-restart" type="button">重试</button>` : '';
     const edit = currency?.name ? `<button class="igs-settings-action" data-action="stats-op:money-config:" type="button"${currency.pending || currency.editing ? ' disabled' : ''}>修改货币</button>` : '';
     const manual = currency && !currency.name && !currency.editing ? `<button class="igs-settings-action" data-action="stats-op:money-config-manual:" type="button"${currency.pending ? ' disabled' : ''}>手动设置货币</button>` : '';
     const pointsIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 9-8 9-8-9Z"/><path d="m8 12 4-5 4 5-4 5Z"/></svg>';
     const moneyIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z"/></svg>';
     return `<div class="igs-stats-wallets"><div class="igs-stats-wallet"><span>${pointsIcon}积分</span><b>${number(model.wallet ?? model.bars?.money)}</b></div>`
-        + `<div class="igs-stats-wallet"><span>${moneyIcon}${esc(currency?.name || '剧情货币')}</span><b>${currency?.ready ? number(currency.balance) : currency?.name ? '未知' : '待定'}</b></div>${edit}${manual}${retry}</div>`;
+        + `<div class="igs-stats-wallet"><span>${moneyIcon}${esc(currency?.name || '剧情货币')}</span><b>${currency?.ready ? number(currency.balance) : currency?.name ? '未知' : '待定'}</b></div>${edit}${manual}${retry}${pendingControls}</div>`;
 }
 
 export function refreshStatsWallets(root, model) {

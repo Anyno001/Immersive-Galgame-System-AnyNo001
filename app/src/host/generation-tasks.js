@@ -21,6 +21,14 @@ export function createGenerationTasks({ capture, onSlow = () => {}, slowMs = 600
         if (jobs.get(key) === job) jobs.delete(key);
         return null;
     }
+    function cancel(key) {
+        const job = jobs.get(key);
+        if (!job) return null;
+        jobs.delete(key);
+        job.cancelled = true;
+        job.controller.abort();
+        return job;
+    }
     function start(key, run) {
         const previous = get(key);
         if (previous) return previous.promise;
@@ -31,13 +39,24 @@ export function createGenerationTasks({ capture, onSlow = () => {}, slowMs = 600
         const guards = new Set();
         let valid = true;
         const job = {
-            key, controller, signal: controller.signal, stage: 'prepare', slow: false, promise: null,
+            key, controller, signal: controller.signal, stage: 'prepare', slow: false, cancelled: false, promise: null,
             alive: () => {
                 try { valid = valid && epoch === revision && !controller.signal.aborted && owner() === true && [...guards].every(guard => guard() === true); }
                 catch { valid = false; }
                 return valid;
             },
             check() { if (!job.alive()) throw staleError(); },
+            race(promise) {
+                job.check();
+                let onAbort;
+                const stopped = new Promise((_, reject) => {
+                    onAbort = () => reject(staleError());
+                    controller.signal.addEventListener('abort', onAbort, { once: true });
+                });
+                return Promise.race([Promise.resolve(promise), stopped]).finally(() => {
+                    controller.signal.removeEventListener('abort', onAbort);
+                });
+            },
             onFinish(fn) { cleanups.add(fn); return () => cleanups.delete(fn); },
             guard(fn) { guards.add(fn); job.check(); },
             async request(request, prompt, ms = slowMs, options = {}) {
@@ -50,13 +69,13 @@ export function createGenerationTasks({ capture, onSlow = () => {}, slowMs = 600
                 };
                 const timer = setTimeout(slow, ms);
                 try {
-                    const reply = await request(prompt, {
+                    const reply = await job.race(request(prompt, {
                         signal: job.signal,
                         shouldStart: job.alive,
                         onSlow: slow,
                         guard: job.guard,
                         ...(typeof options?.onRetry === 'function' ? { onRetry: options.onRetry } : {}),
-                    });
+                    }));
                     job.check();
                     job.stage = 'parse';
                     return reply;
@@ -77,5 +96,5 @@ export function createGenerationTasks({ capture, onSlow = () => {}, slowMs = 600
             });
         return job.promise;
     }
-    return { start, get, invalidate, lease };
+    return { start, get, cancel, invalidate, lease };
 }
