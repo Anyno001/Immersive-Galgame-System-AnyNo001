@@ -64,7 +64,7 @@ export const PASSIVE_TRIGGERS = Object.freeze([
 const FILTER_TRIGGERS = Object.freeze({ status: ['status-gained', 'debuff-applied'], orb: ['orb-channel'], cause: ['defeated'] });
 export const PROFILE_KINDS = Object.freeze(['class', 'deck-character', 'skill-character', 'enemy']);
 export const LEDGER_TYPES = Object.freeze([
-    'profile', 'exp', 'learn', 'upgrade', 'class', 'reward', 'deck', 'revoke', 'equip', 'unequip', 'item', 'consume', 'offer',
+    'profile', 'exp', 'learn', 'upgrade', 'forget', 'class', 'reward', 'deck', 'revoke', 'equip', 'unequip', 'item', 'consume', 'offer',
     'loot', 'sell', 'rebuild', 'respec', 'ascend', 'trait', 'trait-pick', 'trait-slot', 'wound', 'heal', 'hurt', 'keepsake', 'lose', 'battle-growth', 'inscribe',
     'purge', 'card-upgrade', 'card-draw', 'card-flip', 'card-pick', 'battle-points', 'relic-inscribe', 'card-lost', 'card-implant',
     'daily-deck', 'daily-win', 'daily-loot', 'daily-purge', 'daily-upgrade',
@@ -1553,6 +1553,25 @@ function validateLedgerPayload(type, payload, path, state) {
                 reportId: textField(payload.reportId, at('reportId'), state, 40),
                 ...(payload.costVersion === undefined ? {} : { costVersion: intField(payload.costVersion, at('costVersion'), state, 1, 1) }),
             };
+        // 剧情遗忘/删卡（[igs-combat:forget|角色|牌名|原因]）或面板放弃剧情习得牌（source: 'panel'）：
+        // 卡组角色带 cardId + copyId，技能角色带 skillId。
+        case 'forget': {
+            checkKnownFields(payload, ['cardId', 'copyId', 'skillId', 'reason', 'source'], path, state);
+            const hasCard = payload.cardId !== undefined || payload.copyId !== undefined;
+            const hasSkill = payload.skillId !== undefined;
+            if (hasCard === hasSkill) addIssue(state, path, 'forget-target-conflict');
+            const out = {
+                ...(hasCard ? {
+                    cardId: idField(payload.cardId, at('cardId'), state),
+                    copyId: idField(payload.copyId, at('copyId'), state, LEDGER_ID_PATTERN),
+                } : {
+                    skillId: idField(payload.skillId, at('skillId'), state),
+                }),
+            };
+            if (payload.reason !== undefined && payload.reason !== '') out.reason = textField(payload.reason, at('reason'), state, 80);
+            if (payload.source !== undefined) out.source = enumField(payload.source, at('source'), state, ['story', 'panel']);
+            return out;
+        }
         // 敌人模板 M7 偷牌：被撤离或残存的敌人带走的长期副本，锚定战报楼（胜、败、撤退都记），按副本 ID 从卡组移除。
         case 'card-lost': {
             checkKnownFields(payload, ['copyId', 'cardId', 'reportId'], path, state);

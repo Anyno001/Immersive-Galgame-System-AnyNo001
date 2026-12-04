@@ -246,12 +246,23 @@ export function deckDetailView(view, draft) {
     // 规则 v6：本职业固定卡也按职业牌显示来源。
     const archetype = view.classProfile?.archetype;
     const isClassCard = (id) => classIds.has(id) || (archetype !== undefined && fixedCardGroup(id) === archetype);
+    const canDropLearned = view.attributes?.protagonist === true && (view.deck?.length || 0) > COMBAT_RULES.deckMin;
+    const learnedCopyByCard = new Map();
+    if (canDropLearned) {
+        const weight = (r) => (r.inscription ? 4 : 0) + (r.upgraded ? 2 : 0) + (r.bonus ? 1 : 0);
+        const learnedRows = (view.deckEntries || []).filter((r) => r.copyId && r.storyLearned === true && view.catalog.get(r.cardId)?.rarity !== 'signature');
+        for (const row of [...learnedRows].sort((a, b) => weight(a) - weight(b))) {
+            if (!learnedCopyByCard.has(row.cardId)) learnedCopyByCard.set(row.cardId, row.copyId);
+        }
+    }
     const cardView = (id, n) => {
         const card = view.catalog.get(id);
+        const learnedCopyId = learnedCopyByCard.get(id) || null;
         return { cardId: id, name: card?.name || id, type: card?.type || '', cost: card?.cost ?? '', rarity: card?.rarity || '', owned: n,
-            source: personalIds.has(id) ? '个人牌' : isClassCard(id) ? '职业牌' : card?.rarity === 'basic' ? '基础牌' : card?.rarity === 'signature' ? '专属牌' : '其他已持有',
+            source: personalIds.has(id) ? '个人牌' : isClassCard(id) ? '职业牌' : card?.rarity === 'basic' ? '基础牌' : card?.rarity === 'signature' ? '专属牌' : learnedCopyId ? '剧情习得' : '其他已持有',
             upgraded: view.upgraded.get(id) || 0, inDeck: inDeck.get(id) || 0, errors: check.byCard.get(id) || [],
             variants: [...(variants.get(id)?.values() || [])],
+            ...(learnedCopyId ? { learnedCopyId } : {}),
             canAdd: (inDeck.get(id) || 0) < n && cardCopyLimit(card?.rarity) > 0, ...cardPreview(card, view) };
     };
     const sortCards = (a, b) => (a.cost === b.cost ? a.name.localeCompare(b.name, 'zh') : costRank(a.cost) - costRank(b.cost));

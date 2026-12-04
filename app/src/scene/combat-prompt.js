@@ -53,7 +53,7 @@ export function resolveChallengePromptSegment(settings, quota) {
     return { id: CHALLENGE_SEGMENT_ID, position: 'depth0', depth: 0, content, keys: ['challenge'] };
 }
 
-export const COMBAT_GRAMMAR_INDEX = '战斗 igs-combat:start/awaken/exp/learn/upgrade/class/unequip/rel/stat/heal';
+export const COMBAT_GRAMMAR_INDEX = '战斗 igs-combat:start/awaken/exp/learn/upgrade/forget/class/unequip/rel/stat/heal';
 export const COMBAT_GAIN_LINE = '- [igs-fx:item|获得|名称|描述|类别|稀有度]：剧情中主角真的得到一件具体物品时写；类别只写 武器/防具/饰品/宝物/道具/杂物 之一（武器、防具、饰品、宝物是可装备的装备，道具是能在战斗中用一次的药剂、符咒、暗器等，其余写杂物）；稀有度只写 普通/罕见/稀有/史诗/神话 之一，按物品品质写，可省略；对应部位空着时新装备会自动装上';
 export const COMBAT_LOSE_LINE = '- [igs-fx:item|失去|名称|描述|数量|角色]：剧情中物品真的离开持有者时写（被缴械、被夺走、损毁、交出、遗失），物品会从背包中移除；数量写数字，省略为 1，写「全部」表示持有的全部；角色是失去物品的人，主角写「我」或省略，同伴写角色名；只是收起或换下装备不写';
 
@@ -79,6 +79,7 @@ ${COMBAT_LINES_LINE}
 - [igs-combat:exp|角色|数值|原因]：剧情中获得历练时写，每次回复每个角色合计不超过50
 - [igs-combat:learn|角色|技能名|简述|稀有度]：剧情中习得新技能；稀有度只写 普通/罕见/稀有/史诗/神话 之一，按这门技能在剧情中的分量写，可省略
 - [igs-combat:upgrade|角色|技能名|简述]：已有技能得到精进
+- [igs-combat:forget|角色|牌名|原因]：剧情中角色主动舍弃、遗忘、封印或失去某项招式/技能时写；牌名写该角色卡组/技能里已有的名称；删后卡组不少于下限，平常剧情不写
 - [igs-combat:inscribe|角色|牌名|刻印名|原因]：剧情让角色已有的某个招式留下永久的印记时写；牌名写该角色卡组里已有的招式名；刻印名只写 ${Object.values(INSCRIPTION_LABELS).join('/')} 之一；每个招式只能刻一次，不可移除，平常剧情不写
 - [igs-combat:class|角色|职业]：转职或获得新职业
 - [igs-combat:unequip|角色|名称]：剧情中卸下某件装备，装备仍归此人所有；被夺走、损毁或交出时改写失去标签${includeGain ? `
@@ -100,7 +101,7 @@ function ruleLinesOf(kinds) {
 }
 
 export const COMBAT_RULE_HEAD = buildRuleText().split('\n')[0];
-export const COMBAT_STORY_LINES = Object.freeze(ruleLinesOf(['start', 'awaken', 'lines', 'exp', 'learn', 'upgrade', 'inscribe', 'class']));
+export const COMBAT_STORY_LINES = Object.freeze(ruleLinesOf(['start', 'awaken', 'lines', 'exp', 'learn', 'upgrade', 'forget', 'inscribe', 'class']));
 export const COMBAT_GEAR_LINES = Object.freeze(ruleLinesOf(['unequip']));
 export const COMBAT_GROWTH_LINES = Object.freeze(ruleLinesOf(['rel', 'stat', 'heal']));
 export const COMBAT_SYNTAX_LINES = Object.freeze(buildRuleText().split('\n').filter((line) => /^\d\. /.test(line)));

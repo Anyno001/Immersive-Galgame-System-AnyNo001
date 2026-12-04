@@ -156,6 +156,7 @@ export function createCombatDeckPanelController(doc, options = {}) {
             canUnlockSlot: typeof options.unlockTraitSlot === 'function',
             canDrawCard: typeof options.drawCard === 'function',
             canUpgradeCard: typeof options.upgradeCard === 'function',
+            canForgetLearned: typeof options.forgetLearnedCard === 'function',
             canPickCard: typeof options.pickCard === 'function' && typeof options.flipCard === 'function',
             canInscribe: typeof options.inscribeRelic === 'function',
         };
@@ -789,6 +790,24 @@ export function createCombatDeckPanelController(doc, options = {}) {
         return r;
     }
 
+    async function forgetLearned(copyId) {
+        const g = heroAction('forgetLearnedCard', 'forget');
+        if (!g.ok) return g;
+        const row = (g.view.deckEntries || []).find((item) => item.copyId === copyId);
+        if (!row) return fail('combat-forget-copy-missing');
+        if (row.storyLearned !== true) return fail('combat-forget-not-learned');
+        const cardName = g.view.catalog?.get(row.cardId)?.name || '';
+        const r = await run('forget', () => options.forgetLearnedCard({ copyId }));
+        if (r.stale) return r;
+        if (r.ok === true) {
+            notice = cardName ? `已放弃剧情习得牌「${cardName}」` : '已放弃剧情习得牌';
+            await load();
+        } else {
+            render();
+        }
+        return r;
+    }
+
     async function setTier(tier) {
         const view = selectedView();
         if (!view || view.kind !== 'skill-character') return { ok: false, reason: 'combat-character-missing' };
@@ -857,6 +876,7 @@ export function createCombatDeckPanelController(doc, options = {}) {
             case 'rebuild-open': return rebuildOpen();
             case 'rebuild-confirm': return rebuildConfirm();
             case 'rebuild-cancel': generationForm.reset(); rebuild = false; notice = ''; render(); return { ok: true };
+            case 'forget-learned': return forgetLearned(id);
             case 'respec-open': return respecOpen();
             case 'respec-pick': return respecPick(id);
             case 'respec-confirm': return respecConfirm();

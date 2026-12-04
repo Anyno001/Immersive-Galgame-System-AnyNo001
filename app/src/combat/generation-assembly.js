@@ -365,16 +365,113 @@ function buildFixedStarterDeck(fixedPool, personalPool, seed, archetype) {
     return groups.flatMap(([cards, copies]) => cards.flatMap((card, index) => Array(copies[index]).fill(card.id)));
 }
 
+// 关键词语义匹配表：将玩家填写的生成方向（generationHint）与用户人设（personaText）映射到对应卡牌机制，
+// 让起始卡组模板抽取与「重新生成基础卡组」真正贴合玩家构筑偏好，而不是纯随机抽通用卡。
+const STARTER_HINT_RULES = Object.freeze([
+    {
+        pattern: /多段|连击|连斩|连刺|连射|乱舞|回旋镖|啄击|连打|高频|多次攻击|连续/i,
+        match: (card) => (card.effects || []).some((e) => (e.op === 'damage' && (e.hits >= 2 || e.hits === 'X')) || (e.op === 'damage' && e.target === 'random-enemy'))
+            || ['scatter', 'flurry', 'twin', 'whirl'].includes(card.templateKey),
+    },
+    {
+        pattern: /攻击力|叠攻|加攻|力量|战意|翻倍|狂暴|突破极限|燃魂|蓄力|重击/i,
+        match: (card) => (card.effects || []).some((e) => (['status', 'apply-status'].includes(e.op) && ['strength', 'flex', 'vigor'].includes(e.status))
+            || (e.op === 'double' && e.stat === 'strength')
+            || (e.op === 'damage' && Number(e.strengthScale) > 1)
+            || (e.op === 'each-turn' && (e.then || []).some((t) => t.status === 'strength'))),
+    },
+    {
+        pattern: /格挡|护盾|防御|铁壁|龟壳|反伤|荆棘|护甲|厚盾/i,
+        match: (card) => (card.effects || []).some((e) => e.op === 'block'
+            || (['status', 'apply-status'].includes(e.op) && ['dexterity', 'thorns', 'plated', 'barricade'].includes(e.status))
+            || (e.op === 'double' && e.stat === 'block')),
+    },
+    {
+        pattern: /毒|中毒|剧毒|淬毒|瘟疫|腐毒/i,
+        match: (card) => (card.effects || []).some((e) => (['status', 'apply-status'].includes(e.op) && e.status === 'poison') || (e.op === 'double' && e.stat === 'poison')),
+    },
+    {
+        pattern: /抽牌|过牌|循环|滤牌|弃牌|手牌/i,
+        match: (card) => (card.effects || []).some((e) => ['draw', 'discard', 'discard-hand'].includes(e.op)),
+    },
+    {
+        pattern: /消耗|烧牌|献祭|自损|卖血/i,
+        match: (card) => (card.effects || []).some((e) => ['exhaust-self', 'self-damage'].includes(e.op)),
+    },
+    {
+        pattern: /治疗|回复|回血|续航|吸血|再生|治愈/i,
+        match: (card) => (card.effects || []).some((e) => ['heal', 'drain'].includes(e.op) || (['status', 'apply-status'].includes(e.op) && e.status === 'regen')),
+    },
+    {
+        pattern: /易伤|虚弱|减益|破甲|诅咒|削弱/i,
+        match: (card) => (card.effects || []).some((e) => ['status', 'apply-status'].includes(e.op) && ['vulnerable', 'weak', 'frail', 'atk-down'].includes(e.status)),
+    },
+    {
+        pattern: /全体|群攻|AOE|清场|横扫|旋风/i,
+        match: (card) => (card.effects || []).some((e) => e.op === 'damage' && e.target === 'all-enemies'),
+    },
+    {
+        pattern: /法珠|雷电|寒冰|暗影|奥术|元素/i,
+        match: (card) => (card.effects || []).some((e) => ['channel', 'evoke', 'evoke-x', 'orb-barrage'].includes(e.op)),
+    },
+    {
+        pattern: /圣辉|圣光|光明|祷告|神圣/i,
+        match: (card) => card.radiance != null || (card.effects || []).some((e) => e.op === 'radiance'),
+    },
+    {
+        pattern: /随从|亡灵|召唤|骷髅|傀儡/i,
+        match: (card) => (card.effects || []).some((e) => /minion|doom|soul|bone/.test(String(e.op || ''))),
+    },
+    {
+        pattern: /锻刃|剑意|刀剑|剑士|飞刃|短刀/i,
+        match: (card) => templateFamily(card.templateKey) === 'blade' || (card.effects || []).some((e) => e.op === 'smith' || e.op === 'create'),
+    },
+]);
+
+const HINT_STOP_CHARS = new Set('的了和与并在一名点层张个用把要让给会能来去我是有'.split(''));
+function hintCharSet(text) {
+    const cleaned = String(text || '').normalize('NFKC').replace(/[\s\d\p{P}\p{S}]/gu, '');
+    return new Set([...cleaned].filter((ch) => !HINT_STOP_CHARS.has(ch)));
+}
+
+function starterHintScore(card, text, textChars) {
+    if (!text) return 0;
+    let score = 0;
+    for (const rule of STARTER_HINT_RULES) {
+        if (rule.pattern.test(text) && rule.match(card)) score += 2;
+    }
+    const labelChars = hintCharSet(card.summary || card.name || '');
+    if (labelChars.size && textChars.size) {
+        let overlap = 0;
+        for (const ch of labelChars) if (textChars.has(ch)) overlap += 1;
+        if (overlap >= 2) score += overlap / Math.sqrt(labelChars.size);
+    }
+    return score;
+}
+
 // 根据职业从卡牌模板池随机组合出 20 张基础卡片模板（按份数凑：攻击 3/3/2、技能 3/3/2、能力/支援 ×2、职业特色 ×2，共 8 种 20 张），
 // 随后交由 LLM 结合世界书与上下文逐一命名。
-export function planStarterTemplateDeck(archetype, seed = '', ownerId = 'hero') {
+// options.generationHint / options.personaText（可选）：玩家指定的构筑方向与人设文本，用于提高匹配模板权重。
+export function planStarterTemplateDeck(archetype, seed = '', ownerId = 'hero', options = {}) {
     const shape = COMBAT_RULES.starterDeckShapeV6;
     const rng = { state: hash32(`starter-tpl:${archetype}:${seed}`) };
     const table = archetypeTable(archetype);
+    const generationHint = String(options?.generationHint || '').trim();
+    const personaText = String(options?.personaText || '').trim();
+    const hintChars = hintCharSet(generationHint);
+    const personaChars = hintCharSet(personaText);
     const pool = [];
     for (const [templateKey, tpl] of Object.entries(table)) {
         const rarity = (hash32(`starter-rar:${seed}:${templateKey}`) % 4 === 0) ? 'uncommon' : 'common';
-        const preferredCost = tpl.costs ? tpl.costs[0] : (tpl.type === 'power' ? 1 : (hash32(`starter-cost:${seed}:${templateKey}`) % 2 === 0 ? 1 : 2));
+        let preferredCost;
+        if (tpl.costs) {
+            preferredCost = tpl.costs[0];
+        } else if (tpl.type === 'power') {
+            preferredCost = 1;
+        } else {
+            const roll = hash32(`starter-cost:${seed}:${templateKey}`) % 6;
+            preferredCost = roll === 0 ? 0 : roll <= 3 ? 1 : 2;
+        }
         const solvedCost = nearestTemplateCost(templateKey, preferredCost, rarity);
         if (solvedCost === null) continue;
         const solved = solveCardTemplate(templateKey, solvedCost, rarity);
@@ -382,7 +479,7 @@ export function planStarterTemplateDeck(archetype, seed = '', ownerId = 'hero') 
         if (solved.effects.some((effect) => effect.op === 'exhaust-other' || (effect.op === 'grant-flag' && effect.flag === 'ethereal'))) continue;
         if (forbiddenCombos({ cost: solvedCost, effects: solved.effects, onDiscard: solved.onDiscard }).length) continue;
         const { type, effects, upgraded, ...rest } = solved;
-        pool.push({
+        const entry = {
             id: `tpl:${templateKey}`,
             templateKey,
             summary: tpl.label || templateKey,
@@ -394,18 +491,41 @@ export function planStarterTemplateDeck(archetype, seed = '', ownerId = 'hero') 
             archetype: cardArchetype(templateKey, archetype),
             effects,
             ...(upgraded ? { upgraded } : {}),
-        });
+        };
+        entry._hintScore = starterHintScore(entry, generationHint, hintChars);
+        entry._personaScore = starterHintScore(entry, personaText, personaChars);
+        pool.push(entry);
     }
     const costWeight = (card) => STARTER_COST_WEIGHT[card.cost] ?? 1;
-    const tplWeight = (card) => costWeight(card) * (STARTER_RARITY_WEIGHT[card.rarity] || 1);
+    const familyBoost = (card) => {
+        const fam = templateFamily(card.templateKey);
+        return fam && fam !== 'general' && fam !== 'pile' ? 2.5 : 1;
+    };
+    const tplWeight = (card) => {
+        const base = costWeight(card) * (STARTER_RARITY_WEIGHT[card.rarity] || 1) * familyBoost(card);
+        const hintFactor = card._hintScore > 0 ? 1 + 20 * card._hintScore : 1;
+        const personaFactor = card._personaScore > 0 ? 1 + 4 * card._personaScore : 1;
+        return base * hintFactor * personaFactor;
+    };
     const engine = STARTER_ENGINES[archetype];
-    const attacks = pickStarterTypes(rng, pool.filter((c) => c.type === 'attack'), shape.attack.length, 'damage', tplWeight, engine?.attack);
-    const skills = pickStarterTypes(rng, pool.filter((c) => c.type === 'skill'), shape.skill.length, 'block', tplWeight, engine?.skill);
+    const pickWithHint = (candidates, count, op, eng) => {
+        if (!generationHint) return pickStarterTypes(rng, candidates, count, op, tplWeight, eng);
+        const preferred = candidates.filter((c) => c._hintScore >= 2);
+        if (!preferred.length) return pickStarterTypes(rng, candidates, count, op, tplWeight, eng);
+        const chosen = pickDistinct(rng, preferred, Math.min(count, preferred.length), tplWeight);
+        if (chosen.length >= count) return chosen;
+        const takenIds = new Set(chosen.map((c) => c.id));
+        const fill = pickStarterTypes(rng, candidates.filter((c) => !takenIds.has(c.id)), count - chosen.length, op, tplWeight, eng);
+        return [...chosen, ...fill];
+    };
+    const attacks = pickWithHint(pool.filter((c) => c.type === 'attack'), shape.attack.length, 'damage', engine?.attack);
+    const skills = pickWithHint(pool.filter((c) => c.type === 'skill'), shape.skill.length, 'block', engine?.skill);
     const taken = new Set([...attacks, ...skills].map((c) => c.id));
     const remaining = pool.filter((c) => !taken.has(c.id));
     const powers = remaining.filter((c) => c.type === 'power');
     const support = engine?.third ? remaining.filter(engine.third) : [];
-    const thirdPool = support.length ? support : (powers.length ? powers : remaining);
+    const hintThird = generationHint ? remaining.filter((c) => c._hintScore >= 2 && (c.type === 'power' || c.type === 'skill')) : [];
+    const thirdPool = hintThird.length ? hintThird : (support.length ? support : (powers.length ? powers : remaining));
     const third = pickDistinct(rng, thirdPool, shape.third.length, tplWeight);
     for (const c of third) taken.add(c.id);
     const restPool = pool.filter((c) => !taken.has(c.id));
@@ -418,7 +538,7 @@ export function planStarterTemplateDeck(archetype, seed = '', ownerId = 'hero') 
         cards.forEach((rawCard, idx) => {
             seq += 1;
             const id = `${ownerId}-s${seq}`;
-            const { templateKey, summary, ...cardFields } = rawCard;
+            const { templateKey, summary, _hintScore, _personaScore, ...cardFields } = rawCard;
             entries.push({
                 index: seq - 1,
                 id,

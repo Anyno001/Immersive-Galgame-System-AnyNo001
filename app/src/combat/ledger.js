@@ -98,7 +98,7 @@ const isObject = (value) => !!value && typeof value === 'object';
 const TYPE_ORDER = Object.freeze({
     exp: 0, class: 1, learn: 2, upgrade: 3, loot: 4, reward: 5, deck: 6, equip: 7, unequip: 8, item: 9, consume: 10, lose: 10.5,
     offer: 11, sell: 12, rebuild: 13, respec: 14, ascend: 15, trait: 16, 'trait-pick': 17, 'trait-slot': 18, 'relic-inscribe': 18.05,
-    'card-draw': 18.1, 'card-flip': 18.15, 'card-pick': 18.2, 'battle-growth': 18.5, 'battle-points': 18.55, inscribe: 18.6, 'card-upgrade': 18.65, 'card-lost': 18.68, 'card-implant': 18.69, purge: 18.7, wound: 19, hurt: 19,
+    'card-draw': 18.1, 'card-flip': 18.15, 'card-pick': 18.2, 'battle-growth': 18.5, 'battle-points': 18.55, inscribe: 18.6, 'card-upgrade': 18.65, 'card-lost': 18.68, 'card-implant': 18.69, purge: 18.7, forget: 18.72, wound: 19, hurt: 19,
     'daily-deck': 19.1, 'daily-win': 19.2, 'daily-loot': 19.3, 'daily-purge': 19.4, 'daily-upgrade': 19.5, heal: 19.6,
 });
 // 面板操作（卖出、改建、转职等）挂的标签，同一楼内排在所有正文记录之后。
@@ -409,7 +409,8 @@ function inactiveReason(entry, scanFloor) {
     if (floor.swipeId !== anchor.swipeId) return 'swipe-changed';
     const challengeReward = entry.type === 'learn' && anchor.tagHash === CHALLENGE_REWARD_TAG_HASH;
     const levelUpgrade = entry.type === 'card-upgrade' && entry.payload.level !== undefined;
-    const needsTag = !(FLOOR_ONLY_TYPES.has(entry.type) || challengeReward || levelUpgrade
+    const panelForget = entry.type === 'forget' && entry.payload.source === 'panel' && anchor.tagHash === PANEL_TAG_HASH;
+    const needsTag = !(FLOOR_ONLY_TYPES.has(entry.type) || challengeReward || levelUpgrade || panelForget
         || ((entry.type === 'equip' || entry.type === 'unequip') && anchor.tagHash === GEAR_TAG_HASH)
         || (entry.type === 'equip' && anchor.tagHash === INIT_GEAR_TAG_HASH)
         || (entry.type === 'heal' && (anchor.tagHash === USE_TAG_HASH || anchor.tagHash === NATURAL_HEAL_TAG_HASH)));
@@ -1263,6 +1264,33 @@ const handlers = Object.freeze({
         state.purgedAt.add(payload.battle);
         return null;
     },
+    // 剧情遗忘/删卡（[igs-combat:forget|角色|牌名|原因]）或面板放弃剧情习得牌（source: 'panel'）：
+    // 卡组角色从长期卡组移除对应副本（不可少于 deckMin、不可删专属牌；面板免费放弃仅限剧情习得副本 source 为 learn|*）；
+    // 技能角色移除对应技能（至少保留 1 个技能）。
+    forget(state, payload, { heroId } = {}) {
+        if (state.kind === 'skill-character') {
+            if (!payload.skillId) return 'combat-forget-kind-mismatch';
+            const at = state.skills.findIndex((skill) => skill.id === payload.skillId);
+            if (at < 0) return 'combat-forget-skill-missing';
+            if (state.skills.length <= 1) return 'combat-forget-skill-min';
+            state.skills.splice(at, 1);
+            return null;
+        }
+        if (state.kind !== 'deck-character') return 'combat-forget-kind-mismatch';
+        if (!payload.copyId || !payload.cardId) return 'combat-forget-kind-mismatch';
+        if (payload.source === 'panel' && heroId && state.id !== heroId) return 'combat-points-not-protagonist';
+        const at = state.deckCopies.indexOf(payload.copyId);
+        const copy = state.copies.get(payload.copyId);
+        if (at < 0 || !copy || copy.cardId !== payload.cardId) return 'combat-forget-copy-missing';
+        if (state.catalog.get(copy.cardId)?.rarity === 'signature') return 'combat-forget-signature';
+        if (payload.source === 'panel' && !(typeof payload.copyId === 'string' && payload.copyId.startsWith('learn|') && !payload.copyId.includes(`|${CHALLENGE_REWARD_TAG_HASH}|`))) return 'combat-forget-not-learned';
+        if (state.deck.length <= COMBAT_RULES.deckMin) return 'combat-forget-deck-min';
+        state.copies.delete(payload.copyId);
+        state.deck.splice(at, 1);
+        state.deckCopies.splice(at, 1);
+        syncOwned(state);
+        return null;
+    },
     // 敌人模板 M7 偷牌：按副本 ID 从长期卡组移除被带走的那一张（连同成长、升级、刻印）；
     // 副本已不在卡组、牌名不符或移除后会少于 deckMin 张时拒收（战斗侧已按 deckMin 限制偷取）。
     'card-lost'(state, payload) {
@@ -1627,7 +1655,8 @@ function copyRows(state) {
         const damage = Math.max(0, Math.min(copy.growth.damage, BATTLE_GROWTH_MAX - shared.damage));
         const block = Math.max(0, Math.min(copy.growth.block, BATTLE_GROWTH_MAX - shared.block));
         rows.set(copyId, { cardId: copy.cardId, copyId, upgraded, ...(damage || block ? { bonus: { damage, block } } : {}), ...(copy.inscription ? { inscription: copy.inscription } : {}),
-            ...(copy.localGrowth ? { localGrowth: true } : {}) });
+            ...(copy.localGrowth ? { localGrowth: true } : {}),
+            ...(copyId.startsWith('learn|') && !copyId.includes(`|${CHALLENGE_REWARD_TAG_HASH}|`) ? { storyLearned: true } : {}) });
     }
     return rows;
 }
@@ -2080,6 +2109,43 @@ function buildInscribeEntry(effective, index, directive, anchor, userName, now, 
     return normalized.ok ? { ok: true, entry: normalized.value } : { ok: false, reason: 'combat-entry-invalid', errors: normalized.errors.slice(0, 5) };
 }
 
+// 剧情删卡/遗忘标签 [igs-combat:forget|角色|牌名|原因] -> forget 记录：
+// 卡组角色按牌名找可移除副本（排除专属牌与本轮已选副本；优先删未刻印、未升级、无成长的副本；删后不得少于 deckMin）；
+// 技能角色按技能名找技能（至少保留 1 个技能）。
+function buildForgetEntry(effective, index, directive, anchor, userName, now, taken) {
+    const key = characterKeyFor(index, directive.character, userName);
+    const character = effective?.ok ? effective.characters.get(canonicalCharacterId(index, key) ?? key) : null;
+    if (!character) return { ok: false, reason: 'combat-character-missing' };
+    const wanted = cardNameKey(directive.card);
+    if (character.kind === 'skill-character') {
+        const skills = (character.skills || []).filter((skill) => !taken.has(`skill:${character.id}:${skill.id}`));
+        if (skills.length <= 1) return { ok: false, reason: 'combat-forget-skill-min' };
+        const pick = skills.find((skill) => cardNameKey(skill.name) === wanted);
+        if (!pick) return { ok: false, reason: 'combat-forget-skill-missing' };
+        taken.add(`skill:${character.id}:${pick.id}`);
+        const normalized = normalizeLedgerEntry({
+            id: ledgerEntryId('forget', key, anchor), type: 'forget', character: key, anchor,
+            payload: { skillId: pick.id, ...(directive.reason ? { reason: directive.reason } : {}), source: 'story' }, createdAt: now,
+        });
+        return normalized.ok ? { ok: true, entry: normalized.value } : { ok: false, reason: 'combat-entry-invalid', errors: normalized.errors.slice(0, 5) };
+    }
+    if (character.kind !== 'deck-character') return { ok: false, reason: 'combat-forget-kind-mismatch' };
+    const activeEntries = (character.deckEntries || []).filter((e) => e.copyId && !taken.has(`copy:${character.id}:${e.copyId}`));
+    if (activeEntries.length <= COMBAT_RULES.deckMin) return { ok: false, reason: 'combat-forget-deck-min' };
+    const named = activeEntries.filter((e) => cardNameKey(character.catalog.get(e.cardId)?.name) === wanted);
+    if (!named.length) return { ok: false, reason: 'combat-forget-card-unknown' };
+    const eligible = named.filter((e) => character.catalog.get(e.cardId)?.rarity !== 'signature');
+    if (!eligible.length) return { ok: false, reason: 'combat-forget-signature' };
+    const weight = (e) => (e.inscription ? 4 : 0) + (e.upgraded ? 2 : 0) + (e.bonus ? 1 : 0);
+    const pick = [...eligible].sort((a, b) => weight(a) - weight(b))[0];
+    taken.add(`copy:${character.id}:${pick.copyId}`);
+    const normalized = normalizeLedgerEntry({
+        id: ledgerEntryId('forget', key, anchor), type: 'forget', character: key, anchor,
+        payload: { cardId: pick.cardId, copyId: pick.copyId, ...(directive.reason ? { reason: directive.reason } : {}), source: 'story' }, createdAt: now,
+    });
+    return normalized.ok ? { ok: true, entry: normalized.value } : { ok: false, reason: 'combat-entry-invalid', errors: normalized.errors.slice(0, 5) };
+}
+
 // 治疗量缩放：难度的 healScale 取整到 1–100。
 const healScalePercent = (healScale) => Math.min(100, Math.max(1, Math.round(100 * (Number(healScale) || 1))));
 // 传入空/非法的快照时统一的失败结果。
@@ -2104,8 +2170,9 @@ export function scanGrowthTags(snapshot, chat, options = {}) {
     // 该标签位置是否已有一条未被撤销的同类记录
     const alreadyWritten = (kinds, character, anchor) => kinds.some((kind) => candidateEntryIds(index, kind, character, userName, anchor).some((id) => activeIds.has(id)));
     const attributes = [];
-    // 本次扫描已被刻印标签分走的副本（同楼多个标签不落到同一张）。
+    // 本次扫描已被刻印 / 遗忘标签分走的副本（同楼多个标签不落到同一张）。
     const inscribeTaken = new Set();
+    const forgetTaken = new Set();
     const knownAttr = (kind, character, anchor) => candidateEntryIds(index, kind, character, userName, anchor).some((id) => snapshot.attributeIds?.has(id) === true);
     const effective = options.effectiveState ?? computeEffectiveState(snapshot, floors, { sourceFilter: options.sourceFilter, userName });
     const scan = { index, userName, now, ctx: buildScanContext(snapshot, effective, index, options), knownAttr, attributes, entries, diagnostics };
@@ -2178,6 +2245,12 @@ export function scanGrowthTags(snapshot, chat, options = {}) {
                 if (report) { diagnostics.push({ code: 'combat-inscribe-tag-in-report', messageId, character: directive.character }); continue; }
                 if (alreadyWritten(['inscribe'], directive.character, anchor)) continue;
                 const built = buildInscribeEntry(effective, index, directive, anchor, userName, now, inscribeTaken);
+                if (built.ok) entries.push(built.entry);
+                else diagnostics.push({ code: built.reason, messageId, character: directive.character, card: directive.card });
+            } else if (directive.kind === 'forget') {
+                if (report) { diagnostics.push({ code: 'combat-forget-tag-in-report', messageId, character: directive.character }); continue; }
+                if (alreadyWritten(['forget'], directive.character, anchor)) continue;
+                const built = buildForgetEntry(effective, index, directive, anchor, userName, now, forgetTaken);
                 if (built.ok) entries.push(built.entry);
                 else diagnostics.push({ code: built.reason, messageId, character: directive.character, card: directive.card });
             } else if (GENERATION_KINDS.has(directive.kind)) {
@@ -2466,7 +2539,7 @@ export function buildSellEntry(snapshot, chat, effective, target, now = 0) {
 const PANEL_ACTION_TAGS = Object.freeze({
     rebuild: REBUILD_TAG_HASH, respec: RESPEC_TAG_HASH, ascend: ASCEND_TAG_HASH, trait: TRAIT_TAG_HASH, 'trait-pick': TRAIT_TAG_HASH, 'trait-slot': TRAIT_TAG_HASH,
     'relic-inscribe': TRAIT_TAG_HASH,
-    'card-draw': PANEL_TAG_HASH, 'card-flip': PANEL_TAG_HASH, 'card-pick': PANEL_TAG_HASH, 'card-upgrade': PANEL_TAG_HASH,
+    'card-draw': PANEL_TAG_HASH, 'card-flip': PANEL_TAG_HASH, 'card-pick': PANEL_TAG_HASH, 'card-upgrade': PANEL_TAG_HASH, forget: PANEL_TAG_HASH,
 });
 
 // 主角面板操作（改建卡组、转职、晋升、抽特质、选特质、解锁特质槽）。只有主角的卡组角色能做，点数要够。
@@ -3266,13 +3339,16 @@ export function createCombatLedger({ tables, attributeStore, sharedPoints = null
         drawId, choices, cost: free === undefined ? CARD_DRAW_COST : 0, ...(free === undefined ? {} : { free }),
     }, writeOptions);
     const upgradeCard = (characterId, { level, copyId, cardId } = {}) => heroPanelAction(characterId, 'card-upgrade', { level, copyId, cardId });
+    const forgetLearnedCard = (characterId, { copyId, cardId, reason } = {}, writeOptions) => heroPanelAction(characterId, 'forget', {
+        copyId, cardId, source: 'panel', ...(reason ? { reason } : {}),
+    }, writeOptions);
     const flipCard = (characterId, drawId, position) => heroPanelAction(characterId, 'card-flip', { drawId, position });
     const pickCard = (characterId, drawId, pick) => heroPanelAction(characterId, 'card-pick', { drawId, pick, ...(COMBAT_RULES.version >= 6 && pick !== 'skip' ? { added: true } : {}) });
 
     return {
         read, readOfferCommit, effectiveState, externalPoints, append, appendAttributes, scan, scanLife, saveDeck, setGear, grantInitialGear, allocate, writeInit,
         recoverAttributes: options => attributeStore?.recover(options) ?? { ok: false, reason: 'stats-attribute-recovery-unavailable' },
-        sellKeepsake, sellGear, useItem, rebuildDeck, respecClass, ascendClass, drawTrait, pickTrait, unlockTraitSlot, inscribeRelic, drawCard, flipCard, pickCard, upgradeCard,
+        sellKeepsake, sellGear, useItem, rebuildDeck, respecClass, ascendClass, drawTrait, pickTrait, unlockTraitSlot, inscribeRelic, drawCard, flipCard, pickCard, upgradeCard, forgetLearnedCard,
         stats: readStats, withPointsLock: queueAction,
     };
 }

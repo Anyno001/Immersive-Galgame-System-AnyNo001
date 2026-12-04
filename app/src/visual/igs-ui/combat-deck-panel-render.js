@@ -88,6 +88,12 @@ const REASON_TEXT = Object.freeze({
     'combat-ascend-generation-failed': '升阶内容生成失败',
     'combat-ascend-no-floor': '当前聊天没有楼层，无法升阶',
     'combat-ascend-kind-mismatch': '只有卡组角色可以升阶',
+    'combat-forget-unavailable': '当前无法放弃这张剧情习得牌',
+    'combat-forget-deck-min': '卡组张数已到下限，不能再移出',
+    'combat-forget-copy-missing': '这张卡牌副本已不在卡组中',
+    'combat-forget-signature': '专属卡不能放弃',
+    'combat-forget-not-learned': '只有剧情习得的卡牌可以免费放弃',
+    'combat-forget-no-floor': '当前聊天没有楼层，无法放弃卡牌',
     'combat-ascend-class-mismatch': '职业已变化，请重试',
     'combat-ascend-tier-invalid': '职业阶已变化，请重试',
     'combat-trait-unavailable': '当前无法抽取人物特性',
@@ -179,7 +185,7 @@ function artAction(c, readonly) {
 }
 
 // editable：可加入 / 移出（规则 v6 卡组即持有，只有旧档案卡组需要调整时才开放）。
-function cardRow(c, readonly, editable = !readonly) {
+function cardRow(c, readonly, editable = !readonly, canForgetLearned = false, pending = false) {
     const err = c.errors.length ? `<span class="igs-deck-err">${esc(c.errors.map((r) => CARD_ERROR[r] || r).join('、'))}</span>` : '';
     const up = c.upgraded ? ` · 已升级 ${c.upgraded}` : '';
     const upgraded = c.upgradedText ? `<details class="igs-deck-effect"><summary>升级后 · ${esc(c.upgradedCost)} 费</summary>${effectHtml({ cost: c.upgradedCost, text: c.upgradedText, textParts: c.upgradedTextParts })}</details>` : '';
@@ -187,7 +193,8 @@ function cardRow(c, readonly, editable = !readonly) {
     const variants = (c.variants || []).map((x) => `<details class="igs-deck-effect"><summary${x.tip ? ` title="${esc(x.tip)}"` : ''}>${esc(`${x.label} · ${x.inDeck === null ? `×${x.owned}` : `${x.inDeck}/${x.owned}`}`)}</summary>${effectHtml(x)}</details>`).join('');
     // 一张卡一块：费用、卡面、名称与效果在左；数量与操作收在右侧一栏（窄屏整栏移到下方）。
     const count = `<span class="igs-deck-count" aria-label="卡组中 / 拥有">${c.owned ? `${c.inDeck}/${c.owned}${up}` : '未拥有'}</span>`;
-    const acts = artAction(c, readonly) + (readonly || !editable ? '' : `${btn('remove', '移出', { id: c.cardId, disabled: c.inDeck === 0 })}${btn('add', '加入', { id: c.cardId, disabled: !c.canAdd })}`);
+    const forgetAct = !readonly && canForgetLearned && c.learnedCopyId ? btn('forget-learned', '放弃', { id: c.learnedCopyId, disabled: pending }) : '';
+    const acts = artAction(c, readonly) + forgetAct + (readonly || !editable ? '' : `${btn('remove', '移出', { id: c.cardId, disabled: c.inDeck === 0 })}${btn('add', '加入', { id: c.cardId, disabled: !c.canAdd })}`);
     return `<li class="igs-deck-card${c.errors.length ? ' is-error' : ''}" data-card-type="${esc(c.type)}"${c.rarity ? ` data-rarity="${esc(c.rarity)}"` : ''}><span class="igs-deck-cost"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"/></svg>${esc(c.cost)}</span>${artThumb(c.art)}`
         + `<div class="igs-deck-card-info"><div class="igs-deck-card-title"><span class="igs-deck-name">${esc(c.name)}</span><span class="igs-deck-tag">${esc(c.source)}</span></div><p class="igs-deck-effect">${effectHtml(c)}</p>${variants}${upgraded}${err}</div>`
         + `<div class="igs-deck-card-side"><div class="igs-deck-card-stats">${count}</div>${acts ? `<div class="igs-deck-card-acts">${acts}</div>` : ''}</div>`
@@ -296,7 +303,7 @@ function deckHtml(v, d) {
         ? row('专属', locked.map((s) => `<span class="igs-deck-chip is-locked" data-rarity="signature">??? · Lv${esc(s.level)} 解锁</span>`).join(''))
         : '';
     const passive = d.classPassive ? row('职业被动', chip(`${d.classPassive.name}：${d.classPassive.text}`)) : '';
-    return `<section class="igs-deck-build">${row('卡组', summary)}${passive}${drawHtml(v, d)}${freeUpgradeHtml(v, d)}<p class="igs-deck-help">数量为「卡组中 / 拥有」。效果按当前属性预览，实战还受增益、减益和目标状态影响。</p>${sig}<ul class="igs-deck-cards">${d.owned.map((x) => cardRow(x, v.readonly, editable)).join('')}</ul>${actions ? `<div class="igs-deck-actions">${actions}</div>` : ''}${rebuildHtml(v, d)}${classActionsHtml(v, d)}</section>`;
+    return `<section class="igs-deck-build">${row('卡组', summary)}${passive}${drawHtml(v, d)}${freeUpgradeHtml(v, d)}<p class="igs-deck-help">数量为「卡组中 / 拥有」。效果按当前属性预览，实战还受增益、减益和目标状态影响。</p>${sig}<ul class="igs-deck-cards">${d.owned.map((x) => cardRow(x, v.readonly, editable, v.canForgetLearned === true, Boolean(v.pending))).join('')}</ul>${actions ? `<div class="igs-deck-actions">${actions}</div>` : ''}${rebuildHtml(v, d)}${classActionsHtml(v, d)}</section>`;
 }
 
 // 装备栏：四个部位各一行内的标签，已装备的可卸下（卸下后进背包页）；道具只列余量。
