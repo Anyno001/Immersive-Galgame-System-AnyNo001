@@ -15,9 +15,10 @@ export function readIgsChatEvidence({ context, chatId, storage }) {
         if (String(currentId ?? '') !== chatId) return { ok: false, status: 'waiting', reason: 'igs-chat-identity-mismatch' };
         const metadata = context.chatMetadata ?? context.chat_metadata;
         if (!object(metadata)) return { ok: false, status: 'waiting', reason: 'igs-metadata-not-ready' };
+        const hasFloorEvidence = (extra) => floorKeys.some(key => extra?.[key] != null && extra[key] !== '');
         const exists = metadataKeys.some(key => Object.hasOwn(metadata, key) && metadata[key] != null)
-            || context.chat.some(message => floorKeys.some(key => message?.extra?.[key] != null)
-                || message?.swipe_info?.some?.(swipe => floorKeys.some(key => swipe?.extra?.[key] != null)));
+            || context.chat.some(message => hasFloorEvidence(message?.extra)
+                || message?.swipe_info?.some?.(swipe => hasFloorEvidence(swipe?.extra)));
         if (!storage || typeof storage.getItem !== 'function') return { ok: false, status: 'failed', reason: 'igs-recovery-storage-unavailable' };
         const keys = [
             `igs-combat:session:${chatId}`, `igs-combat:outbox:${chatId}`,

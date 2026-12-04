@@ -49,7 +49,7 @@ export function getSharedOriginEngine(host) {
             databaseReadiness: call('databaseReadiness'),
             generationOwner: () => pick(),
             generationIdentity: call('generationIdentity'),
-            pointsEconomy: call('pointsEconomy'), ensurePointsFloor: call('ensurePointsFloor'),
+            pointsEconomy: call('pointsEconomy'), ensurePointsFloor: call('ensurePointsFloor'), ensurePointsFloors: call('ensurePointsFloors'),
             creditSharedPoints: call('creditSharedPoints'), spendSharedPoints: call('spendSharedPoints'),
             recoverSharedPointsOp: call('recoverSharedPointsOp'),
             withPointsLock: (task) => {
@@ -260,6 +260,53 @@ export function createOriginEngine(host) {
         cache = null;
         return { ok: true };
     }
+    // 随身系统聊天元数据备份键（刻意避开 igs-chat-evidence.js 的旧版 legacy 证据键，避免误判 v2 布局）。
+    // ACU 按楼层/滑页存储表格快照，切滑页、删楼或角色卡覆写模板时容易回退/清空 IGS随身·日志；
+    // 仅在数据库确认读写后同步一份快照到 chatMetadata，用于清空或回退时自愈恢复，不覆盖显式损坏诊断。
+    const ORIGIN_BACKUP_META_KEY = 'igsOriginBackup';
+    function readOriginBackup() {
+        const md = metaOf(ctx());
+        const b = md && md[ORIGIN_BACKUP_META_KEY];
+        if (!b || typeof b !== 'object' || b.v !== 1 || !b.raw || typeof b.raw !== 'object') return null;
+        if (!chatId || b.chatId !== chatId) return null;
+        const checked = deserializeLedger(b.raw, chatId);
+        if (!checked.ok || checked.dropped.length) return null;
+        return b;
+    }
+    function writeOriginBackup(verified, raw) {
+        if (!chatId || !raw || typeof raw !== 'object') return;
+        const md = metaOf(ctx());
+        if (!md) return;
+        const next = {
+            v: 1,
+            chatId,
+            layout: verified?.layout || (isV2Store() ? 'v2' : 'legacy'),
+            revision: verified?.revision || null,
+            chain: Array.isArray(verified?.revisions) ? verified.revisions.slice() : [],
+            raw,
+        };
+        const prev = md[ORIGIN_BACKUP_META_KEY];
+        if (prev && prev.chatId === next.chatId && prev.revision === next.revision && prev.revision != null) return;
+        md[ORIGIN_BACKUP_META_KEY] = next;
+        try { host.saveMetadata?.(); } catch { /* 备份落盘失败不影响主流程 */ }
+    }
+    function mergeMissingFromRaw(targetLedger, otherRaw) {
+        if (!otherRaw || typeof otherRaw !== 'object') return;
+        const other = deserializeLedger(otherRaw, chatId);
+        if (!other.ok || other.dropped.length) return;
+        for (const [k, e] of other.ledger.entries) {
+            if (!targetLedger.entries.has(k)) targetLedger.entries.set(k, e);
+        }
+        const knownOpIds = new Set(targetLedger.ops.map((o) => o.id));
+        for (const o of other.ledger.ops) {
+            if (!knownOpIds.has(o.id)) {
+                targetLedger.ops.push(o);
+                knownOpIds.add(o.id);
+            }
+        }
+        targetLedger.ops.sort((a, b) => a.id - b.id);
+        targetLedger.nextOpId = Math.max(targetLedger.nextOpId, other.ledger.nextOpId, ...targetLedger.ops.map((o) => o.id + 1), 1);
+    }
     function databaseRaw() {
         const s = settings();
         const rules = Object.fromEntries(['bindTo', 'punishEvent', 'penaltyPref', 'achieveOn', 'drawCost'].map((key) => [key, s[key]]));
@@ -285,9 +332,20 @@ export function createOriginEngine(host) {
         return () => {
             const currentChat = (ctx() || {}).chat || [];
             return (allowAppend ? currentChat.length >= path.length : currentChat.length === path.length)
-                && path.every(({ message, swipe, text, split }, i) => currentChat[i] === message && swipeOf(message) === swipe
-                    && (String(message?.mes || '') === text || (split.block != null && message?.mes === split.text
-                        && (blocksOf(message, false)[swipe] === split.block || (ledger?.base && i <= ledger.base.floor)))));
+                && path.every(({ message, swipe, text, split }, i) => {
+                    if (currentChat[i] !== message || swipeOf(message) !== swipe) return false;
+                    const nowText = String(message?.mes || '');
+                    if (nowText === text) return true;
+                    // 其他插件（插图、战报、正则）修改非 <origin> 正文不应打断随身系统保存；
+                    // 只要该楼的 <origin> 数据块未发生变化，或仅由随身系统自身剥离入 extra.origin / 底稿，即视为路径有效。
+                    const nowSplit = splitBlock(nowText);
+                    if (nowSplit.block === split.block) return true;
+                    if (split.block != null && nowSplit.block == null
+                        && (blocksOf(message, false)[swipe] === split.block || (ledger?.base && i <= ledger.base.floor))) {
+                        return true;
+                    }
+                    return false;
+                });
         };
     }
     async function readWallet(options) {
@@ -324,6 +382,12 @@ export function createOriginEngine(host) {
             databaseFailure(value, 'read');
             return;
         }
+        // 切聊天或数据库插件重载时广播 waiting（例如清空为 {}）：若当前处于健康态且无挂起保存，
+        // 转入等待态，待数据库插件重新加载完成后自动重读，避免继续持有旧聊天/旧快照状态。
+        if (!blocked && value?.status === 'waiting') {
+            databaseWaiting(value.reason || 'combat-table-not-ready');
+            return;
+        }
         if (value && value.status !== 'ready') return;
         if (databaseRecovery || !offs.length || !settings().enabled) return;
         const task = { alive: databaseLease() };
@@ -336,7 +400,11 @@ export function createOriginEngine(host) {
         };
         databaseTail.then(run, run).catch(() => {});
     }
-    const transientDatabaseRead = (result) => ['combat-table-not-ready', 'combat-table-runtime-not-ready', 'not-ready', 'missing-api'].includes(result?.reason);
+    const transientDatabaseRead = (result) => result?.status === 'waiting' || [
+        'combat-table-not-ready', 'combat-table-runtime-not-ready', 'not-ready', 'missing-api',
+        'igs-chat-not-ready', 'igs-chat-identity-mismatch', 'igs-metadata-not-ready',
+        'igs-layout-unconfirmed', 'combat-table-create-unverified', 'igs-layout-write-unverified',
+    ].includes(result?.reason);
     function setRecovery(value) {
         recovery = value;
         emit('recovery');
@@ -347,12 +415,31 @@ export function createOriginEngine(host) {
         'origin-save-invalid': '存档格式异常',
         'origin-save-pending': '尚有未完成的保存记录',
         'origin-database-write-failed': '数据库写入未确认',
+        'origin-database-write-unverified': '数据库写入未能读回确认',
         'origin-database-read-failed': '数据库读取失败',
         'origin-database-loading': '正在读取存档',
+        'origin-database-conflict': '数据库版本冲突，请重试读取',
+        'origin-database-path-changed': '保存期间对话楼层已变化，请重试',
+        'origin-database-invalid': '随身系统表记录格式异常',
+        'origin-economy-invalid': '随身系统积分凭据异常',
         'origin-no-chat': '请先打开一个聊天对话',
         'combat-table-not-ready': '数据库尚未就绪',
         'combat-table-runtime-not-ready': '数据库尚未就绪',
+        'combat-table-missing': '数据库表尚未建立',
+        'combat-table-create-failed': '建立数据库表失败',
+        'combat-table-create-unverified': '建表后未能读回确认',
+        'combat-ledger-insert-failed': '写入数据库表失败',
+        'combat-ledger-write-unverified': '数据库表写入未能读回确认',
         'igs-layout-unconfirmed': '当前聊天数据表尚未就绪',
+        'igs-layout-conflict': '聊天数据表布局冲突',
+        'igs-layout-marker-missing': '缺少 IGS 存储标记表',
+        'igs-chat-not-ready': '聊天上下文尚未就绪',
+        'igs-chat-identity-mismatch': '正在切换聊天，请稍候',
+        'igs-metadata-not-ready': '聊天元数据尚未就绪',
+        'points-floor-save-failed': '楼层锚点保存失败',
+        'points-floor-conflict': '楼层锚点冲突',
+        'points-intent-pending': '尚有未完成的积分结算，请先重试',
+        'points-write-failed': '积分表写入失败',
         'not-ready': '数据库尚未就绪',
         'missing-api': '未检测到酒馆数据库插件',
     });
@@ -410,9 +497,14 @@ export function createOriginEngine(host) {
                 if (transientDatabaseRead(read)) return databaseWaiting(read.reason);
                 return databaseFailure(read, 'read');
             }
-            if (!read.raw) {
+            const backup = readOriginBackup();
+            const backupAheadOfDb = Boolean(
+                backup && backup.revision && read.revision !== backup.revision
+                && (!read.raw || (Array.isArray(backup.chain) && backup.chain.includes(read.revision)))
+            );
+            if (!read.raw || backupAheadOfDb) {
                 const old = metaOf(ctx())?.[ORIGIN_META_KEY];
-                const raw = old == null ? databaseRaw() : old;
+                const raw = backupAheadOfDb ? backup.raw : (backup ? backup.raw : (old == null ? databaseRaw() : old));
                 const restored = adoptDatabase(raw);
                 if (!restored.ok) return databaseFailure(restored, 'read');
                 const intent = store.prepare(read, databaseRaw());
@@ -423,6 +515,7 @@ export function createOriginEngine(host) {
             const restored = adoptDatabase(read.raw);
             if (!restored.ok) return databaseFailure(restored, 'read');
             databaseState = read;
+            writeOriginBackup(read, read.raw);
             const wallet = await readWallet();
             if (!alive()) return finishStale();
             if (!wallet.ok && !wallet.pending) {
@@ -456,6 +549,7 @@ export function createOriginEngine(host) {
         known = job.known;
         cache = null;
         databaseState = verified;
+        writeOriginBackup(verified, verified?.raw || databaseRaw());
         if (pendingSaves.get(job.chatId) === job) pendingSaves.delete(job.chatId);
         pendingSave = null;
         blocked = null;
@@ -504,17 +598,19 @@ export function createOriginEngine(host) {
         }
         verified = await commitOriginRecord(job);
         if (!job.ownerAlive()) return { ok: false, reason: 'request-stale' };
-        if (!job.alive()) return databaseFailure({ reason: 'origin-database-path-changed' });
         if (!verified.ok) return databaseFailure(verified);
         if (job.sharedCredit && typeof host.creditSharedPoints === 'function') {
             const credited = await host.creditSharedPoints({
                 ...job.sharedCredit, locked: true, shouldStart: job.alive,
             });
             if (!job.ownerAlive()) return { ok: false, reason: 'request-stale' };
-            if (!job.alive()) return databaseFailure({ reason: 'origin-database-path-changed' });
-            if (!credited?.ok) return databaseFailure(credited || { reason: 'points-write-failed' });
+            if (!credited?.ok) {
+                if (!job.alive()) return recoverDatabaseBranch(job);
+                return databaseFailure(credited || { reason: 'points-write-failed' });
+            }
             if (Number.isSafeInteger(credited.balance)) walletValue = credited.balance;
         }
+        if (!job.alive()) return recoverDatabaseBranch(job);
         return publishDatabase(job, verified);
     }
     async function recoverDatabaseBranch(job) {
@@ -578,9 +674,33 @@ export function createOriginEngine(host) {
                 if (event && !event.generation) deferredEvents.push({ fn, ownerAlive, requestedPath });
                 return { ok: false, reason: blocked || 'origin-database-unavailable', ...(event && !event.generation ? { deferred: true } : {}) };
             }
-            const read = database.read();
+            let read = database.read({ fresh: true });
+            if (!read.ok && ['combat-table-missing', 'igs-layout-unconfirmed', 'origin-database-read-failed'].includes(read.reason)) {
+                read = await database.load({ shouldStart: ownerAlive });
+                if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
+            }
             if (!read.ok) return databaseFailure(read);
-            if (read.revision !== databaseState.revision) return databaseFailure({ reason: 'origin-database-conflict' });
+            if (read.revision !== databaseState.revision) {
+                // ACU 按楼层/滑页保存表格快照：切滑页、删楼或模板重置会导致库内 revision 回退到早期祖先或变空，
+                // 甚至在多滑页间出现同父分叉。只要库内记录本身合法，自动对齐基线并合并缺失分支记录，不触发假冲突。
+                const rolledBack = !read.raw
+                    || (Array.isArray(databaseState.revisions) && databaseState.revisions.includes(read.revision));
+                const advanced = Boolean(read.raw && Array.isArray(read.revisions) && databaseState.revision
+                    && read.revisions.includes(databaseState.revision));
+                if (rolledBack) {
+                    databaseState = read;
+                } else if (advanced) {
+                    const adopted = adoptDatabase(read.raw);
+                    if (!adopted.ok) return databaseFailure(adopted);
+                    databaseState = read;
+                    if (!currentRevision()) return { ok: false, reason: 'origin-generation-conflict' };
+                } else if (!event?.generation && read.raw) {
+                    mergeMissingFromRaw(ledger, read.raw);
+                    databaseState = read;
+                } else {
+                    return databaseFailure({ reason: 'origin-database-conflict' });
+                }
+            }
             const wallet = await readWallet();
             if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
             if (!currentRevision()) return { ok: false, reason: 'origin-generation-conflict' };
@@ -588,10 +708,19 @@ export function createOriginEngine(host) {
             const pendingEconomy = wallet.pending === true;
             if (!pendingEconomy && pointsEconomyReady()) {
                 const messages = (ctx() || {}).chat || [];
-                for (const floor of pointFloors(messages).filter(f => !f.floorId)) {
-                    const saved = await host.ensurePointsFloor(floor.messageId);
-                    if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
-                    if (!saved?.ok) return databaseFailure(saved || { reason: 'points-floor-save-failed' });
+                const missingFloors = pointFloors(messages).filter(f => !f.floorId);
+                if (missingFloors.length) {
+                    if (typeof host.ensurePointsFloors === 'function') {
+                        const saved = await host.ensurePointsFloors(missingFloors.map(f => f.messageId));
+                        if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
+                        if (!saved?.ok) return databaseFailure(saved || { reason: 'points-floor-save-failed' });
+                    } else {
+                        for (const floor of missingFloors) {
+                            const saved = await host.ensurePointsFloor(floor.messageId);
+                            if (!ownerAlive() || !requestedPath()) return { ok: false, reason: 'request-stale' };
+                            if (!saved?.ok) return databaseFailure(saved || { reason: 'points-floor-save-failed' });
+                        }
+                    }
                 }
             }
             const pointsBefore = current().rep.state.points;
@@ -759,10 +888,15 @@ export function createOriginEngine(host) {
         if (sp.block != null) {
             block = sp.block;
             prose = sp.text;
-            blocksOf(m, true)[sw] = block;
-            m.mes = sp.text;
-            try { if (Array.isArray(m.swipes) && m.swipes[sw] != null) m.swipes[sw] = m.mes; } catch (e) { /* */ }
-            try { if (typeof c.updateMessageBlock === 'function') c.updateMessageBlock(idx, m); } catch (e) { /* */ }
+            // 数据库模式下延迟到写库确认后再剥离正文里的 <origin> 块，防止保存失败并刷新后数据块永久丢失。
+            const applyStrip = () => {
+                blocksOf(m, true)[sw] = block;
+                m.mes = sp.text;
+                try { if (Array.isArray(m.swipes) && m.swipes[sw] != null) m.swipes[sw] = m.mes; } catch (e) { /* */ }
+                try { if (typeof c.updateMessageBlock === 'function') c.updateMessageBlock(idx, m); } catch (e) { /* */ }
+            };
+            if (staging) staging.afterCommit.push(applyStrip);
+            else applyStrip();
         } else {
             const stored = blocksOf(m, false)[sw];
             block = stored != null ? stored : (existing ? existing.block : null);
@@ -822,7 +956,7 @@ export function createOriginEngine(host) {
                     }
                     if (changed) persist();
                     return { ok: true };
-                });
+                }, { requestedPath: pathLease(true) });
             }
         } catch (e) { try { console.error('[Origin] 注入失败', e); } catch (_) { /* */ } }
     }

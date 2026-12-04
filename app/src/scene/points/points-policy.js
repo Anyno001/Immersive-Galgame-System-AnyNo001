@@ -8,7 +8,7 @@ export const newPointsId = () => globalThis.crypto?.randomUUID?.() || `${Date.no
 export const pointsSwipe = m => Number.isSafeInteger(m?.swipe_id) && m.swipe_id >= 0 ? m.swipe_id : 0;
 export function pointsFloorId(message) {
     const ids = [message?.extra?.[POINTS_FLOOR_KEY], ...(Array.isArray(message?.swipe_info)
-        ? message.swipe_info.map(s => s?.extra?.[POINTS_FLOOR_KEY]) : [])].filter(v => v !== undefined);
+        ? message.swipe_info.map(s => s?.extra?.[POINTS_FLOOR_KEY]) : [])].filter(v => v !== undefined && v !== null && v !== '');
     return ids.length && ids.every(v => typeof v === 'string' && v && v === ids[0]) ? ids[0] : '';
 }
 export const pointFloors = chat => (Array.isArray(chat) ? chat : []).flatMap((m, messageId) =>

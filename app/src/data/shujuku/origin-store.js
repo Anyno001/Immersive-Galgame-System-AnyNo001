@@ -57,7 +57,15 @@ export function createOriginStore({ tables, kind = 'ledger' } = {}) {
         if (!intent?.ok) return { ok: false, reason: intent?.reason || 'origin-database-invalid' };
         if (!shouldStart()) return { ok: false, reason: 'request-stale' };
         tables.client?.invalidate?.();
-        const before = read({ intent });
+        let before = read({ intent });
+        if (!before.ok && ['combat-table-missing', 'igs-layout-unconfirmed', 'origin-database-read-failed'].includes(before.reason)) {
+            const recoveryRecords = intent?.record ? [{ kind, record: intent.record }] : [];
+            const made = await tables.ensure({ shouldStart, ...(recoveryRecords.length ? { recoveryRecords } : {}) });
+            if (!shouldStart()) return { ok: false, reason: 'request-stale' };
+            if (!made?.ok) return { ok: false, reason: made?.reason || before.reason };
+            tables.client?.invalidate?.();
+            before = read({ intent });
+        }
         if (!before.ok) return before;
         if (intent.unchanged) return before.revision === intent.revision ? before : { ok: false, reason: 'origin-database-conflict' };
         if (before.revision === intent.revision) return before;
