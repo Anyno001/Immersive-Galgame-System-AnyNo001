@@ -11,6 +11,9 @@ export function createMagicWandEntry(options = {}) {
     const label = options.label || '沉浸式 Galgame 系统';
     const version = String(options.version || '');
     const menuSelectors = options.menuSelectors || DEFAULT_MENU_SELECTORS;
+    const menuSelector = menuSelectors.join(', ');
+    // Reader overlay, settings modal, and #chat streaming churn never contain host extensions menus.
+    const skipContainerSelector = '#igs-overlay, #igs-unified-settings, #chat, [data-igs-internal-reader="1"], [data-igs-parallel-blocks="1"]';
     const retryIntervalMs = options.retryIntervalMs === false
         ? 0
         : normalizePositiveNumber(options.retryIntervalMs, 5000);
@@ -167,10 +170,6 @@ export function createMagicWandEntry(options = {}) {
         if (!target) return;
         handleMagicEntryClick(event, target);
     }
-
-    const menuSelector = menuSelectors.join(', ');
-    // Reader overlay, settings modal, and #chat streaming churn never contain host extensions menus.
-    const skipContainerSelector = '#igs-overlay, #igs-unified-settings, #chat, [data-igs-internal-reader="1"], [data-igs-parallel-blocks="1"]';
 
     function isMenuMutation(records) {
         const containsMenu = (node) => {
