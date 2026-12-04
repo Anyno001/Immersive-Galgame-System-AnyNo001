@@ -67,7 +67,6 @@
   var names = parseNames(root.getAttribute('data-p') || '');
   var state = host.__igsSb || (host.__igsSb = { snap: null, prevSnap: null, mesKey: null, deltas: {} });
   var expanded = false;
-  try { expanded = host.localStorage.getItem('igs.statusBar.expanded') === '1'; } catch (e) { /* 记不住就收起 */ }
   var lastSig = '';
 
   function diffSnaps(base, cur) {
@@ -209,7 +208,6 @@
   root.addEventListener('click', function (e) {
     if (e.target.closest('[data-sb-toggle]')) {
       expanded = !expanded;
-      try { host.localStorage[expanded ? 'setItem' : 'removeItem']('igs.statusBar.expanded', '1'); } catch (err) { /* 记不住就算了 */ }
       lastSig = '';
       draw(true, expanded);
       return;

@@ -379,3 +379,53 @@ test('日系温柔文艺（无边框）：支持满出血柔暗雾海报、竖�
     assert.ok(root.querySelector('.plit-name').textContent.includes('顾长风'));
     assert.ok(root.textContent.includes('1,280'));
 });
+
+test('所有样式默认以折叠态挂载，忽略旧展开缓存且单条展开不影响后续状态栏', () => {
+    const stripSelectors = {
+        floral: '.d-strip',
+        'poster-ginza': '.pgz-strip-hit',
+        'poster-vogue': '.pv-strip',
+        'poster-jp': '.pj-strip',
+        'poster-literary': '.plit-strip-hit',
+        poster: '.pcv-strip',
+    };
+    const store = new Map([['igs.statusBar.expanded', '1']]);
+    const hostWin = {
+        localStorage: {
+            getItem: (k) => (store.has(k) ? store.get(k) : null),
+            setItem: (k, v) => store.set(k, String(v)),
+            removeItem: (k) => store.delete(k),
+        },
+        document: { documentElement: {}, body: {} },
+        getComputedStyle: () => ({ getPropertyValue: () => '', fontFamily: '' }),
+        frames: [],
+        IGS: { stats: { favor: () => rows, hero: () => hero } },
+    };
+    const mountWithHost = (style) => {
+        const replace = buildStatusBarReplace(style);
+        const m = STATUS_BAR_FIND.match(/^\/(.*)\/([a-z]*)$/s);
+        const html = '[igs-stat:favor|沈清辞|开心]\n'
+            .replace(new RegExp(m[1], m[2]), (whole) => replace.split(MATCH).join(whole))
+            .replace(/^[\s\S]*?```html\n/, '')
+            .replace(/\n```\n$/, '');
+        const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/' });
+        const win = dom.window;
+        Object.defineProperty(win, 'parent', { value: hostWin });
+        [...win.document.querySelectorAll('script')].forEach((s) => win.eval(s.textContent));
+        opened.push(win);
+        return win;
+    };
+    for (const id of STATUS_BAR_STYLE_IDS) {
+        const win = mountWithHost(id);
+        const root = win.document.getElementById('igs-sb-root');
+        assert.ok(root.querySelector(stripSelectors[id]), `${id} 应默认处于折叠态`);
+        root.querySelector('[data-sb-toggle]').click();
+        assert.equal(root.querySelector(stripSelectors[id]), null, `${id} 点击后应切换为展开态`);
+    }
+    store.delete('igs.statusBar.expanded');
+    const first = mountWithHost('poster');
+    first.document.querySelector('[data-sb-toggle]').click();
+    assert.equal(store.has('igs.statusBar.expanded'), false);
+    const second = mountWithHost('poster');
+    assert.ok(second.document.querySelector('.pcv-strip'));
+});

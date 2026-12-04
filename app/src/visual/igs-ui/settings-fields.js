@@ -829,9 +829,9 @@ function renderCharacterPreciseRefSection(charName, dna, options = {}) {
         + `<div class="igs-pref-hint">不强制开启；启用后由内置 NAI（V4.5 / V5）按原图锁角色长相，官方每附带 1 张参考图额外消耗 5 Anlas。</div>`
         + compatHint
         + `<div class="igs-pref-actions">`
-        + `<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="char-precise-ref-pick:${encSeg(charName)}">${ref?.url ? '更换参考图' : '上传参考图'}</button>`
-        + (options.hasSprite ? `<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="char-precise-ref-from-sprite:${encSeg(charName)}">用当前立绘</button>` : '')
-        + (ref?.url ? `<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="char-precise-ref-clear:${encSeg(charName)}">清除参考图</button>` : '')
+        + `<label class="igs-settings-action igs-pref-btn igs-pref-upload-btn"><input type="file" accept="image/*" class="igs-pref-file-input" data-precise-ref-file="${esc(charName)}"><span>${ref?.url ? '更换参考图' : '上传参考图'}</span></label>`
+        + (options.hasSprite ? `<button type="button" class="igs-settings-action igs-pref-btn" data-action="char-precise-ref-from-sprite:${encSeg(charName)}">用当前立绘</button>` : '')
+        + (ref?.url ? `<button type="button" class="igs-settings-action igs-pref-btn" data-action="char-precise-ref-clear:${encSeg(charName)}">清除参考图</button>` : '')
         + `</div>${controls}</div>`;
 }
 
@@ -845,7 +845,7 @@ function renderCharacterDnaFields(charName, dna, isOpen) {
         : fields.filter(([field]) => !field.startsWith('views.')).map((entry) => dnaField(charName, dna, entry)).join('')
             + renderDnaViewFields(charName, dna, fields, isOpen);
     const aiBar = `<div class="igs-dna-ai-bar">`
-        + `<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="char-write-dna:${encSeg(charName)}">${filled ? 'AI 补齐 / 重写 DNA' : '拜托 AI 写 DNA'}</button>`
+        + `<button type="button" class="igs-settings-action igs-dna-ai-btn" data-action="char-write-dna:${encSeg(charName)}">${filled ? 'AI 补齐 / 重写 DNA' : '拜托 AI 写 DNA'}</button>`
         + `<span class="igs-outfit-muted">${hasRef ? '已附精确参考图，可让备用模型看图提取外貌并自动入库' : '调用备用模型按人设 / 世界书生成三景别 DNA 并自动入库'}</span></div>`;
     const protocol = legacy ? `<div class="igs-dna-protocol"><span class="igs-outfit-muted">旧版外貌资料</span>`
         + `<button type="button" class="igs-review-link" data-action="char-upgrade-dna:${encSeg(charName)}">升级为分景别外貌</button></div>` : '';

@@ -22,7 +22,7 @@ JS-Slash-Runner（酒馆助手）Immersive Galgame System 项目。
 
 ## 当前状态
 
-当前版本：`0.41.85`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
+当前版本：`0.41.86`。下面每条写明是哪个版本引入的，按版本从新到旧排列；完整说明和验证记录见下方「更新日志」。
 
 ### 未发布 / 版本不详
 
@@ -35,6 +35,7 @@ JS-Slash-Runner（酒馆助手）Immersive Galgame System 项目。
 
 ### 0.41.x
 
+- `0.41.86`：隐藏模式数值状态栏（全部 6 套样式）默认始终以折叠态显示，单楼展开不再写入 `localStorage` 影响其他楼层；修复「拜托 AI 写 DNA」与精确参考按钮因继承固定 96px 宽度导致文字溢出及上下边距紧贴的问题；精确参考上传键改为原生 `<label><input type="file">` 并放宽至 8MB/保留原比例存图，同时修复 `checkpoint.step` 微任务延迟与脱离 DOM 的文件输入导致手机端点上传无响应的问题。
 - `0.41.85`：新增角色主动「拜托 AI 写 DNA」入口与可选 NAI 精确参考（Precise Reference，V4.5 / V5 `director_reference_*`）：在角色设定「外貌」与仅外貌角色栏支持调用备用模型直接生成三景别 DNA 并自动入库（附参考图时可选让视觉备用模型看图提取，不支持识图时自动回落纯文本按人设/世界书写词）；支持本地上传或一键用当前立绘绑定精确参考图（默认关闭、明确标注每张额外消耗 5 Anlas），可分场景控制「用于立绘/换装/差分」与「用于剧情 CG」，自动区分 V4.5（强度 0–1 + 保真度）与 V5（强度 0–5 + 服装模式 + 偏好同款服装，换装立绘自动不锁原衣）。
 - `0.41.84`：修复隐藏模式 5 套海报状态栏在酒馆里因脚本内含裸 HTML 实体（`&#39;` 等）被酒馆渲染解码破坏单引号语法导致整块空白的问题；同步优化状态栏正则更新为原地替换（保留全局正则顺序）、围栏前补双换行防 `</content>` 粘连，并补回启动时酒馆助手未就绪的自动重试。
 - `0.41.83`：新增多套画报与电影海报式主界面（开场白）款式：在「设置 › 风格 › 主界面款式」可选「经典机能」「时尚画报 · 浅」「时尚画报 · 暗」「先锋画刊」「日系文艺」（沿用封面像素实时取色）；同步为隐藏模式数值状态栏新增 5 套海报款式（「时尚刊」「潮流志」「展馆海报」「日系文艺」「中式剧照」），支持展开/收起双形态、人物切页、CG 封面轮换与实时取色换色。
@@ -541,6 +542,13 @@ projects/Immersive Galgame System/
 修改前先读 `AGENTS.md`（协作与验证规则）和目标模块的 `CONTRACT.md`；涉及打包、发布、loader 时读 `docs/PACKAGING_WORKFLOW.md` 与 `docs/RELEASE.md`。项目变更只记在本 README 的更新日志里。
 
 ## 更新日志
+
+### v0.41.86 - 2026-12-04
+
+- **📌 隐藏模式状态栏默认折叠态**：移除 `mount.runtime.js` 对 `localStorage` 键 `igs.statusBar.expanded` 的读写，使隐藏模式全部 6 套状态栏（素笺与 5 套海报）每次挂载都默认处于折叠态；点击展开仅作用于当前这一楼，不再导致后续新楼或刷新后全部默认展开，旧浏览器缓存中残留的展开标记也会被自动忽略。
+- **🧩 修复「拜托 AI 写 DNA」与精确参考按钮边距**：移除按钮上固定 96px 宽度的 `.igs-settings-inline-action` 类，改由 `.igs-dna-ai-btn` / `.igs-pref-btn` 自适应文字宽度并统一内边距（`padding: 0 12px`）与上下间距，消除长文案撑爆按钮边框及紧贴折叠标题的问题。
+- **📱 修复手机端精确参考「上传参考图」点击无反应**：将精确参考上传键改为原生 `<label>` 包裹 `<input type="file" accept="image/*">`，手机端点击直接由浏览器原生拉起相册/文件选择器，不再受异步微任务丢手势或取消选图后锁死按钮影响；上限放宽至 8MB、兼容手机相册空 MIME 类型并以原比例入库；同步修复 `automatic-recovery.js` `checkpoint.step` 推迟微任务与 `pickAssetImageFile`/`pickStatusAvatarFile` 未挂入 DOM 的移动端兼容隐患。
+- **验证与说明**：已通过 `status-bar.test.js`、`precise-reference-and-ai-dna.test.js`、`automatic-recovery.test.js`、`loader-version.test.js`、`node scripts/build.js`、`node scripts/build-loader.js --release v0.41.86` 及 `node scripts/bundle-startup-check.js` 核验；真实酒馆/手机端未实机终验。
 
 ### v0.41.85 - 2026-12-04
 

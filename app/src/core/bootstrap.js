@@ -122,7 +122,7 @@ import { titleCardOf } from '../visual/igs-ui/title-screen.js';
 
 const POSTER_WORLD_EN = Object.freeze({ modern: 'MODERN', ancient: 'ANCIENT', fantasy: 'FANTASY', scifi: 'SCI-FI', apocalypse: 'WASTELAND', taisho: 'TAISHO', magic: 'MAGIC', horror: 'HORROR' });
 
-const IGS_VERSION = '0.41.85';
+const IGS_VERSION = '0.41.86';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 

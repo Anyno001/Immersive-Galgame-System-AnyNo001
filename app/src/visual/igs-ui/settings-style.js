@@ -348,7 +348,12 @@ details.igs-stats-person .igs-stats-hero-actions>.igs-settings-action:hover,.igs
 .igs-dna-editor{margin:6px 0;min-width:0}
 .igs-dna-summary{cursor:pointer;font-size:12px;color:var(--igs-settings-ink);opacity:.78;user-select:none}
 .igs-dna-protocol{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin:4px 0;font-size:12px}
-.igs-dna-ai-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;min-width:0}
+.igs-dna-ai-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0 4px;min-width:0}
+.igs-dna-editor>.igs-dna-ai-bar{margin:8px 0 6px}
+.igs-dna-ai-bar .igs-outfit-muted{flex:1 1 180px;min-width:0;line-height:1.45}
+.igs-dna-ai-bar>.igs-dna-ai-btn,.igs-pref-actions>.igs-pref-btn{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:0;height:32px;padding:0 12px;margin:0;flex:0 0 auto;white-space:nowrap;box-sizing:border-box;line-height:1}
+.igs-pref-upload-btn{position:relative}
+.igs-pref-file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;opacity:0;pointer-events:none}
 .igs-pref-box{margin-top:10px;padding:10px;border:1px solid var(--igs-settings-border);border-radius:var(--igs-settings-radius-control);background:var(--igs-settings-field);display:grid;gap:7px;min-width:0}
 .igs-pref-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .igs-pref-title{font-size:12px;font-weight:600;color:var(--igs-settings-ink)}
@@ -356,7 +361,7 @@ details.igs-stats-person .igs-stats-hero-actions>.igs-settings-action:hover,.igs
 .igs-pref-badge.is-on{background:color-mix(in srgb,var(--igs-settings-accent) 18%,transparent);color:var(--igs-settings-accent)}
 .igs-pref-hint,.igs-pref-warn{font-size:11px;line-height:1.45;color:var(--igs-settings-ink-3)}
 .igs-pref-warn{color:var(--igs-settings-danger,#d9534f)}
-.igs-pref-actions{display:flex;flex-wrap:wrap;gap:6px}
+.igs-pref-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .igs-pref-body{display:grid;gap:8px;padding-top:4px;border-top:1px dashed var(--igs-settings-border)}
 .igs-pref-preview-row{display:flex;align-items:flex-start;gap:10px;min-width:0}
 .igs-pref-thumb{width:56px;height:74px;border-radius:6px;object-fit:cover;flex-shrink:0;border:1px solid var(--igs-settings-border);background:var(--igs-settings-surface)}

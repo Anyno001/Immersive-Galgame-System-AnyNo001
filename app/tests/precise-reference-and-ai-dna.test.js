@@ -8,6 +8,8 @@ import { buildNaiV4Request } from '../src/generated-images/request-builders/nai-
 import { capturePrompt, clearPromptCaptures, listPromptCaptures } from '../src/generated-images/image-prompt-capture.js';
 import { createImageBackend } from '../src/generated-images/image-backend.js';
 import { secondaryLlmMessages } from '../src/host/secondary-llm-messages.js';
+import { renderCharacterDnaEditor } from '../src/visual/igs-ui/settings-fields.js';
+import { importCharacterPreciseRefFile } from '../src/visual/igs-ui/settings-actions.js';
 import { createAssetGenerationService } from './helpers/media-fixtures.js';
 
 const TINY_PNG_DATA_URL = 'data:image/png;base64,' + 'A'.repeat(260);
@@ -218,4 +220,51 @@ test('secondaryLlmMessages & writeCharacterDna: supports vision image input and 
     assert.equal(savedRecords[0].views.half_body.subject, '1girl, long silver hair, red eyes, slender');
     assert.equal(savedRecords[0].preciseRef.url, 'igs-gen:alice-ref');
     assert.equal(savedRecords[0].preciseRef.strength, 1.2);
+});
+
+test('precise-ref upload: renders native file label input and imports large/empty-mime mobile image file', async () => {
+    const html = renderCharacterDnaEditor('Alice', {}, { naiModel: 'nai-diffusion-5-full' });
+    assert.match(html, /<label[^>]*igs-pref-upload-btn[^>]*><input type="file" accept="image\/\*"[^>]*data-precise-ref-file="Alice"/);
+    assert.doesNotMatch(html, /class="[^"]*igs-settings-inline-action[^"]*"[^>]*data-action="char-write-dna:/);
+
+    const importedCalls = [];
+    const alerts = [];
+    let persisted = 0;
+    let rerendered = 0;
+    class FakeFileReader {
+        readAsDataURL() {
+            queueMicrotask(() => {
+                this.result = 'data:application/octet-stream;base64,' + 'A'.repeat(260);
+                this.onload?.({ target: this });
+            });
+        }
+    }
+    const settingsState = {
+        draft: { bridge: { sceneAssets: { characters: { Alice: { 默认: '' } }, characterDna: {} } } },
+        asyncState: { assetScopeKey: '' },
+    };
+    const fakeFile = { name: 'ref.png', type: '', size: 1024 * 1024 };
+    await importCharacterPreciseRefFile('Alice', fakeFile, {
+        state: { activeSettings: settingsState },
+        options: {
+            global: { FileReader: FakeFileReader },
+            generatedAssets: {
+                importAssetImage: async (dataUrl, kind) => {
+                    importedCalls.push({ dataUrl, kind });
+                    return { ok: true, imageId: 'pref-1' };
+                },
+            },
+        },
+        dialogs: { alert: (msg) => alerts.push(msg) },
+        persistSettingsDraft: () => { persisted += 1; return { ok: true }; },
+        rerenderSettings: () => { rerendered += 1; return { ok: true }; },
+    });
+    assert.deepEqual(alerts, []);
+    assert.equal(importedCalls.length, 1);
+    assert.equal(importedCalls[0].kind, 'sprite');
+    assert.ok(importedCalls[0].dataUrl.startsWith('data:image/png;base64,'));
+    assert.equal(settingsState.draft.bridge.sceneAssets.characterDna.Alice.preciseRef.url, 'igs-gen:pref-1');
+    assert.equal(settingsState.draft.bridge.sceneAssets.characterDna.Alice.preciseRef.enabled, true);
+    assert.equal(persisted, 1);
+    assert.equal(rerendered, 1);
 });

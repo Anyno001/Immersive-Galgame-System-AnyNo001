@@ -4685,30 +4685,16 @@ export async function handleSettingsAction(action, ctx) {
     }
 
     if (normalizedAction.startsWith('char-precise-ref-pick:')) {
-        const target = spriteAdoptionTarget(settingsState, decodeSeg(normalizedAction.slice('char-precise-ref-pick:'.length)));
+        const requested = decodeSeg(normalizedAction.slice('char-precise-ref-pick:'.length));
+        const target = spriteAdoptionTarget(settingsState, requested);
         const name = target.name;
         const globalObj = options.global || globalThis;
         const doc = globalObj.document;
         if (!doc || !name || !target.library) return rerenderSettings();
         if (target.borrowed) return generatedOperationFailure(dialogs, globalObj,
             '角色资料来自其他角色卡，请先复制到当前卡后再设置精确参考图。', 'DNA_ADOPTION_SCOPE');
-        const picked = await (options.recoveryCheckpoint?.step('file:precise-ref-image', () => pickStatusAvatarFile(doc)) || pickStatusAvatarFile(doc));
-        if (!picked) return rerenderSettings();
-        if (picked.ok === false) {
-            pageAlert(dialogs, globalObj, picked.reason === 'too-large' ? '图片过大，请选择更小的图片。' : '仅支持图片文件。');
-            return rerenderSettings();
-        }
-        const stored = await storeAvatarImage(globalObj, options.generatedAssets, picked.dataUrl);
-        const live = spriteAdoptionTarget(settingsState, name);
-        if (live.scope !== target.scope || !live.library) return rerenderSettings();
-        const dnaMap = live.library.characterDna && typeof live.library.characterDna === 'object' ? { ...live.library.characterDna } : {};
-        const previousUrl = normalizePreciseRef(dnaMap[name]?.preciseRef)?.url || '';
-        dnaMap[name] = editCharacterPreciseRef(dnaMap[name], { url: stored, enabled: true });
-        live.library.characterDna = dnaMap;
-        const persisted = persistSettingsDraft();
-        if (persisted.ok === false) return persisted;
-        if (previousUrl && previousUrl !== stored) await releaseAvatarImage(previousUrl, settingsState, options);
-        return rerenderSettings();
+        const picked = await (options.recoveryCheckpoint?.step('file:precise-ref-image', () => pickPreciseRefImageFile(doc, globalObj)) || pickPreciseRefImageFile(doc, globalObj));
+        return applyPickedPreciseRef(picked, target, { settingsState, options, dialogs, persistSettingsDraft, rerenderSettings });
     }
 
     if (normalizedAction.startsWith('char-precise-ref-from-sprite:')) {
@@ -5848,17 +5834,145 @@ async function releaseAvatarImage(previous, settingsState, options) {
     try { await service.deleteImages(unused); } catch (error) { /* 删不掉只是图库里多留一张 */ }
 }
 
+function mountHiddenFileInput(doc, accept) {
+    const input = doc.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    if (input.style) {
+        input.style.position = 'fixed';
+        input.style.left = '-9999px';
+        input.style.top = '0';
+        input.style.width = '1px';
+        input.style.height = '1px';
+        input.style.opacity = '0.001';
+        input.style.pointerEvents = 'none';
+    }
+    const mounted = Boolean(doc.body && typeof doc.body.appendChild === 'function');
+    if (mounted) doc.body.appendChild(input);
+    return {
+        input,
+        cleanup() {
+            if (!mounted) return;
+            try { if (input.parentNode) input.parentNode.removeChild(input); } catch { /* ignore */ }
+        },
+    };
+}
+
+function inferImageMimeFromName(fileName) {
+    const ext = String(fileName || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+    if (ext === 'png') return 'image/png';
+    if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+    if (ext === 'webp') return 'image/webp';
+    if (ext === 'gif') return 'image/gif';
+    if (ext === 'bmp') return 'image/bmp';
+    return '';
+}
+
+function readPreciseRefFile(file, globalObj = globalThis) {
+    return new Promise((resolve) => {
+        if (!file) { resolve(null); return; }
+        const type = String(file.type || '');
+        if (type && !STATUS_AVATAR_MIME.test(type)) { resolve({ ok: false, reason: 'not-image' }); return; }
+        if (!Number.isFinite(file.size) || file.size <= 0) { resolve({ ok: false, reason: 'read-failed' }); return; }
+        if (file.size > ASSET_UPLOAD_MAX_BYTES) { resolve({ ok: false, reason: 'too-large' }); return; }
+        const Reader = (globalObj && globalObj.FileReader) || globalThis.FileReader;
+        if (typeof Reader !== 'function') { resolve({ ok: false, reason: 'read-failed' }); return; }
+        const reader = new Reader();
+        reader.onload = (event) => {
+            let dataUrl = String((event && event.target && event.target.result) || '');
+            if (/^data:application\/octet-stream;base64,/i.test(dataUrl)) {
+                const inferred = inferImageMimeFromName(file.name);
+                if (inferred) dataUrl = `data:${inferred};base64,${dataUrl.slice(dataUrl.indexOf(',') + 1)}`;
+            }
+            if (!/^data:image\//i.test(dataUrl)) { resolve({ ok: false, reason: 'not-image' }); return; }
+            resolve({ ok: true, dataUrl });
+        };
+        reader.onerror = () => resolve({ ok: false, reason: 'read-failed' });
+        try { reader.readAsDataURL(file); } catch { resolve({ ok: false, reason: 'read-failed' }); }
+    });
+}
+
+async function storePreciseRefImage(globalObj, service, dataUrl) {
+    const raw = String(dataUrl || '');
+    if (service && typeof service.importAssetImage === 'function' && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(raw)) {
+        try {
+            const imported = await service.importAssetImage(raw, 'sprite');
+            if (imported && imported.ok && imported.imageId) return `igs-gen:${imported.imageId}`;
+        } catch { /* fall back */ }
+    }
+    return storeAvatarImage(globalObj, service, raw);
+}
+
+async function applyPickedPreciseRef(picked, target, { settingsState, options, dialogs, persistSettingsDraft, rerenderSettings }) {
+    const globalObj = options.global || globalThis;
+    if (!picked) return rerenderSettings();
+    if (picked.ok === false) {
+        pageAlert(dialogs, globalObj,
+            picked.reason === 'too-large' ? '图片不能超过 8MB，请选择更小的图片。'
+                : picked.reason === 'read-failed' ? '图片读取失败，请重试。' : '仅支持图片文件。');
+        return rerenderSettings();
+    }
+    const stored = await storePreciseRefImage(globalObj, options.generatedAssets, picked.dataUrl);
+    const live = spriteAdoptionTarget(settingsState, target.name);
+    if (live.scope !== target.scope || !live.library) return rerenderSettings();
+    const dnaMap = live.library.characterDna && typeof live.library.characterDna === 'object' ? { ...live.library.characterDna } : {};
+    const previousUrl = normalizePreciseRef(dnaMap[target.name]?.preciseRef)?.url || '';
+    dnaMap[target.name] = editCharacterPreciseRef(dnaMap[target.name], { url: stored, enabled: true });
+    live.library.characterDna = dnaMap;
+    const persisted = persistSettingsDraft();
+    if (persisted.ok === false) return persisted;
+    if (previousUrl && previousUrl !== stored) await releaseAvatarImage(previousUrl, settingsState, options);
+    return rerenderSettings();
+}
+
+export async function importCharacterPreciseRefFile(charName, file, ctx) {
+    const { state, options, dialogs, persistSettingsDraft, rerenderSettings } = ctx;
+    if (!state.activeSettings || !file) return { ok: false, reason: 'settings-not-open' };
+    const settingsState = state.activeSettings;
+    const globalObj = options.global || globalThis;
+    rememberAssetScope(settingsState, getSillyTavernContext(globalObj));
+    if (settingsState.draft?.bridge && !settingsState.draft.bridge.sceneAssets) settingsState.draft.bridge.sceneAssets = {};
+    const target = spriteAdoptionTarget(settingsState, charName);
+    if (!target.name || !target.library) return rerenderSettings();
+    if (target.borrowed) return generatedOperationFailure(dialogs, globalObj,
+        '角色资料来自其他角色卡，请先复制到当前卡后再设置精确参考图。', 'DNA_ADOPTION_SCOPE');
+    const picked = await readPreciseRefFile(file, globalObj);
+    return applyPickedPreciseRef(picked, target, { settingsState, options, dialogs, persistSettingsDraft, rerenderSettings });
+}
+
+function pickPreciseRefImageFile(doc, globalObj) {
+    return new Promise((resolve) => {
+        const { input, cleanup } = mountHiddenFileInput(doc, 'image/*');
+        let done = false;
+        let timeoutId = null;
+        const finish = (val) => {
+            if (done) return;
+            done = true;
+            if (timeoutId !== null) clearTimeout(timeoutId);
+            cleanup();
+            resolve(val);
+        };
+        input.onchange = () => {
+            const file = input.files && input.files[0];
+            if (!file) { finish(null); return; }
+            void readPreciseRefFile(file, globalObj).then(finish, () => finish({ ok: false, reason: 'read-failed' }));
+        };
+        input.oncancel = () => finish(null);
+        timeoutId = setTimeout(() => finish(null), 300000);
+        try { input.click(); } catch { finish({ ok: false, reason: 'read-failed' }); }
+    });
+}
+
 function pickAssetImageFile(doc, globalObj) {
     return new Promise((resolve) => {
-        const input = doc.createElement('input');
-        input.type = 'file';
-        input.accept = 'image/png,image/jpeg,image/webp,image/gif';
+        const { input, cleanup } = mountHiddenFileInput(doc, 'image/png,image/jpeg,image/webp,image/gif');
         let done = false;
         let timeoutId = null;
         const finish = (result) => {
             if (done) return;
             done = true;
             if (timeoutId !== null) clearTimeout(timeoutId);
+            cleanup();
             resolve(result);
         };
         input.onchange = () => {
@@ -5886,15 +6000,14 @@ function pickAssetImageFile(doc, globalObj) {
 
 function pickStatusAvatarFile(doc) {
     return new Promise((resolve) => {
-        const input = doc.createElement('input');
-        input.type = 'file';
-        input.accept = 'image/*';
+        const { input, cleanup } = mountHiddenFileInput(doc, 'image/*');
         let done = false;
         let timeoutId = null;
         const finish = (val) => {
             if (done) return;
             done = true;
             if (timeoutId !== null) clearTimeout(timeoutId);
+            cleanup();
             resolve(val);
         };
         input.onchange = () => {
@@ -5912,8 +6025,9 @@ function pickStatusAvatarFile(doc) {
             fr.onerror = () => finish({ ok: false, reason: 'read-failed' });
             fr.readAsDataURL(file);
         };
-        input.click();
+        input.oncancel = () => finish(null);
         timeoutId = setTimeout(() => finish(null), 300000);
+        try { input.click(); } catch { finish({ ok: false, reason: 'read-failed' }); }
     });
 }
 

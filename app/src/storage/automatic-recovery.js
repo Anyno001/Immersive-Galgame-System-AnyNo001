@@ -97,7 +97,11 @@ export function createOperationCheckpoint() {
         async step(key, execute) {
             if (completed.has(key)) return completed.get(key);
             if (pending.has(key)) return pending.get(key);
-            const job = Promise.resolve().then(execute).then(value => {
+            // 同步启动 execute，避免推迟到微任务丢失手机浏览器的点击激活态（文件选择器会被拦截）。
+            let started;
+            try { started = Promise.resolve(execute()); }
+            catch (error) { started = Promise.reject(error); }
+            const job = started.then(value => {
                 if (value !== false && value?.ok !== false && !recoveryCancelled(value)) completed.set(key, value);
                 return value;
             }).finally(() => pending.delete(key));

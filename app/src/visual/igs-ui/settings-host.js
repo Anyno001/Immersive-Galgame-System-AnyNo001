@@ -37,7 +37,7 @@ import { cloneData } from './reader-value-utils.js';
 import { attachSettingsViewportEvents, clearChildren, detachSettingsViewportEvents, ensureStyleTag, getRootDocument, unmountNode } from './reader-dom-utils.js';
 import { getPath, normalizeReaderMode, normalizeSettingsValue, setPath } from './settings-normalize.js';
 import { FX_PACKS_ACTIVE, packSwitchPath } from '../../scene/fx-packs.js';
-import { handleSettingsAction as runSettingsAction, releasedGeneratedImageIds } from './settings-actions.js';
+import { handleSettingsAction as runSettingsAction, importCharacterPreciseRefFile, releasedGeneratedImageIds } from './settings-actions.js';
 import { ensureModelProfilesLoaded, handleModelProfileAction, isImmediateSavePath, setModelProfileSelection } from './settings-model-profiles.js';
 import { handleWorldInfoFilterAction, WORLD_INFO_FILTER_GROUP } from './settings-world-info-filter.js';
 import { SETTINGS_NOTICE_MS, beginSettingsProgress, describeSettingsFailure, markSettingsButtonBusy, remountSettingsNotice, remountSettingsProgress, settingsBusyLabel } from './settings-notice.js';
@@ -2136,6 +2136,20 @@ export function createSettingsHost(deps) {
         });
         root.addEventListener('change', (event) => {
             const target = event.target;
+            const prefFileChar = target?.getAttribute?.('data-precise-ref-file');
+            if (prefFileChar && target.type === 'file' && !['__proto__', 'constructor', 'prototype'].includes(prefFileChar)) {
+                const file = target.files && target.files[0];
+                try { target.value = ''; } catch { /* ignore */ }
+                if (!file || !state.activeSettings) return;
+                void importCharacterPreciseRefFile(prefFileChar, file, {
+                    state,
+                    options,
+                    dialogs: settingsDialogs,
+                    persistSettingsDraft,
+                    rerenderSettings,
+                });
+                return;
+            }
             const prefChar = target?.getAttribute?.('data-precise-ref-char');
             const prefField = target?.getAttribute?.('data-precise-ref-field');
             if (prefChar && prefField && !['__proto__', 'constructor', 'prototype'].includes(prefChar)) {
