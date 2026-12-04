@@ -99,6 +99,7 @@ function setup({ pushEnabled = true, tableData = numericTable() } = {}) {
     const updateCbs = new Set();
     const fillCbs = new Set();
     const writes = [];
+    const inserts = [];
     const api = {
         exportTableAsJson: () => tableData,
         // 与真实接口一致，同时接受位置参数与对象参数。
@@ -109,6 +110,17 @@ function setup({ pushEnabled = true, tableData = numericTable() } = {}) {
             s.content[rowIndex][s.content[0].indexOf(col)] = value;
             writes.push({ rowIndex, col, value });
             return true;
+        },
+        insertRow(a, d) {
+            const [table, data] = a && typeof a === 'object' ? [a.tableName, a.data] : [a, d];
+            const s = Object.values(tableData).find((x) => x.name === table);
+            if (!s) return -1;
+            const headers = s.content[0];
+            const newIndex = s.content.length;
+            const row = headers.map((h, idx) => (idx === 0 && h === 'row_id' ? String(newIndex) : String(data?.[h] ?? '')));
+            s.content.push(row);
+            inserts.push({ table, data, rowIndex: newIndex });
+            return newIndex;
         },
         refreshDataAndWorldbook() { for (const cb of [...updateCbs]) cb({}, { persisted: true }); },
         registerTableUpdateCallback: (cb) => updateCbs.add(cb),
@@ -131,7 +143,7 @@ function setup({ pushEnabled = true, tableData = numericTable() } = {}) {
     };
     const row = (i) => tableData.sheet_v.content[i];
     const userEdit = (i, col, value) => { row(i)[tableData.sheet_v.content[0].indexOf(col)] = value; for (const cb of [...updateCbs]) cb({}, { persisted: true }); };
-    return { rt, say, row, userEdit, fillStart: () => fillCbs.forEach((cb) => cb()), fireUpdate: () => updateCbs.forEach((cb) => cb({}, { persisted: true })), writes, fillCbs };
+    return { rt, say, row, userEdit, fillStart: () => fillCbs.forEach((cb) => cb()), fireUpdate: () => updateCbs.forEach((cb) => cb({}, { persisted: true })), writes, inserts, fillCbs, tableData };
 }
 
 test('填表窗口内的更新：用 IGS 值盖回，不采纳', async () => {
@@ -221,4 +233,40 @@ test('同步子开关关闭：不盖回也不采纳', async () => {
 test('旧版数据库插件没有填表回调时不报错', () => {
     const client = createShujukuClient({});
     assert.doesNotThrow(() => { client.registerFillStartCallback(() => {}); client.unregisterFillStartCallback(() => {}); });
+});
+
+test('IGS 适配版模板新开局 0 行空表：运行时自动开启写回并补齐角色行与主角行，后续结算转为 updateCell', async () => {
+    const managedEmpty = {
+        sheet_v: {
+            uid: 'sheet_v',
+            name: '角色数值表',
+            sourceData: { note: '角色数值表，由 IGS 程序维护。AI 不得填写、修改或删除此表。', insertNode: '禁止。' },
+            updateConfig: { updateFrequency: 0 },
+            content: [['row_id', '角色姓名', '好感度', '信任度', '了解程度', '芥蒂程度', '体力', '金钱', '压力']],
+            orderNo: 1,
+        },
+        sheet_s: {
+            uid: 'sheet_s',
+            name: '才艺技能表',
+            sourceData: { note: '才艺技能表，由 IGS 程序维护。AI 不得填写、修改或删除此表。', insertNode: '禁止。' },
+            updateConfig: { updateFrequency: 0 },
+            content: [['row_id', '角色姓名', '技能', '数值']],
+            orderNo: 2,
+        },
+    };
+    const t = setup({ pushEnabled: false, tableData: managedEmpty });
+    t.say('小雪笑了。');
+    await t.rt.pushNow();
+    const valueInsertsAfterFirst = t.inserts.filter((x) => x.table === '角色数值表');
+    assert.equal(valueInsertsAfterFirst.length, 2, '首轮结算推送应单行合并插入小雪行与主角阿明行');
+    const xueRowIdx = managedEmpty.sheet_v.content.findIndex((r) => r[1] === '小雪');
+    const heroRowIdx = managedEmpty.sheet_v.content.findIndex((r) => r[1] === '阿明');
+    assert.ok(xueRowIdx >= 1 && heroRowIdx >= 1);
+    assert.deepEqual(t.row(xueRowIdx).slice(1), ['小雪', '0%', '0%', '0%', '0%', '100', '0', '0']);
+    assert.deepEqual(t.row(heroRowIdx).slice(1), ['阿明', '', '', '', '', '100', '', '0']);
+
+    t.say('小雪递来热茶。[igs-stat:stamina|中]');
+    await t.rt.pushNow();
+    assert.equal(t.inserts.filter((x) => x.table === '角色数值表').length, 2, '后续楼层结算不重复插行');
+    assert.equal(t.row(heroRowIdx)[6], '85', '主角体力变化后通过 updateCell 更新');
 });

@@ -9,17 +9,18 @@ function sheet(uid, name, content, orderNo = 0) { return { uid, name, content, o
 
 // fake shujuku：updateCell 的 rowIndex 含表头（与真实接口、shujuku-panel 一致），直接对应 content 下标。
 // 与真实接口一致，同时接受位置参数与对象参数（{ tableName, rowIndex, colIdentifier, value, ...options }）。
-const cellArgs = (a, i, c, v) => (a && typeof a === 'object' ? [a.tableName, a.rowIndex, a.colIdentifier, a.value] : [a, i, c, v]);
-function fakeApi(sheets, { failCell = null, readThrows = false } = {}) {
-    const calls = { update: [], refresh: 0 };
+const cellArgs = (a, i, c, v) => (a && typeof a === 'object' ? [a.tableName, a.rowIndex, a.colIdentifier, a.value, a] : [a, i, c, v, null]);
+const insertArgs = (a, d) => (a && typeof a === 'object' ? [a.tableName, a.data, a] : [a, d, null]);
+function fakeApi(sheets, { failCell = null, failInsert = null, missingInsert = false, readThrows = false } = {}) {
+    const calls = { update: [], insert: [], refresh: 0 };
     const raw = Object.fromEntries(sheets.map((s) => [s.uid, s]));
-    return {
+    const api = {
         calls,
         raw,
         exportTableAsJson() { if (readThrows) throw new Error('not ready'); return raw; },
         updateCell(...args) {
-            const [tableName, rowIndex, colName, value] = cellArgs(...args);
-            calls.update.push({ tableName, rowIndex, colName, value });
+            const [tableName, rowIndex, colName, value, opts] = cellArgs(...args);
+            calls.update.push({ tableName, rowIndex, colName, value, opts });
             if (failCell && failCell === colName) return false;
             const s = Object.values(raw).find((x) => x.name === tableName);
             const col = s.content[0].indexOf(colName);
@@ -28,6 +29,21 @@ function fakeApi(sheets, { failCell = null, readThrows = false } = {}) {
         },
         refreshDataAndWorldbook() { calls.refresh += 1; },
     };
+    if (!missingInsert) {
+        api.insertRow = (...args) => {
+            const [tableName, data, opts] = insertArgs(...args);
+            calls.insert.push({ tableName, data, opts });
+            if (failInsert && (failInsert === true || failInsert === tableName)) return -1;
+            const s = Object.values(raw).find((x) => x.name === tableName);
+            if (!s) return -1;
+            const headers = s.content[0];
+            const newIndex = s.content.length;
+            const row = headers.map((h, idx) => (idx === 0 && h === 'row_id' ? String(newIndex) : String(data?.[h] ?? '')));
+            s.content.push(row);
+            return newIndex;
+        };
+    }
+    return api;
 }
 
 function baseSheets() {
@@ -127,4 +143,139 @@ test('IGS 有的关系项以 IGS 为准盖掉表格；角色身上没有的项�
     void dropped;
     await pushStats(createShujukuClient(api), { ...s, characters: { 小雪: { ...s.characters.小雪, dims } } });
     assert.deepEqual(api.raw.sheet_v.content[1], ['小雪', '10%', '40%']);
+});
+
+test('角色数值表为 0 行空表时：首次单行合并插入已登记角色与主角行并刷新一次，二次不重复插行，数值变化后转为 updateCell', async () => {
+    const emptyManaged = {
+        uid: 'sheet_jue_se_shu_zhi_biao',
+        name: '角色数值表',
+        sourceData: { note: '角色数值表，由 IGS 程序维护。AI 不得填写、修改或删除此表。', insertNode: '禁止。' },
+        updateConfig: { updateFrequency: 0 },
+        content: [['row_id', '角色姓名', '好感度', '信任度', '了解程度', '芥蒂程度', '体力', '金钱', '压力']],
+        orderNo: 1,
+    };
+    const api = fakeApi([emptyManaged]);
+    const client = createShujukuClient(api);
+    const base = createStatsState({ money: 500 });
+    const xue = { ...createCharacter(1), dims: { 好感: 55, 信任: 12, 了解: 20, 芥蒂: 0 }, bars: { stamina: 90, money: 30, stress: 5 } };
+    const state1 = { ...base, characters: { 小雪: xue } };
+
+    const first = await pushStats(client, state1, { heroName: '阿明', walletExtra: 70 });
+    assert.equal(first.ok, true);
+    assert.equal(first.inserted, 2);
+    assert.equal(first.refreshed, true);
+    assert.equal(api.calls.insert.length, 2, '同一角色多列合并为单次 insertRow，角色与主角共 2 行');
+    assert.equal(api.calls.update.length, 0);
+    assert.equal(api.calls.refresh, 1);
+    assert.equal(api.calls.insert[0].opts?.skipNotify, true);
+    assert.equal(api.calls.insert[0].opts?.skipRefresh, true);
+    assert.deepEqual(api.raw.sheet_jue_se_shu_zhi_biao.content[1], ['1', '小雪', '55%', '12%', '20%', '0%', '90', '30', '5']);
+    assert.deepEqual(api.raw.sheet_jue_se_shu_zhi_biao.content[2], ['2', '阿明', '', '', '', '', '100', '570', '0']);
+
+    const second = await pushStats(client, state1, { heroName: '阿明', walletExtra: 70 });
+    assert.equal(second.ok, true);
+    assert.equal(second.wrote, 0);
+    assert.equal(second.inserted, 0);
+    assert.equal(second.refreshed, false);
+    assert.equal(api.calls.insert.length, 2, '二次推送不重复插行');
+    assert.equal(api.calls.refresh, 1);
+
+    const state2 = {
+        ...state1,
+        protagonist: { ...state1.protagonist, bars: { stamina: 80, money: 500, stress: 10 } },
+        characters: { 小雪: { ...xue, dims: { ...xue.dims, 好感: 68 } } },
+    };
+    const third = await pushStats(client, state2, { heroName: '阿明', walletExtra: 70 });
+    assert.equal(third.ok, true);
+    assert.equal(third.inserted, 0);
+    assert.equal(api.calls.insert.length, 2, '已有行数值变化后不再插行');
+    assert.equal(third.wrote, 3);
+    assert.equal(api.calls.refresh, 2);
+    assert.deepEqual(api.raw.sheet_jue_se_shu_zhi_biao.content[1], ['1', '小雪', '68%', '12%', '20%', '0%', '90', '30', '5']);
+    assert.deepEqual(api.raw.sheet_jue_se_shu_zhi_biao.content[2], ['2', '阿明', '', '', '', '', '80', '570', '10']);
+});
+
+test('非数值杂表或由 AI 负责建行的档案表不自动插行；insertRow 缺失或失败不中断其他正常写入', async () => {
+    const aiRoleSheet = {
+        uid: 'sheet_npc',
+        name: '综合角色档案表',
+        sourceData: { note: 'NPC 档案', insertNode: '新角色登场时新增。' },
+        updateConfig: { updateFrequency: 1 },
+        content: [['row_id', '姓名', '好感度', '身份']],
+        orderNo: 1,
+    };
+    const miscBarSheet = sheet('sheet_misc', '账目杂表', [['姓名', '金钱']], 2);
+    const guardApi = fakeApi([aiRoleSheet, miscBarSheet]);
+    const guardRes = await pushStats(createShujukuClient(guardApi), stateWith({ 好感: 40 }), { heroName: '阿明' });
+    assert.equal(guardRes.ok, true);
+    assert.equal(guardApi.calls.insert.length, 0);
+
+    const failSheets = () => [
+        sheet('sheet_v', '角色数值表', [['角色姓名', '好感度']], 1),
+        sheet('sheet_m', '主角信息表', [['姓名', '近况', '体力'], ['阿明', '正常', '100']], 2),
+    ];
+    const state = {
+        ...createStatsState(),
+        protagonist: { ...createStatsState().protagonist, bars: { stamina: 75, money: 0, stress: 0 } },
+        characters: { 小雪: { ...createCharacter(1), dims: { 好感: 25, 信任: 0, 了解: 0, 芥蒂: 0 } } },
+    };
+    const missingApi = fakeApi(failSheets(), { missingInsert: true });
+    const missingRes = await pushStats(createShujukuClient(missingApi), state);
+    assert.equal(missingRes.ok, true, '旧版插件缺少 insertRow 时记诊断但不阻断已有格写入');
+    assert.equal(missingApi.raw.sheet_m.content[1][2], '75');
+    assert.ok(missingRes.diagnostics.some((d) => d.code === 'stats-push-insert-failed' && d.reason === 'missing-api'));
+
+    const brokenApi = fakeApi(failSheets(), { failInsert: '角色数值表' });
+    const brokenRes = await pushStats(createShujukuClient(brokenApi), state);
+    assert.equal(brokenRes.ok, false);
+    assert.equal(brokenApi.raw.sheet_m.content[1][2], '75', 'insertRow 失败不中断同批 updateCell');
+    assert.equal(brokenApi.calls.refresh, 1);
+    assert.ok(brokenRes.failures.some((f) => f.table === '角色数值表'));
+    assert.ok(brokenRes.diagnostics.some((d) => d.code === 'stats-push-insert-failed' && d.name === '小雪'));
+});
+
+test('角色数值表主角金钱列优先写物品表剧情货币，动态货币名与积分列分开映射，未就绪时跳过且不覆写已有金额', async () => {
+    const managed = {
+        uid: 'sheet_v',
+        name: '角色数值表',
+        sourceData: { note: '角色数值表，由 IGS 程序维护。AI 不得填写、修改或删除此表。', insertNode: '禁止。' },
+        updateConfig: { updateFrequency: 0 },
+        content: [['row_id', '角色姓名', '好感度', '体力', '金钱', '积分', '铜钱', '压力']],
+        orderNo: 1,
+    };
+    const api = fakeApi([managed]);
+    const client = createShujukuClient(api);
+    const state = {
+        ...createStatsState({ money: 500 }),
+        characters: { 小雪: { ...createCharacter(1), dims: { 好感: 20, 信任: 0, 了解: 0, 芥蒂: 0 }, bars: { stamina: 90, money: 30, stress: 5 } } },
+    };
+
+    const unready = await pushStats(client, state, {
+        heroName: '阿明',
+        walletExtra: 70,
+        currency: { ready: false, name: '铜钱', balance: null },
+    });
+    assert.equal(unready.ok, true);
+    assert.equal(unready.inserted, 2);
+    assert.ok(unready.diagnostics.some((d) => d.code === 'stats-push-currency-unready' && d.table === '角色数值表'));
+    assert.deepEqual(api.raw.sheet_v.content[1], ['1', '小雪', '20%', '90', '30', '', '30', '5']);
+    assert.deepEqual(api.raw.sheet_v.content[2], ['2', '阿明', '', '100', '', '570', '', '0']);
+
+    const ready = await pushStats(client, state, {
+        heroName: '阿明',
+        walletExtra: 70,
+        currency: { ready: true, name: '铜钱', balance: 280 },
+    });
+    assert.equal(ready.ok, true);
+    assert.equal(ready.inserted, 0);
+    assert.deepEqual(api.raw.sheet_v.content[2], ['2', '阿明', '', '100', '280', '570', '280', '0']);
+
+    const unreadyAgain = await pushStats(client, state, {
+        heroName: '阿明',
+        walletExtra: 70,
+        currency: { ready: false, name: '铜钱', balance: null },
+    });
+    assert.equal(unreadyAgain.ok, true);
+    assert.equal(unreadyAgain.wrote, 0);
+    assert.deepEqual(api.raw.sheet_v.content[2], ['2', '阿明', '', '100', '280', '570', '280', '0'], '货币临时未就绪时保留已有余额不覆写');
 });
