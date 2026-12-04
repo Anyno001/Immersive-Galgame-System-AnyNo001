@@ -448,3 +448,59 @@ test('损坏的战斗奖励/战斗内容/属性本地意图均自动丢弃，不
     assert.deepEqual(attrRead, { ok: true, intent: null, discarded: true });
     assert.equal(storage.getItem(attributeIntentKey(chatId)), null);
 });
+
+test('冷启动残留多段孤儿残行（如 1/3 缺 2/3、3/3）自动清理残行并无损读回全部历史记录', async (t) => {
+    const f = createV2OriginFixture(t);
+    f.runtime.sync();
+    await settle(f.runtime.engine);
+    f.game.user('开局');
+    f.game.ai('收到启动奖励' + blk('积分|+20|初始'));
+    await settle(f.runtime.engine);
+    assert.equal((await f.runtime.engine.dispatch({ type: 'setWorld', value: '星海深处' })).ok, true);
+    assert.equal((await f.runtime.engine.dispatch({ type: 'addItem', name: '导航仪', count: 1 })).ok, true);
+
+    // 模拟上次多段写入中断后刷新：IGS随身·日志 尾部残留一条 1/3 孤儿残行，且无 chatMetadata 备份
+    delete f.game.ctx.chatMetadata.igsOriginBackup;
+    const originUid = IGS_TABLE_SPECS.origin.uid;
+    const sheet = f.db.sheets[originUid];
+    const rowsBefore = sheet.content.length;
+    sheet.content.push(['99', 'or|orphaned123', 'Origin', 'origin', '', String(Date.now()), '', '1/3', '{"parent":"broken-half"']);
+
+    // 直接 store.read() 仍严格拒收残缺记录并标出 incompleteOrphaned
+    const directRead = f.chatStore.get().origin.read({ fresh: true });
+    assert.equal(directRead.ok, false);
+    assert.equal(directRead.incompleteOrphaned, true);
+    assert.deepEqual(directRead.incompleteKeys, ['or|orphaned123']);
+
+    // 浏览器重载后，引擎自动清理孤儿残行并恢复全部完整历史，不再永久「读取失败」
+    f.reloadAll();
+    await settle(f.runtime.engine);
+    assert.equal(f.runtime.engine.isBlocked(), null);
+    assert.equal(f.runtime.engine.getState().world, '星海深处');
+    assert.equal(f.runtime.engine.getState().bag.find((item) => item.name === '导航仪')?.count, 1);
+    assert.equal(f.db.sheets[originUid].content.length, rowsBefore, '孤儿残行已从 IGS随身·日志 清理');
+});
+
+test('随身系统写库剔除派生缓存 checkpoints，避免 20+ 回合后 header 膨胀成多段大行', async (t) => {
+    const f = createV2OriginFixture(t);
+    f.runtime.sync();
+    await settle(f.runtime.engine);
+    // 推进 22 个 AI 回合以触发 ledger.checkpoints 写入
+    for (let i = 1; i <= 22; i += 1) {
+        f.game.user(`第${i}轮`);
+        f.game.ai(`剧情推进第${i}幕。`);
+    }
+    await settle(f.runtime.engine);
+    assert.equal((await f.runtime.engine.dispatch({ type: 'addItem', name: '轻量校验物', count: 1 })).ok, true);
+    const originUid = IGS_TABLE_SPECS.origin.uid;
+    const header = f.db.sheets[originUid].content[0];
+    const segCol = header.indexOf('分段');
+    const jsonCol = header.indexOf('载荷JSON');
+    const lastRow = f.db.sheets[originUid].content.at(-1);
+    assert.equal(lastRow[segCol], '1/1', '剔除 checkpoints 后单次操作应保持单段写入');
+    const payload = JSON.parse(lastRow[jsonCol]);
+    const headerSet = payload.set.find((item) => item.key === 'header');
+    if (headerSet) {
+        assert.deepEqual(headerSet.value.checkpoints, [], '写库 header 不得携带膨胀的 checkpoints 缓存');
+    }
+});

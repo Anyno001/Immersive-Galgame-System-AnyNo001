@@ -277,13 +277,14 @@ export function createOriginEngine(host) {
         if (!chatId || !raw || typeof raw !== 'object') return;
         const md = metaOf(ctx());
         if (!md) return;
+        const compactRaw = Array.isArray(raw.checkpoints) && raw.checkpoints.length ? { ...raw, checkpoints: [] } : raw;
         const next = {
             v: 1,
             chatId,
             layout: verified?.layout || (isV2Store() ? 'v2' : 'legacy'),
             revision: verified?.revision || null,
             chain: Array.isArray(verified?.revisions) ? verified.revisions.slice() : [],
-            raw,
+            raw: compactRaw,
         };
         const prev = md[ORIGIN_BACKUP_META_KEY];
         if (prev && prev.chatId === next.chatId && prev.revision === next.revision && prev.revision != null) return;
@@ -310,7 +311,10 @@ export function createOriginEngine(host) {
     function databaseRaw() {
         const s = settings();
         const rules = Object.fromEntries(['bindTo', 'punishEvent', 'penaltyPref', 'achieveOn', 'drawCost'].map((key) => [key, s[key]]));
-        return serializeLedger(ledger, { ...meta, rules });
+        const raw = serializeLedger(ledger, { ...meta, rules });
+        // checkpoints 仅是可按需重放的内存缓存，不写入数据库差分（既防止 20-35KB 多段膨胀，又避免生成期间因缓存增长触发误冲突）。
+        if (Array.isArray(raw.checkpoints) && raw.checkpoints.length) raw.checkpoints = [];
+        return raw;
     }
     function databaseLease() {
         const owner = ctx();
@@ -493,6 +497,17 @@ export function createOriginEngine(host) {
             setRecovery({ stage: 'read', status: 'loading', reason: blocked, busy: true });
             let read = await store.load({ shouldStart: alive });
             if (!alive()) return finishStale();
+            // 冷启动/重载时若仅残留上次中断的多段孤儿残行（如 1/3 缺 2/3、3/3）且所有完整历史记录校验通过，
+            // 自动清理残缺尾行并继续读取，避免随身系统被永久锁死在「读取失败」。
+            if (!read.ok && read.incompleteOrphaned && Array.isArray(read.incompleteKeys) && read.incompleteKeys.length
+                && !pendingSave && typeof store.pruneIncomplete === 'function') {
+                const pruned = await store.pruneIncomplete(read.incompleteKeys, { shouldStart: alive });
+                if (!alive()) return finishStale();
+                if (pruned?.ok) {
+                    read = await store.load({ shouldStart: alive });
+                    if (!alive()) return finishStale();
+                }
+            }
             if (!read.ok) {
                 if (transientDatabaseRead(read)) return databaseWaiting(read.reason);
                 return databaseFailure(read, 'read');
