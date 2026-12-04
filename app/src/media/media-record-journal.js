@@ -26,6 +26,23 @@ const sameValue = (a, b) => {
 };
 const sameRecord = (a, b) => Boolean(a && b) && versionOf(a) === versionOf(b) && Boolean(a.deleted) === Boolean(b.deleted)
     && sameValue(a.value, b.value) && sameValue(a.previousValue || null, b.previousValue || null);
+// 仅序列化远端同步必需字段，不把本机 IndexedDB WAL 内部标记（id/kind/dirty/prepared/localOnly）写进备份文件。
+const wireRow = row => ({
+    version: versionOf(row),
+    deleted: Boolean(row?.deleted),
+    value: row?.deleted ? null : (row?.value ?? null),
+    ...(row?.previousValue ? { previousValue: row.previousValue } : {}),
+});
+function buildBackupUploadBody(fileName, legacyField, records, globalObject) {
+    const backup = { version: 2, savedAt: Date.now(), records };
+    if (legacyField !== 'records') {
+        backup[legacyField] = Object.fromEntries(
+            Object.entries(records).filter(([, row]) => !row.deleted && row.value).map(([key, row]) => [key, row.value]),
+        );
+    }
+    const encoded = utf8Base64(JSON.stringify(backup), globalObject);
+    return JSON.stringify({ name: fileName, data: encoded });
+}
 
 export function parseMediaBackup(file, legacyField) {
     if (!file || typeof file !== 'object') throw new Error('media-backup-invalid');
@@ -187,32 +204,42 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
             if (stopped) throw new Error('media-stopped');
             const headers = tavernHeaders(globalObject);
             if (!headers) return { ok: false, reason: 'media-offline' };
-            const remote = await readRemote();
+            let remote = await readRemote();
             if (!remote) return { ok: false, reason: 'media-offline' };
-            const { records, changed } = await serial(async () => {
+            let { records, dirtyVersions, changed } = await serial(async () => {
                 if (stopped) throw new Error('media-stopped');
                 await apply(remote);
                 const local = await localRows();
-                const records = { ...remote, ...Object.fromEntries(Object.entries(local).filter(([, row]) => !row.localOnly)) };
-                const changed = Object.entries(local).some(([key, row]) => !row.localOnly && !sameRecord(row, remote[key]));
-                return { records, changed };
+                const merged = {};
+                for (const [key, row] of Object.entries(remote)) merged[key] = wireRow(row);
+                const dirtyVersions = new Map();
+                let changed = false;
+                for (const [key, row] of Object.entries(local)) {
+                    if (row.localOnly) continue;
+                    if (!sameRecord(row, remote[key])) changed = true;
+                    if (row.dirty && row.id?.startsWith(prefix)) dirtyVersions.set(key, row.version);
+                    merged[key] = wireRow(row);
+                }
+                return { records: merged, dirtyVersions, changed };
             });
+            remote = null;
             let verified = null;
             if (changed) {
-                const compatible = Object.fromEntries(Object.entries(records).filter(([, row]) => !row.deleted && row.value).map(([key, row]) => [key, row.value]));
-                const backup = { version: 2, savedAt: Date.now(), records };
-                if (legacyField !== 'records') backup[legacyField] = compatible;
                 if (stopped) throw new Error('media-stopped');
-                const response = await mediaRequest(globalObject, '/api/files/upload', { method: 'POST', headers, body: JSON.stringify({ name: fileName, data: utf8Base64(JSON.stringify(backup), globalObject) }) });
+                let uploadBody = buildBackupUploadBody(fileName, legacyField, records, globalObject);
+                const response = await mediaRequest(globalObject, '/api/files/upload', { method: 'POST', headers, body: uploadBody });
+                uploadBody = null;
                 if (!response?.ok) throw new Error('media-backup-upload-failed');
                 verified = await readRemote();
                 if (!verified || Object.entries(records).some(([key, row]) => !verified[key] || newer(row, verified[key]))) throw new Error('media-backup-concurrent-write');
             }
+            records = null;
             return serial(async () => {
                 if (stopped) throw new Error('media-stopped');
                 if (verified) await apply(verified);
+                verified = null;
                 // 只有脏行需要清标记；全量逐条 update 与记录总数成正比。版本已变的行是上传期间的新写入，不清。
-                for (const row of Object.values(records)) if (row.dirty && row.id?.startsWith(prefix)) await state.update(row.id, current => current?.version === row.version ? { ...current, dirty: false } : current);
+                for (const [key, version] of dirtyVersions) await state.update(prefix + key, current => current?.version === version ? { ...current, dirty: false } : current);
                 // 清标记后重读：上传期间新写入或删除的行仍是脏的，这一轮不能报全部完成。
                 const local = Object.values(await localRows());
                 const pixelsPending = local.some(row => row.localOnly);
