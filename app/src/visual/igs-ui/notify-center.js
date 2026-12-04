@@ -2,7 +2,20 @@ import { LIVE_ICONS } from './danmaku-icons.js';
 import { claimPanel, mountEntry, releasePanel, unmountEntry } from './entry-dock.js';
 import { feedPlatformById } from '../../scene/feed-platforms.js';
 import { spamAllowed, spamBrandColor, spamKindOf } from '../../scene/spam-sms.js';
-import { mentionsUser } from './feed-extras.js';
+
+const AT_RE = /@([^\s@:：,，]{1,16})/g;
+const USER_MACRO = '{{user}}';
+
+// 识别 @我 / @你 / @{{user}} / @玩家名；不从 feed-extras 导入，避免与 fx-settings 形成循环依赖。
+function mentionsUser(value, userName) {
+    const name = text(userName);
+    for (const m of String(value == null ? '' : value).matchAll(AT_RE)) {
+        const at = m[1];
+        if (at === '我' || at === '你' || at === USER_MACRO) return true;
+        if (name && at.startsWith(name)) return true;
+    }
+    return false;
+}
 
 // 手机通知中心：把阅读中出现过的手机消息（通知、未接来电、语音留言、风暴评论、@ 到你的帖子）攒起来，
 // HUD 下小手机区多一个铃铛入口，点开从顶部滑下一个只读的通知栏，按 App 分组。
