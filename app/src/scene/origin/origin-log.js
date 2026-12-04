@@ -60,7 +60,7 @@ export function mergeOriginRecords(rows) {
         revision = row.id;
         seen.set(row.id, p);
     }
-    return { ok: true, raw: copy(rawOf(values)), revision };
+    return { ok: true, raw: copy(rawOf(values)), revision, revisions: [...seen.keys()] };
 }
 
 // 两个消费者共用同一份已确认操作；纯回放不产生数据库写入。

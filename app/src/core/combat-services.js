@@ -896,6 +896,19 @@ export function createCombatServices(options = {}) {
         if (typeof options.pointsFloorRecord?.ensure !== 'function') return { ok: false, reason: 'points-floor-unsupported' };
         return options.pointsFloorRecord.ensure(messageId);
     }
+    async function ensurePointsFloors(messageIds) {
+        if (typeof options.pointsFloorRecord?.ensureMany === 'function') {
+            return options.pointsFloorRecord.ensureMany(messageIds);
+        }
+        if (typeof options.pointsFloorRecord?.ensure !== 'function') return { ok: false, reason: 'points-floor-unsupported' };
+        const anchors = [];
+        for (const id of Array.isArray(messageIds) ? messageIds : [messageIds]) {
+            const res = await options.pointsFloorRecord.ensure(id);
+            if (!res?.ok) return res || { ok: false, reason: 'points-floor-save-failed' };
+            anchors.push(res.anchor);
+        }
+        return { ok: true, anchors };
+    }
     let pointsEngine = null;
     function points() {
         if (!pointsEngine) pointsEngine = createPointsEngine({
@@ -2316,7 +2329,7 @@ export function createCombatServices(options = {}) {
 
     return {
         getSession, getLedger, ensureTables, statsTables, inventoryTables, syncRegex, resetChat, dispose, settings, inspectGenerationMaterials: materialContext.inspect, generateDeckProfile, regenerateDeck, respecClass, ascendClass,
-        originStore, databaseReadiness, points, gamePointsRounds, mahjongPointsRounds, ensurePointsFloor, pointsSpendingGate, readSharedPoints, readOriginWallet, pointsSnapshot, withPointsLock,
+        originStore, databaseReadiness, points, gamePointsRounds, mahjongPointsRounds, ensurePointsFloor, ensurePointsFloors, pointsSpendingGate, readSharedPoints, readOriginWallet, pointsSnapshot, withPointsLock,
         drawTrait, pickTrait, unlockTraitSlot, inscribeRelic, drawCard, flipCard, pickCard, upgradeCard, refreshGrowth, getGrowth, onGrowthUpdated, retryGrowth, setAllyTier, lifeSource, refreshLife,
         prepareProtagonist, getProtagonist, onProtagonistUpdated, autoPrepare, challengePromptQuota, intimateGate, intimatePrepared, combatSinceStart, challengeHistory, autoGrowth, checkReplayFor, checkPromptInput, partyPromptInput,
         getDiagnostics: () => diagnostics.map((item) => ({ ...item })), captureCombatInit, writeManualInit, buildCandidates, useInventoryItem, setGear,

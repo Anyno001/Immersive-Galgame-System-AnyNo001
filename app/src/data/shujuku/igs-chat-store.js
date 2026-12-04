@@ -61,8 +61,19 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
         const modern = createCombatTables({ api: host, client, serial, cellMax, specs: IGS_TABLE_SPECS });
         const marker = createCombatTables({ api: host, client, serial, cellMax, specs: IGS_MARKER_SPECS });
         held.readiness = createTableReadiness({ client, chatId: id, generation, serial, isCurrent: valid });
+        const readV2Stamp = () => {
+            try { return chatMetadata?.()?.data?.igsLayoutV2 === 1; } catch { return false; }
+        };
+        const stampV2 = () => {
+            try {
+                const slot = chatMetadata?.();
+                if (slot?.data && typeof slot.data === 'object' && !Array.isArray(slot.data) && slot.data.igsLayoutV2 !== 1) {
+                    slot.data.igsLayoutV2 = 1;
+                }
+            } catch { /* 附加标记失败不阻断读写 */ }
+        };
         let confirmedLayout = null;
-        let everConfirmedV2 = false;
+        let everConfirmedV2 = readV2Stamp();
         let markedLayoutCache = null;
         // 宿主切聊天、重载数据库（清空为 {}），或角色卡首楼强行覆盖数据库模板与数据（清掉全部 IGS 表）时，
         // 释放旧内存锁存，避免后续读取被永久锁死在 igs-layout-conflict。
@@ -100,12 +111,25 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
                 && confirmedLayout === 'v2') {
                 return markedLayoutCache.result;
             }
-            const result = resolveIgsLayout(loaded.sheets, readProof, { recoveryRecords, cellMax, decode: decodeCached });
-            if (!result.ok) return result;
+            let result = resolveIgsLayout(loaded.sheets, readProof, { recoveryRecords, cellMax, decode: decodeCached });
+            if (!result.ok) {
+                // 若聊天元数据已有 igsLayoutV2 === 1（确认过的 v2 聊天）且旧表均无业务行，仅因 ACU 丢掉 IGS·存储 标记行导致
+                // igs-layout-marker-missing，自动按待补标记的 v2 放行并在下次 ensureLayout 补回标记，避免整聊四个子系统全部卡死。
+                const hasLegacyRows = loaded.sheets.some(sheet => Object.values(COMBAT_TABLE_SPECS).some(spec => spec.name === sheet.name) && sheet.rows.length);
+                if (result.reason === 'igs-layout-marker-missing' && readV2Stamp() && !hasLegacyRows) {
+                    confirmedLayout = null;
+                    markedLayoutCache = null;
+                    everConfirmedV2 = true;
+                    return { ok: true, status: 'ready', layout: 'v2', marked: false, markerPending: false,
+                        hasRecords: false, hasEvidence: false, id: IGS_LAYOUT_ID };
+                }
+                return result;
+            }
+            if (!everConfirmedV2 && readV2Stamp()) everConfirmedV2 = true;
             const writingAny = legacy.isWriting() || modern.isWriting() || marker.isWriting();
             // 若当前所有 IGS 新旧表均无数据行、无布局标记且非写入中：
             // 1) 无旧聊天证据（cleanEmpty）：说明聊天处于干净空档，释放旧内存锁存，允许按空白 v2 重建。
-            // 2) 本会话已确认过 v2 且所有 IGS 表被外部清空（例如角色卡第一楼强制覆盖了数据库模板和数据），
+            // 2) 本聊天已确认过 v2（含重载后经 chatMetadata.igsLayoutV2 恢复）且所有 IGS 表被外部清空（例如角色卡第一楼强制覆盖了数据库模板和数据），
             //    即便聊天元数据或本地存储保留了本 v2 聊天写下的运行期记录，也不得误判回 legacy 或锁死在 igs-layout-conflict。
             // 若 v2 业务表仍有数据却缺标记，resolveIgsLayout 已返回 igs-layout-marker-missing；若旧表出现数据行（hasRecords）则仍由下方拦截。
             const cleanEmpty = result.layout === 'v2' && !result.marked && !result.hasRecords && !result.hasEvidence && !result.markerPending;
@@ -125,7 +149,10 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
             }
             if ((result.layout === 'legacy' && result.hasRecords) || result.marked) {
                 confirmedLayout = result.layout;
-                if (result.layout === 'v2') everConfirmedV2 = true;
+                if (result.layout === 'v2') {
+                    everConfirmedV2 = true;
+                    stampV2();
+                }
             }
             if (result.marked && confirmedLayout === 'v2' && recoveryRecords.length === 0) {
                 markedLayoutCache = { version: ver, sheets: loaded.sheets, result };
@@ -350,7 +377,7 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
             return run;
         };
         held.origin = createOriginStore({ tables: tables(['origin'], { origin: 'ledger' }), kind: 'origin' });
-        held.points = createPointsStore({ tables: tables(['points'], { points: 'ledger' }), kind: 'points', chat, chatId });
+        held.points = createPointsStore({ tables: tables(['points'], { points: 'ledger' }), kind: 'points', chat, chatId, chatMetadata });
         return held;
     }
     return { get, reset: retire, dispose() { disposed = true; retire(); } };

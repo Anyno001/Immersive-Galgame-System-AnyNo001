@@ -166,6 +166,33 @@ export function createOriginRuntime({ getContext, readSettings, readLlm, readPro
                 if (typeof pointsFloorRecord?.ensure === 'function') return pointsFloorRecord.ensure(messageId);
                 return Promise.resolve({ ok: false, reason: 'points-floor-unsupported' });
             },
+            ensurePointsFloors: messageIds => {
+                if (combatServices && typeof combatServices.ensurePointsFloors === 'function') return combatServices.ensurePointsFloors(messageIds);
+                if (typeof pointsFloorRecord?.ensureMany === 'function') return pointsFloorRecord.ensureMany(messageIds);
+                if (combatServices) {
+                    return (async () => {
+                        const anchors = [];
+                        for (const id of Array.isArray(messageIds) ? messageIds : [messageIds]) {
+                            const res = await combatServices.ensurePointsFloor(id);
+                            if (!res?.ok) return res || { ok: false, reason: 'points-floor-save-failed' };
+                            anchors.push(res.anchor);
+                        }
+                        return { ok: true, anchors };
+                    })();
+                }
+                if (typeof pointsFloorRecord?.ensure === 'function') {
+                    return (async () => {
+                        const anchors = [];
+                        for (const id of Array.isArray(messageIds) ? messageIds : [messageIds]) {
+                            const res = await pointsFloorRecord.ensure(id);
+                            if (!res?.ok) return res || { ok: false, reason: 'points-floor-save-failed' };
+                            anchors.push(res.anchor);
+                        }
+                        return { ok: true, anchors };
+                    })();
+                }
+                return Promise.resolve({ ok: false, reason: 'points-floor-unsupported' });
+            },
             spendingGate: () => {
                 if (combatServices) return combatServices.pointsSpendingGate();
                 const engine = pointsEngineOf();
@@ -197,8 +224,10 @@ export function createOriginRuntime({ getContext, readSettings, readLlm, readPro
         },
         saveMetadata: () => {
             const c = ctx();
-            const save = c && (c.saveMetadataDebounced || c.saveMetadata);
-            if (typeof save === 'function') save.call(c);
+            const save = c && (c.saveMetadata || c.saveMetadataDebounced);
+            if (typeof save === 'function') {
+                try { Promise.resolve(save.call(c)).catch(() => {}); } catch { /* 落盘失败由调用方或下次保存兜底 */ }
+            }
         },
         // 经酒馆发起的后台请求会触发全局生成事件；包在 runBackgroundGeneration 里，核心据 isBackground 跳过。
         generate: async (kind, prompt, task = {}) => {
