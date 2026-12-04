@@ -290,6 +290,15 @@ export function createIgsChatStore({ api, chatId, chat = () => [], userName = ()
                     const state = proof && layout(proof);
                     return !!state?.ok && storageFor(state).matchesIncomplete(mapped(kind, state), record);
                 },
+                async pruneIncomplete(kind, keys, options = {}) {
+                    if (!kinds.includes(kind)) return { ok: false, reason: 'combat-table-unknown-kind' };
+                    const alive = () => valid() && !options.signal?.aborted && leaseActive(options.shouldStart);
+                    if (!alive()) return stale();
+                    const state = layout();
+                    if (!state.ok) return state;
+                    const result = await storageFor(state).pruneIncomplete(mapped(kind, state), keys, { ...options, shouldStart: alive });
+                    return alive() ? stateOf(result) : stale();
+                },
                 pending: () => [...legacy.pending(), ...modern.pending()].filter(item => kinds.includes(item.kind) || Object.values(remap).includes(item.kind)),
                 async flush() {
                     const state = layout();

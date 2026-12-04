@@ -860,5 +860,55 @@ export function createCombatTables({ api, cellMax = DEFAULT_COMBAT_CELL_MAX, cli
         }
     }
 
-    return { probe, read, ensure, append, flush, pending, serial, matchesIncomplete, isWriting: () => writing, client };
+    // 仅清理确实处于分段残缺态（combat-row-segment-incomplete）的孤儿行，按行号降序删除，绝不触碰完整记录。
+    function pruneIncomplete(kind, keys, { shouldStart = () => true } = {}) {
+        if (!Object.hasOwn(specs, kind)) return Promise.resolve({ ok: false, reason: 'combat-table-unknown-kind' });
+        const wanted = new Set((Array.isArray(keys) ? keys : [keys]).map((k) => String(k || '')).filter(Boolean));
+        if (!wanted.size) return Promise.resolve({ ok: true, removed: 0 });
+        return serial(async () => {
+            if (!shouldStart()) return { ok: false, reason: 'request-stale' };
+            const support = probe();
+            if (!support.ok) return support;
+            if (typeof api?.deleteRow !== 'function') return { ok: false, reason: 'missing-api' };
+            if (client.isTableFillBusy?.()) {
+                const settled = await client.waitForTableFillIdle({ shouldStart });
+                if (!settled?.ok || !shouldStart()) return { ok: false, reason: 'request-stale' };
+            }
+            writing = true;
+            let removed = 0;
+            try {
+                client.invalidate?.();
+                const loaded = loadSheets(client);
+                if (!loaded.ok) return loaded;
+                const spec = specs[kind];
+                const sheet = findSheet(loaded.sheets, kind, specs);
+                if (!sheet) return { ok: true, removed: 0 };
+                const decoded = decodeCombatRows(kind, sheet, specs);
+                const confirmedIncomplete = new Set(
+                    decoded.diagnostics
+                        .filter((d) => d.code === 'combat-row-segment-incomplete' && wanted.has(String(d.key || '')))
+                        .map((d) => String(d.key || '')),
+                );
+                if (!confirmedIncomplete.size) return { ok: true, removed: 0 };
+                const rowIndices = [];
+                sheet.rows.forEach((row, at) => {
+                    const cells = rowToCells(sheet, Array.isArray(row) ? row : []);
+                    if (confirmedIncomplete.has(String(spec.keyOf(cells) || ''))) rowIndices.push(at + 1);
+                });
+                rowIndices.sort((a, b) => b - a);
+                for (const rowIndex of rowIndices) {
+                    if (!shouldStart()) return { ok: false, reason: 'request-stale', removed };
+                    const res = await client.deleteRow(spec.name, rowIndex, BATCH_WRITE_OPTIONS);
+                    if (!res.ok) return { ok: false, reason: 'combat-ledger-delete-failed', removed };
+                    removed += 1;
+                }
+            } finally {
+                writing = false;
+                client.invalidate?.();
+            }
+            return shouldStart() ? { ok: true, removed } : { ok: false, reason: 'request-stale', removed };
+        });
+    }
+
+    return { probe, read, ensure, append, flush, pending, serial, matchesIncomplete, pruneIncomplete, isWriting: () => writing, client };
 }

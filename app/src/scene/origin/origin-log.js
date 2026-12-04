@@ -27,14 +27,16 @@ const validKey = (key) => key === 'header' || /^entry:\d+:\d+$/.test(key) || /^o
 
 export function prepareOriginWrite(before, raw, now = Date.now()) {
     if (!before?.ok || !validRaw(raw)) return { ok: false, reason: 'origin-database-invalid' };
+    // checkpoints 仅是可按需重放派生的内存缓存；写库时置空可防止每次 nextOpId 变动都把多份全量快照膨胀成多段写入。
+    const compactRaw = Array.isArray(raw.checkpoints) && raw.checkpoints.length ? { ...raw, checkpoints: [] } : raw;
     const previous = fields(before.raw);
-    const next = fields(raw);
+    const next = fields(compactRaw);
     const set = [...next].filter(([key, value]) => !same(value, previous.get(key))).map(([key, value]) => ({ key, value }));
     const drop = [...previous.keys()].filter((key) => !next.has(key));
-    if (!set.length && !drop.length) return { ok: true, unchanged: true, raw, revision: before.revision };
+    if (!set.length && !drop.length) return { ok: true, unchanged: true, raw: copy(compactRaw), revision: before.revision };
     const payload = copy({ parent: before.revision, set, drop });
     const record = { id: `or|${hash53(JSON.stringify(payload))}`, type: ORIGIN_RECORD_TYPE, character: 'Origin', anchor: null, createdAt: now, payload };
-    return { ok: true, record, raw: copy(raw), revision: record.id };
+    return { ok: true, record, raw: copy(compactRaw), revision: record.id };
 }
 
 export function mergeOriginRecords(rows) {
