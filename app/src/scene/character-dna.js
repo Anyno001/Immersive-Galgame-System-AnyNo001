@@ -1,6 +1,7 @@
 // 角色 DNA：结构化文本角色资料的规范化、别名解析与提示词片段合并。
 // 数据位于 sceneAssets.characterDna，与情绪槽映射 sceneAssets.characters 并列，互不混入。
 import { normalizeCreatureProfile } from './creature-profile.js';
+import { normalizePreciseRef } from './precise-ref.js';
 
 export const CHARACTER_DNA_FIELDS = Object.freeze(['identity', 'defaultAppearance', 'negative', 'triggerWords', 'personality']);
 export const CHARACTER_DNA_REQUIRED_VIEWS = Object.freeze(['full_body', 'half_body', 'portrait']);
@@ -135,6 +136,8 @@ export function normalizeCharacterDna(raw) {
     if (creature) dna.creature = creature;
     // 人类战斗对手：不带非人档案，仍列在战斗页「敌人立绘管理」。
     if (source.combatFoe === true) dna.combatFoe = true;
+    const preciseRef = normalizePreciseRef(source.preciseRef);
+    if (preciseRef) dna.preciseRef = preciseRef;
     if (typeof source.identitySource === 'string' && source.identitySource) dna.identitySource = source.identitySource;
     if (source.version === 2) {
         dna.version = 2;

@@ -122,7 +122,7 @@ import { titleCardOf } from '../visual/igs-ui/title-screen.js';
 
 const POSTER_WORLD_EN = Object.freeze({ modern: 'MODERN', ancient: 'ANCIENT', fantasy: 'FANTASY', scifi: 'SCI-FI', apocalypse: 'WASTELAND', taisho: 'TAISHO', magic: 'MAGIC', horror: 'HORROR' });
 
-const IGS_VERSION = '0.41.83';
+const IGS_VERSION = '0.41.85';
 const SCENE_ASSETS_INJECTION_INITIAL_DELAY_MS = 3000;
 const SCENE_ASSETS_INJECTION_RETRY_MS = 1500;
 
@@ -271,10 +271,19 @@ export function bootstrapIGS(options = {}) {
         imageJobLog,
         () => (app.igsUi && typeof app.igsUi.showImageNotice === 'function' ? app.igsUi.showImageNotice.bind(app.igsUi) : null),
     );
+    const readAnyReferenceImage = async (url, opts) => {
+        if (!isGeneratedAssetUrl(url)) return readReferenceImageUrl(url, globalObject, opts);
+        const id = generatedAssetIdOf(url);
+        if (!id || typeof generatedAssetStore.readImage !== 'function') return null;
+        const image = await generatedAssetStore.readImage(id, opts);
+        return image?.id === id && typeof image.dataUrl === 'string' ? image.dataUrl : null;
+    };
     // 所有出图（手动 / 自动，CG / 立绘 / 背景 / 物品）都经过这一层，开始和结束各发一次活动事件给阅读器的生成细线。
     const imageBackend = blockImageBackend(trackImageActivity(options.imageBackend || createImageBackend({
         nai: naiOfficialClient,
         getBridge: readImageBridge,
+        getSceneAssets: () => sceneAssetsNow(readImageBridge().sceneAssets),
+        readReferenceImage: readAnyReferenceImage,
         global: globalObject,
         llm: secondaryLlm,
         onRetry: (event) => { const notice = app.igsUi && app.igsUi.showImageNotice; if (typeof notice === 'function') notice.call(app.igsUi, 'info', event.text); },
@@ -378,6 +387,7 @@ export function bootstrapIGS(options = {}) {
             return app.igsUi?.withCharacterDnaDraftSync?.(target) || target;
         },
         store: generatedAssetStore,
+        readReferenceImage: readAnyReferenceImage,
         mediaCache,
         readProtectedImageIds: () => protectedAssetImageIds({
             readSceneAssets: () => readImageBridge().sceneAssets || {},
@@ -1466,6 +1476,9 @@ export function bootstrapIGS(options = {}) {
     });
     const popupToastsOff = attachPopupToasts({ subscribe: (handler) => popupBridge.subscribe(handler), global: globalObject });
     // 数值状态栏（隐藏模式，与弹窗外放同一个开关）：开着时往酒馆写入显示正则，把 [igs-stat] 标签换成自带 CSS 与脚本的状态栏。
+    let lastStatusBarSig = null;
+    let statusBarRetryTimer = null;
+    let statusBarRetryCount = 0;
     const syncStatusBar = () => {
         if (state.destroyed) return;
         const on = isPopupBridgeOn(globalObject);
@@ -1473,9 +1486,25 @@ export function bootstrapIGS(options = {}) {
         const sig = on ? `on:${style}` : 'off';
         if (sig === lastStatusBarSig) return;
         lastStatusBarSig = sig;
-        syncStatusBarRegex(on, globalObject, { style }).then((result) => console.info('[IGS 状态栏]', on ? `开启(${style})` : '关闭', result), () => {});
+        if (statusBarRetryTimer) {
+            try { globalObject.clearTimeout?.(statusBarRetryTimer); } catch (e) { /* */ }
+            statusBarRetryTimer = null;
+        }
+        syncStatusBarRegex(on, globalObject, { style }).then((result) => {
+            console.info('[IGS 状态栏]', on ? `开启(${style})` : '关闭', result);
+            if (!result || result.ok !== true) {
+                if (lastStatusBarSig === sig) lastStatusBarSig = null;
+                if (!state.destroyed && statusBarRetryCount < 8) {
+                    statusBarRetryCount += 1;
+                    statusBarRetryTimer = globalObject.setTimeout?.(syncStatusBar, 1500) || null;
+                }
+            } else {
+                statusBarRetryCount = 0;
+            }
+        }, () => {
+            if (lastStatusBarSig === sig) lastStatusBarSig = null;
+        });
     };
-    let lastStatusBarSig = null;
     const onStatusBarStorage = (event) => {
         if (!event || event.key == null || event.key === 'igs.popupBridge' || event.key === STATUS_BAR_STYLE_KEY) syncStatusBar();
     };
@@ -1490,6 +1519,10 @@ export function bootstrapIGS(options = {}) {
         popupToastsOff();
         offIllustRev();
         offAssetRev();
+        if (statusBarRetryTimer) {
+            try { globalObject.clearTimeout?.(statusBarRetryTimer); } catch (e) { /* */ }
+            statusBarRetryTimer = null;
+        }
         try {
             globalObject.removeEventListener?.(POPUP_BRIDGE_TOGGLE_EVENT, syncStatusBar);
             globalObject.removeEventListener?.('storage', onStatusBarStorage);

@@ -17,7 +17,7 @@ test('显示正则把连续的半角全角标签整段换成一个状态栏，�
     const out = applyRegex('正文\n[igs-stat:favor|沈清辞|开心|中]\n［igs-stat：trust｜林晚｜上升］\n');
     assert.equal(out.match(/id="igs-sb-root"/g).length, 1);
     assert.match(out, /data-p="\[igs-stat:favor\|沈清辞\|开心\|中\]\n/);
-    assert.ok(out.startsWith('正文\n\n```html'));
+    assert.match(out, /^正文\n{2,}```html/);
     assert.equal(applyRegex('[igs-stat:gift|甲|"x"]'), '[igs-stat:gift|甲|"x"]');
 });
 
@@ -199,6 +199,9 @@ test('六套样式（素笺 + 东京时尚刊 + 欧美潮流 + 日系特别展 +
         assert.ok(!rep.split(MATCH).join('').includes('{{'), id);
         assert.ok(!/\$[0-9<]/.test(rep), id);
         assert.equal(rep.split('</script>').length, 2, id);
+        // 酒馆渲染代码块时会对裸 HTML 实体（如 &#39;）解码，若脚本里含裸实体会破坏引号语法导致整个状态栏空白。
+        const scriptBody = rep.slice(rep.indexOf('<script>') + 8, rep.lastIndexOf('</script>'));
+        assert.ok(!/&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);/i.test(scriptBody), `${id}: script must not contain raw HTML entities`);
     }
 });
 

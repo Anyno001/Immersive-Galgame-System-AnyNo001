@@ -16,6 +16,7 @@ import { setStagePauseReason } from './stage-pause.js';
 import { scheduleFontGuard } from './font-guard.js';
 import { fileGeneratedHoldings, normalizeGeneratedLibrary, collectGeneratedImageIds } from '../../scene/asset-match.js';
 import { CHARACTER_DNA_EDIT_FIELDS, editCharacterDnaField, resolveCharacterDna } from '../../scene/character-dna.js';
+import { editCharacterPreciseRef } from '../../scene/precise-ref.js';
 import { loadMatteEditor } from './sprite-matte-editor.js';
 import { mountMatteEditor } from './sprite-matte-editor-mount.js';
 import { createCanvasImageCodec } from './sprite-matte-editor-view.js';
@@ -2066,6 +2067,22 @@ export function createSettingsHost(deps) {
                 state.activeSettings.snapshot.draft = state.activeSettings.draft;
                 return;
             }
+            const prefChar = target.getAttribute('data-precise-ref-char');
+            const prefField = target.getAttribute('data-precise-ref-field');
+            if (prefChar && (prefField === 'strength' || prefField === 'fidelity') && !['__proto__', 'constructor', 'prototype'].includes(prefChar)) {
+                rememberAssetScope(state.activeSettings, getSillyTavernContext(options.global || globalThis));
+                const assets = draftAssetLibrary(state.activeSettings, { collections: ASSET_CHARACTER_FIELDS, name: prefChar });
+                const dnaMap = assets.characterDna && typeof assets.characterDna === 'object' && !Array.isArray(assets.characterDna)
+                    ? assets.characterDna : (assets.characterDna = {});
+                const entry = Object.hasOwn(dnaMap, prefChar) && dnaMap[prefChar] && typeof dnaMap[prefChar] === 'object' ? dnaMap[prefChar] : (dnaMap[prefChar] = {});
+                const num = Number(target.value);
+                dnaMap[prefChar] = editCharacterPreciseRef(entry, { [prefField]: num });
+                const valEl = target.closest?.('.igs-pref-slider')?.querySelector?.('.igs-pref-val');
+                if (valEl && Number.isFinite(num)) valEl.textContent = num.toFixed(2);
+                touchDraft();
+                state.activeSettings.snapshot.draft = state.activeSettings.draft;
+                return;
+            }
             // 原装迁移清单：服装名 / 别名 / 说明只改草稿，不重绘（保焦点），点「迁移」时才落盘。
             const migChar = target.getAttribute('data-mig-char');
             const migField = target.getAttribute('data-mig-field');
@@ -2119,6 +2136,30 @@ export function createSettingsHost(deps) {
         });
         root.addEventListener('change', (event) => {
             const target = event.target;
+            const prefChar = target?.getAttribute?.('data-precise-ref-char');
+            const prefField = target?.getAttribute?.('data-precise-ref-field');
+            if (prefChar && prefField && !['__proto__', 'constructor', 'prototype'].includes(prefChar)) {
+                rememberAssetScope(state.activeSettings, getSillyTavernContext(options.global || globalThis));
+                const assets = draftAssetLibrary(state.activeSettings, { collections: ASSET_CHARACTER_FIELDS, name: prefChar });
+                const dnaMap = assets.characterDna && typeof assets.characterDna === 'object' && !Array.isArray(assets.characterDna)
+                    ? assets.characterDna : (assets.characterDna = {});
+                const entry = Object.hasOwn(dnaMap, prefChar) && dnaMap[prefChar] && typeof dnaMap[prefChar] === 'object' ? dnaMap[prefChar] : (dnaMap[prefChar] = {});
+                if (['enabled', 'forSprite', 'forCg', 'preferSameOutfit'].includes(prefField)) {
+                    dnaMap[prefChar] = editCharacterPreciseRef(entry, { [prefField]: Boolean(target.checked) });
+                    touchDraft();
+                    state.activeSettings.snapshot.draft = state.activeSettings.draft;
+                    persistSettingsDraft();
+                    rerenderSettings();
+                    return;
+                }
+                if (prefField === 'strength' || prefField === 'fidelity') {
+                    dnaMap[prefChar] = editCharacterPreciseRef(entry, { [prefField]: Number(target.value) });
+                    touchDraft();
+                    state.activeSettings.snapshot.draft = state.activeSettings.draft;
+                    persistSettingsDraft();
+                    return;
+                }
+            }
             // 数值页「我的角色」的技能值输入：不进设置草稿，直接写聊天存档。
             if (target?.getAttribute?.('data-stats-expense') != null) {
                 const rows = [...root.querySelectorAll('[data-stats-expense-row]')].map((row) => Object.fromEntries(['name', 'amount', 'every'].map((f) => [f, row.querySelector(`[data-stats-expense="${f}"]`)?.value ?? ''])));

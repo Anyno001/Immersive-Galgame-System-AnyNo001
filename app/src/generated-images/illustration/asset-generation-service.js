@@ -37,7 +37,8 @@ import { buildCharacterContext, spriteAdoptionEvidence } from '../../scene/chara
 import { outfitAdoptionEvidence } from '../../scene/outfit-identity.js';
 import { prepareCharacterCaption } from '../character-caption.js';
 import { BUILTIN_PROMPTS } from '../prompt-registry.js';
-import { spriteSchemeOf, expressionFragmentDescription } from '../prompt-scheme.js';
+import { spriteSchemeOf, spriteUserPrompts, expressionFragmentDescription } from '../prompt-scheme.js';
+import { writeTemplateCaptionsWithLlm } from './caption-writer.js';
 import { creatureOf, creatureFraming, creatureCanvasSize, creatureMoodLabels, creatureNeedsReference } from '../../scene/creature-profile.js';
 import { creatureHintsOf, knownCharacterNames } from '../../scene/creature-registry.js';
 import { fuzzyPortraitNames } from '../../scene/creature-battle.js';
@@ -569,7 +570,7 @@ export function createAssetGenerationService(deps) {
             signal: s.taskSignal, messageId: floor.messageId, size, description: itemCreature ? creatureAssetDescription(item.need, { transparent, includeDna: !externalSource(s.taskSignal) })
                 : buildDbgenAssetDescription(item.need, { transparent, includeDna: !externalSource(s.taskSignal), scheme: s.promptScheme }), userPrompts,
             skipRecall: true, seed,
-            ...(isSprite && { characterContext }),
+            ...(isSprite && { characterContext, preciseRefCharacters: [item.need.name], isOutfitChange: Boolean(outfitName) }),
             ...(isSprite && spriteGuard && { shouldStart: spriteGuard }),
             ...(autoSpriteOutfitNames.length && { autoSpriteOutfitNames }),
             ...(isSprite && !externalSource(s.taskSignal) && hasSpriteDna(item.need.dna) && { replaceCharacterKeywords: false }),
@@ -1754,6 +1755,8 @@ export function createAssetGenerationService(deps) {
                 ...(protocol || {}), ...(signal && { signal }),
                 ...(shouldStart && { shouldStart }),
                 ...(characterMeta !== undefined && { characterMeta }),
+                preciseRefCharacters: [name],
+                isOutfitChange: Boolean(outfitName),
                 ...((!externalSource(signal) && hasSpriteDna(dna)) || exact ? { replaceCharacterKeywords: false } : {}) }));
         } catch (error) {
             painted = { ok: false, error: (error && error.message) || '出图失败' };
@@ -2879,6 +2882,110 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
         return { ok: true, imageId };
     }
 
+    async function writeCharacterDna({ name, dna, note = '', overwrite = false, useRefImage = false, refImageUrl = '', onProgress, signal, shouldStart, onSaveDna } = {}) {
+        const who = String(name || '').trim();
+        if (!who) return { ok: false, error: '角色名不能为空' };
+        const isStale = () => Boolean(signal?.aborted) || (typeof shouldStart === 'function' && !shouldStart());
+        if (isStale()) return { ok: false, reason: 'request-stale', stopGeneration: true, error: '写 DNA 任务已取消或目标已变化' };
+        const settings = readSettings(signal);
+        const rawNormalized = normalizeCharacterDna(dna);
+        let baseDna;
+        if (overwrite) {
+            baseDna = normalizeCharacterDna({
+                ...(rawNormalized.preciseRef && { preciseRef: rawNormalized.preciseRef }),
+                ...(rawNormalized.creature && { creature: rawNormalized.creature }),
+                ...(rawNormalized.combatFoe === true && { combatFoe: true }),
+            });
+        } else {
+            baseDna = normalizeCharacterDna(rawNormalized);
+            // 用户主动点「拜托 AI 写 DNA」时，允许从已手动清空的空状态重新生成。
+            if (baseDna.identityInitialized && !baseDna.identity && !Object.values(baseDna.views || {}).some((v) => v?.subject?.trim())) {
+                delete baseDna.identityInitialized;
+                delete baseDna.clearedViews;
+            }
+        }
+        onProgress?.({ phase: 'dna', done: 0, total: 1, message: '正在读取角色设定…' });
+        let lore;
+        try {
+            lore = typeof messageHost.readCharacterLore === 'function'
+                ? await messageHost.readCharacterLore([who], { includeWorldInfo: typeof llm?.prepareImagePrompt !== 'function' })
+                : [];
+        } catch { lore = []; }
+        if (isStale()) return { ok: false, reason: 'request-stale', stopGeneration: true, error: '写 DNA 任务已取消或目标已变化' };
+
+        let visionImages = [];
+        let visionFallback = false;
+        const cleanRefUrl = String(refImageUrl || rawNormalized.preciseRef?.url || '').trim();
+        if (useRefImage && cleanRefUrl && typeof deps.readReferenceImage === 'function') {
+            onProgress?.({ phase: 'dna', done: 0, total: 1, message: '正在读取参考图…' });
+            try {
+                const dataUrl = await deps.readReferenceImage(cleanRefUrl, { signal });
+                if (typeof dataUrl === 'string' && /^data:image\/[a-z0-9+.-]+;base64,/i.test(dataUrl.trim())) {
+                    visionImages = [dataUrl.trim()];
+                }
+            } catch { /* 读取失败时退回纯文本写词 */ }
+        }
+        if (isStale()) return { ok: false, reason: 'request-stale', stopGeneration: true, error: '写 DNA 任务已取消或目标已变化' };
+
+        const context = singleCharacterContext(who, baseDna, undefined, settings.sceneAssets);
+        const task = characterPromptTask(context, 'sprite', 'half_body', [[who]]);
+        const cleanNote = String(note || '').trim();
+        const requestDna = async (images) => {
+            const withVision = Array.isArray(images) && images.length > 0;
+            onProgress?.({ phase: 'dna', done: 0, total: 1, message: withVision ? '正在让备用模型看图编写外貌 DNA…' : '正在让备用模型编写外貌 DNA…' });
+            const descHead = withVision
+                ? '附图为该角色的视觉参考图。请仔细观察参考图中的人物外貌（发色、发型、瞳色、脸型、体型、肤色、年龄感、兽耳/疤痕/痣等固有标志特征），结合角色设定与补充说明，为该角色编写可复用的三景别外貌 DNA（全身、半身、头像）与独立性格。不要把图中服装、姿势、表情或背景写入外貌 DNA。'
+                : '请结合角色设定、世界书与补充说明，为该角色编写可复用的三景别外貌 DNA（全身、半身、头像）与独立性格；保留已有景别及明确设定，首次缺设定时协调设计符合气质的外貌。服装、表情与动作不要写入外貌 DNA。';
+            return writeTemplateCaptionsWithLlm(llm, settings.auto.llm, {
+                ...task,
+                imagePromptTask: 'dna',
+                outputs: { format: 'sprite-data' },
+                userPrompts: spriteUserPrompts(settings.promptScheme),
+                description: `${descHead}角色补充要求：${JSON.stringify([{ characterKey: who, note: cleanNote }])}`,
+                ...(lore !== undefined && { lore }),
+                ...(withVision && { images }),
+                ...(signal && { signal }),
+                shouldStart: () => !isStale(),
+                onRecovery: (event) => onProgress?.({
+                    phase: 'dna', done: 0, total: 1,
+                    message: event.message || (event.phase === 'slow' ? '备用模型仍在处理同一次请求' : event.result?.error || '备用模型请求未完成'),
+                }),
+            });
+        };
+
+        let usedVision = visionImages.length > 0;
+        let written = await requestDna(visionImages);
+        if (isStale()) return { ok: false, reason: 'request-stale', stopGeneration: true, error: '写 DNA 任务已取消或目标已变化' };
+        const shouldFallbackText = !written?.ok && usedVision
+            && !['request-stale', 'cancelled', 'llm-config-unset'].includes(written?.reason)
+            && ![401, 402, 403].includes(written?.status);
+        if (shouldFallbackText) {
+            visionFallback = true;
+            usedVision = false;
+            onProgress?.({ phase: 'dna', done: 0, total: 1, message: '备用模型不支持识图，正在自动回落按人设与世界书写 DNA…' });
+            written = await requestDna([]);
+            if (isStale()) return { ok: false, reason: 'request-stale', stopGeneration: true, error: '写 DNA 任务已取消或目标已变化' };
+        }
+        if (!written?.ok) return written || { ok: false, reason: 'dna-write-failed', error: '备用模型编写角色 DNA 失败' };
+        const candidates = (written.captions || [written]).flatMap((entry) => entry.dnaCandidates?.characters || []);
+        const candidate = candidates.find((row) => row && row.characterKey === who);
+        if (!candidate) return { ok: false, reason: 'DNA_ADOPTION_CONFLICT', error: '备用模型未返回该角色的外貌 DNA' };
+        const prepared = prepareCharacterDnaSave(baseDna, candidate, who);
+        if (!prepared.ok) return prepared;
+        const nextDna = normalizeCharacterDna({
+            ...prepared.dna,
+            ...(rawNormalized.preciseRef && { preciseRef: rawNormalized.preciseRef }),
+            ...(rawNormalized.creature && { creature: rawNormalized.creature }),
+            ...(rawNormalized.combatFoe === true && { combatFoe: true }),
+        });
+        if (typeof onSaveDna === 'function') {
+            const saved = await onSaveDna(nextDna, { overwrite });
+            if (!saved?.ok) return saved || { ok: false, reason: 'dna-save-failed', error: '角色 DNA 保存失败' };
+            return { ok: true, dna: saved.dna || nextDna, usedVision, visionFallback };
+        }
+        return { ok: true, dna: nextDna, usedVision, visionFallback };
+    }
+
     async function writeWardrobePrompt({ character, outfit, nsfwBoost = false, note = '', messageId, signal, sourceText, shouldStart } = {}) {
         const name = String(character || '').trim();
         const clothes = String(outfit || '').trim();
@@ -3030,7 +3137,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
         paintExpressionCaptions: request => withExternalSpriteDna({ ...request, requireDna: Boolean(deps.captureCharacterDnaTarget) }, paintExpressionCaptions),
         generateCharacterSprite: request => withExternalSpriteDna(request, generateCharacterSprite),
         generateCharacterAvatar: request => withExternalSpriteDna({ ...request, requireDna: Boolean(deps.captureCharacterDnaTarget) }, generateCharacterAvatar),
-        generateSceneVariants, writeWardrobePrompt, paintWardrobeReference,
+        generateSceneVariants, writeCharacterDna, writeWardrobePrompt, paintWardrobeReference,
         getEditableImage, saveMatteEdit, imageAvailability, retryImageRead, clearImageReadFailures, tempSpriteForOutfit,
         getRecord: (key) => !stopped && currentChat() ? tempCache.peek(tempCache.scope, key) : null,
         waitForFloor: (floorKey) => (floorKey && locks.get(floorKey)) || Promise.resolve(),
@@ -3064,10 +3171,10 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
         },
     };
     for (const method of ['generateExpressionSet', 'generateExpressionImage', 'paintExpressionCaptions', 'paintDirectorExpressions', 'paintFaceExpressions',
-        'generateCharacterSprite', 'generateCharacterAvatar', 'generateSceneVariants', 'writeWardrobePrompt',
+        'generateCharacterSprite', 'generateCharacterAvatar', 'generateSceneVariants', 'writeCharacterDna', 'writeWardrobePrompt',
         'paintWardrobeReference', 'importAssetImage', 'readStoredImage', 'readStoredImageRecord', 'getImagePrompt', 'writeStoredImage']) {
         const execute = service[method];
-        const generation = method.startsWith('generate') || ['paintExpressionCaptions', 'paintDirectorExpressions', 'paintFaceExpressions', 'paintWardrobeReference', 'writeWardrobePrompt'].includes(method);
+        const generation = method.startsWith('generate') || ['paintExpressionCaptions', 'paintDirectorExpressions', 'paintFaceExpressions', 'paintWardrobeReference', 'writeCharacterDna', 'writeWardrobePrompt'].includes(method);
         service[method] = (...args) => {
             const objectInput = args[0] && typeof args[0] === 'object';
             const linked = linkRecoverySignals([objectInput && args[0].signal, recoveryController.signal]);
@@ -3090,7 +3197,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
                     if (!room.ok) return { ...room, stopGeneration: true };
                 }
                 const roomAt = Date.now();
-                if (generation && method !== 'writeWardrobePrompt' && typeof nai?.waitUntilReady === 'function') {
+                if (generation && !['writeWardrobePrompt', 'writeCharacterDna'].includes(method) && typeof nai?.waitUntilReady === 'function') {
                     const ready = await nai.waitUntilReady(guarded);
                     if (!ready.ok) return ready;
                 }

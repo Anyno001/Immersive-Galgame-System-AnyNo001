@@ -7,6 +7,7 @@ import { BASE_ATTRIBUTES } from '../../scene/stats/stat-state.js';
 import { editCharacterCreature } from './creature-settings.js';
 import { storedCreatureOf } from '../../scene/creature-profile.js';
 import { characterDnaNeedsViews } from '../../scene/character-dna.js';
+import { editCharacterPreciseRef, normalizePreciseRef, PRECISE_REF_TYPES } from '../../scene/precise-ref.js';
 import { needsSettingsExternalSpriteDna, prepareSettingsExternalSpriteDna } from './settings-external-sprite-dna.js';
 import { spriteDnaPreparationState } from '../../scene/character-dna-preparation.js';
 import { prepareImageImport } from '../../media/image-import-transaction.js';
@@ -226,7 +227,7 @@ async function readSpriteAdoptionRecord(service, imageId, record, { waitMs = 200
 }
 
 const SCENE_ACTION = /^scene-(?:(?:add|remove|rename|set|toggle|pick)-(?:bg|bg-word|bg-url|time|time-url|weather|weather-url)|variant-(?:set|retry))$/;
-const CHARACTER_ACTION = /^(?:scene-(?:add|remove|rename|set|toggle|pick)-(?:char|char-alias|mood|mood-url|dna-char|outfit-mood)|status-avatar-(?:pick|clear|set-url|generate)|scene-set-user-char|char-(?:generate|redraw)-sprite|outfit-generate-nude|char-expression-(?:prompt|set|retry|resume)|outfit-expression-(?:prompt|set|retry|resume)|char-face-box|outfit-face-box)$/;
+const CHARACTER_ACTION = /^(?:scene-(?:add|remove|rename|set|toggle|pick)-(?:char|char-alias|mood|mood-url|dna-char|outfit-mood)|status-avatar-(?:pick|clear|set-url|generate)|scene-set-user-char|char-(?:generate|redraw)-sprite|char-write-dna|char-precise-ref-(?:pick|from-sprite|clear|type)|outfit-generate-nude|char-expression-(?:prompt|set|retry|resume)|outfit-expression-(?:prompt|set|retry|resume)|char-face-box|outfit-face-box)$/;
 
 // 服装的适用场景可能指向另一边的场景：场景改名、删除时全局和本卡的服装都要跟上。
 function linkedCharacterOutfits(settingsState) {
@@ -4586,7 +4587,181 @@ export async function handleSettingsAction(action, ctx) {
         }
         library.characters[newName] = { '默认': '' };
         aliases[newName] = [];
-        settingsState.asyncState.advancedOpen = { ...(settingsState.asyncState.advancedOpen || {}), [`char-open:${newName}`]: true };
+        settingsState.asyncState.advancedOpen = { ...(settingsState.asyncState.advancedOpen || {}), [`char-open:${newName}`]: true, [`char-dna:${newName}`]: true };
+        const persisted = persistSettingsDraft();
+        if (persisted.ok === false) return persisted;
+        return rerenderSettings();
+    }
+
+    if (normalizedAction.startsWith('char-write-dna:')) {
+        const target = spriteAdoptionTarget(settingsState, decodeSeg(normalizedAction.slice('char-write-dna:'.length)));
+        const name = target.name;
+        const globalObj = options.global || globalThis;
+        const service = options.generatedAssets;
+        if (!name || !target.library) return rerenderSettings();
+        if (target.borrowed) return generatedOperationFailure(dialogs, globalObj,
+            '角色资料来自其他角色卡，请先复制到当前卡后再让 AI 编写 DNA。', 'DNA_ADOPTION_SCOPE');
+        if (!service || typeof service.writeCharacterDna !== 'function') {
+            return generationFailure(globalObj, dialogs, '备用模型编写 DNA 当前不可用。', 'dna-write-unavailable');
+        }
+        const liveDna = normalizeCharacterDna(target.library.characterDna?.[name]);
+        const prep = spriteDnaPreparationState(liveDna);
+        const alreadyComplete = !prep.needed && !prep.cleared;
+        let overwrite = false;
+        if (alreadyComplete) {
+            const confirmOverwrite = await dialogs.confirm(`「${name}」已有完整外貌设定（DNA），是否让备用模型重新编写并覆盖？`);
+            if (!confirmOverwrite) return rerenderSettings();
+            overwrite = true;
+        }
+        const notesMap = target.library.characterSpriteNotes && typeof target.library.characterSpriteNotes === 'object'
+            ? target.library.characterSpriteNotes : {};
+        const noteInput = await dialogs.prompt(
+            `「${name}」外貌补充说明（可选；留空则由备用模型自动读取角色卡、世界书与上下文）：`,
+            String(notesMap[name] || ''),
+        );
+        if (noteInput === null) return rerenderSettings();
+        const note = String(noteInput || '').trim();
+        const ref = normalizePreciseRef(liveDna.preciseRef);
+        let useRefImage = false;
+        if (ref?.url) {
+            useRefImage = await dialogs.confirm(
+                `「${name}」已附精确参考图，是否让备用模型看图提取外貌 DNA？\n点「确定」看图写词（若当前备用模型不支持识图，会自动回落按人设与世界书写词）；点「取消」仅按文字设定写词。`,
+            );
+        }
+        const liveBefore = spriteAdoptionTarget(settingsState, name);
+        if (liveBefore.scope !== target.scope || !liveBefore.library) {
+            return generatedOperationFailure(dialogs, globalObj, '角色或角色卡已变化，未启动编写 DNA。', 'DNA_ADOPTION_CONFLICT');
+        }
+        if (note) {
+            liveBefore.library.characterSpriteNotes = { ...(liveBefore.library.characterSpriteNotes || {}), [name]: note };
+        }
+        const persistedBefore = persistGeneratedLibrary(persistSettingsDraft);
+        if (operationFailed(persistedBefore)) return persistedBefore;
+        const targetUnchanged = () => {
+            const live = spriteAdoptionTarget(settingsState, name);
+            return live.scope === target.scope && Boolean(live.library);
+        };
+        const progress = startExpressionProgress(globalObj, `${name}·编写 DNA`);
+        let result;
+        try {
+            result = await service.writeCharacterDna({
+                name,
+                dna: normalizeCharacterDna(liveBefore.library.characterDna?.[name]),
+                note,
+                overwrite,
+                useRefImage,
+                refImageUrl: ref?.url || '',
+                onProgress: progress.onProgress,
+                signal: progress.signal,
+                shouldStart: targetUnchanged,
+                async onSaveDna(nextDna) {
+                    const live = spriteAdoptionTarget(settingsState, name);
+                    if (live.scope !== target.scope || !live.library) {
+                        return { ok: false, reason: 'DNA_ADOPTION_CONFLICT', error: '角色或角色卡已变化，未保存 DNA' };
+                    }
+                    const previous = captureAdoptionFields(live.library, ['characterDna']);
+                    live.library.characterDna = { ...(live.library.characterDna || {}), [name]: nextDna };
+                    const saved = persistGeneratedLibrary(persistSettingsDraft);
+                    if (operationFailed(saved)) {
+                        restoreAdoptionFields(live.library, previous);
+                        return { ok: false, reason: 'dna-save-failed', error: '角色 DNA 保存失败' };
+                    }
+                    return { ok: true, dna: nextDna };
+                },
+            });
+        } catch (error) {
+            result = { ok: false, error: errorText(error, '备用模型编写 DNA 失败') };
+        } finally {
+            progress.end();
+        }
+        if (!result?.ok) {
+            return generatedOperationFailure(dialogs, globalObj, result?.error || '备用模型编写 DNA 失败', result?.reason);
+        }
+        const modeTag = result.usedVision ? '（已看图提取）'
+            : result.visionFallback ? '（备用模型不支持识图，已回落按人设与世界书生成）' : '';
+        showGeneratedNotice(globalObj, `「${name}」的外貌 DNA 已自动入库${modeTag}，现在可以直接生成立绘。`, '');
+        settingsState.asyncState.advancedOpen = { ...(settingsState.asyncState.advancedOpen || {}), [`char-dna:${name}`]: true };
+        return rerenderSettings();
+    }
+
+    if (normalizedAction.startsWith('char-precise-ref-pick:')) {
+        const target = spriteAdoptionTarget(settingsState, decodeSeg(normalizedAction.slice('char-precise-ref-pick:'.length)));
+        const name = target.name;
+        const globalObj = options.global || globalThis;
+        const doc = globalObj.document;
+        if (!doc || !name || !target.library) return rerenderSettings();
+        if (target.borrowed) return generatedOperationFailure(dialogs, globalObj,
+            '角色资料来自其他角色卡，请先复制到当前卡后再设置精确参考图。', 'DNA_ADOPTION_SCOPE');
+        const picked = await (options.recoveryCheckpoint?.step('file:precise-ref-image', () => pickStatusAvatarFile(doc)) || pickStatusAvatarFile(doc));
+        if (!picked) return rerenderSettings();
+        if (picked.ok === false) {
+            pageAlert(dialogs, globalObj, picked.reason === 'too-large' ? '图片过大，请选择更小的图片。' : '仅支持图片文件。');
+            return rerenderSettings();
+        }
+        const stored = await storeAvatarImage(globalObj, options.generatedAssets, picked.dataUrl);
+        const live = spriteAdoptionTarget(settingsState, name);
+        if (live.scope !== target.scope || !live.library) return rerenderSettings();
+        const dnaMap = live.library.characterDna && typeof live.library.characterDna === 'object' ? { ...live.library.characterDna } : {};
+        const previousUrl = normalizePreciseRef(dnaMap[name]?.preciseRef)?.url || '';
+        dnaMap[name] = editCharacterPreciseRef(dnaMap[name], { url: stored, enabled: true });
+        live.library.characterDna = dnaMap;
+        const persisted = persistSettingsDraft();
+        if (persisted.ok === false) return persisted;
+        if (previousUrl && previousUrl !== stored) await releaseAvatarImage(previousUrl, settingsState, options);
+        return rerenderSettings();
+    }
+
+    if (normalizedAction.startsWith('char-precise-ref-from-sprite:')) {
+        const target = spriteAdoptionTarget(settingsState, decodeSeg(normalizedAction.slice('char-precise-ref-from-sprite:'.length)));
+        const name = target.name;
+        const globalObj = options.global || globalThis;
+        if (!name || !target.library) return rerenderSettings();
+        if (target.borrowed) return generatedOperationFailure(dialogs, globalObj,
+            '角色资料来自其他角色卡，请先复制到当前卡后再设置精确参考图。', 'DNA_ADOPTION_SCOPE');
+        const effective = draftEffectiveAssets(settingsState);
+        const selected = readVisibleDefaultOutfit(effective, name);
+        const picked = selected.ok && pickOutfitSprite(selected.entry, '平和', effective);
+        const fallbackSlots = target.library.characters?.[name] || {};
+        const spriteUrl = String(picked?.url || fallbackSlots['平和'] || fallbackSlots['默认']
+            || Object.values(fallbackSlots).find((v) => typeof v === 'string' && v.trim()) || '').trim();
+        if (!spriteUrl) {
+            pageAlert(dialogs, globalObj, `「${name}」还没有可用的立绘图片。`);
+            return rerenderSettings();
+        }
+        const dnaMap = target.library.characterDna && typeof target.library.characterDna === 'object' ? { ...target.library.characterDna } : {};
+        const previousUrl = normalizePreciseRef(dnaMap[name]?.preciseRef)?.url || '';
+        dnaMap[name] = editCharacterPreciseRef(dnaMap[name], { url: spriteUrl, enabled: true });
+        target.library.characterDna = dnaMap;
+        const persisted = persistSettingsDraft();
+        if (persisted.ok === false) return persisted;
+        if (previousUrl && previousUrl !== spriteUrl) await releaseAvatarImage(previousUrl, settingsState, options);
+        return rerenderSettings();
+    }
+
+    if (normalizedAction.startsWith('char-precise-ref-clear:')) {
+        const target = spriteAdoptionTarget(settingsState, decodeSeg(normalizedAction.slice('char-precise-ref-clear:'.length)));
+        const name = target.name;
+        if (!name || !target.library || target.borrowed) return rerenderSettings();
+        const dnaMap = target.library.characterDna && typeof target.library.characterDna === 'object' ? { ...target.library.characterDna } : {};
+        const previousUrl = normalizePreciseRef(dnaMap[name]?.preciseRef)?.url || '';
+        dnaMap[name] = editCharacterPreciseRef(dnaMap[name], null);
+        target.library.characterDna = dnaMap;
+        const persisted = persistSettingsDraft();
+        if (persisted.ok === false) return persisted;
+        if (previousUrl) await releaseAvatarImage(previousUrl, settingsState, options);
+        return rerenderSettings();
+    }
+
+    if (normalizedAction.startsWith('char-precise-ref-type:')) {
+        const rest = normalizedAction.slice('char-precise-ref-type:'.length);
+        const sep = rest.lastIndexOf(':');
+        if (sep < 0) return rerenderSettings();
+        const target = spriteAdoptionTarget(settingsState, decodeSeg(rest.slice(0, sep)));
+        const nextType = rest.slice(sep + 1);
+        if (!target.name || !target.library || target.borrowed || !PRECISE_REF_TYPES.includes(nextType)) return rerenderSettings();
+        const dnaMap = target.library.characterDna && typeof target.library.characterDna === 'object' ? { ...target.library.characterDna } : {};
+        dnaMap[target.name] = editCharacterPreciseRef(dnaMap[target.name], { type: nextType });
+        target.library.characterDna = dnaMap;
         const persisted = persistSettingsDraft();
         if (persisted.ok === false) return persisted;
         return rerenderSettings();

@@ -18,6 +18,7 @@ import { renderCharacterCreatureMenuItem, renderCharacterCreatureRows, renderCha
 import { resolveSpriteBaseScale } from './sprite-height.js';
 import { hasCharacterSpriteLayout } from './sprite-key-migration.js';
 import { isMatteUnlocked } from '../../media/matte-unlock.js';
+import { normalizePreciseRef, preciseRefModelFamily } from '../../scene/precise-ref.js';
 
 
 const encSeg = (value) => encodeURIComponent(String(value == null ? '' : value));
@@ -589,7 +590,12 @@ export function renderCharacterAssetList(characters, options = {}) {
                     nameColorHtml,
                     houseHtml,
                 ].join(''),
-                look: renderCharacterCreatureRows(charName, dna),
+                look: renderCharacterPreciseRefSection(charName, dna, {
+                    resolveUrl: options.resolveUrl,
+                    hasSprite,
+                    naiModel: options.naiModel,
+                    imageSourceMode: options.imageSourceMode,
+                }) + renderCharacterCreatureRows(charName, dna),
                 voice: voiceHtml,
             }, isOpen)
             : '';
@@ -777,16 +783,73 @@ function renderDnaViewFields(charName, dna, fields, isOpen) {
     return `${tabs}${[subject, negative].filter(Boolean).map((entry) => dnaField(charName, dna, entry, { wide: true })).join('')}`;
 }
 
+const PRECISE_REF_TYPE_LABELS = [
+    ['character', '角色'],
+    ['character&style', '角色+画风'],
+    ['style', '画风'],
+    ['outfit', '服装'],
+];
+
+function renderCharacterPreciseRefSection(charName, dna, options = {}) {
+    const ref = normalizePreciseRef(dna?.preciseRef);
+    const family = preciseRefModelFamily(options.naiModel);
+    const isV5 = family === 'v5';
+    const maxStrength = isV5 ? 5 : 1;
+    const isBuiltinNai = options.imageSourceMode === undefined || options.imageSourceMode === 'nai';
+    const shownUrl = ref?.url && typeof options.resolveUrl === 'function' ? options.resolveUrl(ref.url) : (ref?.url || '');
+    const statusText = ref?.enabled ? '已启用 · +5 Anlas/张' : '未启用';
+    const compatHint = !isBuiltinNai
+        ? '<div class="igs-pref-warn">当前生图来源不是内置 NAI，精确参考仅在内置 NAI（V4.5 / V5）生效。</div>'
+        : (!family ? '<div class="igs-pref-warn">当前 NAI 模型不支持精确参考，切换为 V4.5 或 V5 模型后即可生效。</div>' : '');
+    const modeChips = ref?.url ? PRECISE_REF_TYPE_LABELS
+        .filter(([val]) => val !== 'outfit' || isV5 || ref.type === 'outfit')
+        .map(([val, label]) => `<button type="button" class="igs-pref-chip${ref.type === val ? ' is-active' : ''}" aria-pressed="${ref.type === val}" data-action="char-precise-ref-type:${encSeg(charName)}:${val}">${esc(label)}</button>`)
+        .join('') : '';
+    const strengthVal = ref ? Math.min(maxStrength, Number(ref.strength ?? 1)) : 1;
+    const fidelityVal = ref ? Math.min(1, Math.max(0, Number(ref.fidelity ?? 1))) : 1;
+    const controls = ref?.url ? `<div class="igs-pref-body">`
+        + `<div class="igs-pref-preview-row">${shownUrl ? `<img class="igs-pref-thumb" src="${esc(shownUrl)}" alt="${esc(charName)} 参考图" loading="lazy">` : '<div class="igs-pref-thumb is-empty">加载中</div>'}`
+        + `<div class="igs-pref-controls">`
+        + `<label class="igs-pref-check"><input type="checkbox" data-precise-ref-char="${esc(charName)}" data-precise-ref-field="enabled"${ref.enabled ? ' checked' : ''}><span>启用精确参考（出图时每张额外消耗 5 Anlas）</span></label>`
+        + `<div class="igs-pref-scopes">`
+        + `<label class="igs-pref-check"><input type="checkbox" data-precise-ref-char="${esc(charName)}" data-precise-ref-field="forSprite"${ref.forSprite ? ' checked' : ''}><span>用于立绘 / 换装 / 差分</span></label>`
+        + `<label class="igs-pref-check" title="多人 CG 中每位开启该项的出场角色各占 1 张参考图"><input type="checkbox" data-precise-ref-char="${esc(charName)}" data-precise-ref-field="forCg"${ref.forCg ? ' checked' : ''}><span>用于剧情 CG</span></label>`
+        + `</div>`
+        + `<div class="igs-pref-chips" role="group" aria-label="参考模式">${modeChips}</div>`
+        + `</div></div>`
+        + `<div class="igs-pref-sliders">`
+        + `<label class="igs-pref-slider"><span>强度 <b class="igs-pref-val">${strengthVal.toFixed(2)}</b></span><input type="range" min="0" max="${maxStrength}" step="0.05" value="${strengthVal}" data-precise-ref-char="${esc(charName)}" data-precise-ref-field="strength"></label>`
+        + (!isV5 ? `<label class="igs-pref-slider"><span>保真度 <b class="igs-pref-val">${fidelityVal.toFixed(2)}</b></span><input type="range" min="0" max="1" step="0.05" value="${fidelityVal}" data-precise-ref-char="${esc(charName)}" data-precise-ref-field="fidelity"></label>` : '')
+        + `</div>`
+        + (isV5 && (ref.type === 'character' || ref.type === 'character&style')
+            ? `<label class="igs-pref-check"><input type="checkbox" data-precise-ref-char="${esc(charName)}" data-precise-ref-field="preferSameOutfit"${ref.preferSameOutfit ? ' checked' : ''}><span>偏好同款服装（V5 专属，换装立绘会自动关闭）</span></label>` : '')
+        + `</div>` : '';
+    return `<div class="igs-pref-box">`
+        + `<div class="igs-pref-head"><span class="igs-pref-title">NAI 精确参考（可选）</span><span class="igs-pref-badge${ref?.enabled ? ' is-on' : ''}">${esc(statusText)}</span></div>`
+        + `<div class="igs-pref-hint">不强制开启；启用后由内置 NAI（V4.5 / V5）按原图锁角色长相，官方每附带 1 张参考图额外消耗 5 Anlas。</div>`
+        + compatHint
+        + `<div class="igs-pref-actions">`
+        + `<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="char-precise-ref-pick:${encSeg(charName)}">${ref?.url ? '更换参考图' : '上传参考图'}</button>`
+        + (options.hasSprite ? `<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="char-precise-ref-from-sprite:${encSeg(charName)}">用当前立绘</button>` : '')
+        + (ref?.url ? `<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="char-precise-ref-clear:${encSeg(charName)}">清除参考图</button>` : '')
+        + `</div>${controls}</div>`;
+}
+
 function renderCharacterDnaFields(charName, dna, isOpen) {
     const fields = characterDnaEditFields(dna);
     const legacy = fields.some(([field]) => field === 'identity');
+    const filled = characterDnaFilled(dna);
+    const hasRef = Boolean(normalizePreciseRef(dna?.preciseRef)?.url);
     const rows = legacy || typeof isOpen !== 'function'
         ? fields.map((entry) => dnaField(charName, dna, entry)).join('')
         : fields.filter(([field]) => !field.startsWith('views.')).map((entry) => dnaField(charName, dna, entry)).join('')
             + renderDnaViewFields(charName, dna, fields, isOpen);
+    const aiBar = `<div class="igs-dna-ai-bar">`
+        + `<button type="button" class="igs-settings-action igs-settings-inline-action" data-action="char-write-dna:${encSeg(charName)}">${filled ? 'AI 补齐 / 重写 DNA' : '拜托 AI 写 DNA'}</button>`
+        + `<span class="igs-outfit-muted">${hasRef ? '已附精确参考图，可让备用模型看图提取外貌并自动入库' : '调用备用模型按人设 / 世界书生成三景别 DNA 并自动入库'}</span></div>`;
     const protocol = legacy ? `<div class="igs-dna-protocol"><span class="igs-outfit-muted">旧版外貌资料</span>`
         + `<button type="button" class="igs-review-link" data-action="char-upgrade-dna:${encSeg(charName)}">升级为分景别外貌</button></div>` : '';
-    return `${protocol}<div class="igs-dna-fields" data-dna-editor="${esc(charName)}">${rows}</div>`;
+    return `${aiBar}${protocol}<div class="igs-dna-fields" data-dna-editor="${esc(charName)}">${rows}</div>`;
 }
 
 // 「角色立绘」标题旁的 ＋：和场景页一样是个下拉，新增角色或只有 DNA 的角色。
@@ -812,8 +875,8 @@ function renderCharacterSetupPanel(charName, dna, { profile = '', look: lookExtr
         + `<div class="igs-char-setup-page">${body}</div></div>`;
 }
 
-export function renderCharacterDnaEditor(charName, dna) {
-    return `<details class="igs-dna-editor"><summary class="igs-dna-summary">外貌设定（DNA）${characterDnaFilled(dna) ? '' : '（未填写）'}</summary>${renderCharacterDnaFields(charName, dna)}</details>`;
+export function renderCharacterDnaEditor(charName, dna, options = {}) {
+    return `<details class="igs-dna-editor"><summary class="igs-dna-summary">外貌设定（DNA）${characterDnaFilled(dna) ? '' : '（未填写）'}</summary>${renderCharacterDnaFields(charName, dna, options.isOpen)}${renderCharacterPreciseRefSection(charName, dna, options)}</details>`;
 }
 
 // 历史审核候选可能混合人物、衣装和动作，只供查看，不写入人物或服装 DNA。
@@ -828,7 +891,7 @@ export function renderDnaCandidateBar(candidate) {
 }
 
 // 仅有 DNA、尚无立绘的角色：在这里直接生成默认立绘，生成后进入角色立绘列表。
-export function renderDnaOnlyCharacterList(characterDna, characters) {
+export function renderDnaOnlyCharacterList(characterDna, characters, options = {}) {
     const dnaMap = characterDna && typeof characterDna === 'object' && !Array.isArray(characterDna) ? characterDna : {};
     const chars = characters && typeof characters === 'object' && !Array.isArray(characters) ? characters : {};
     const pencil = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
@@ -839,10 +902,11 @@ export function renderDnaOnlyCharacterList(characterDna, characters) {
     if (!names.length) return '';
     const rows = names.map((name) => (
         `<div class="igs-scene-char-group igs-dna-only-char"><div class="igs-btn-mgr-row"><span class="igs-btn-mgr-label" style="font-weight:600">${esc(name)}</span>`
+        + `<button type="button" class="igs-settings-action" data-action="char-write-dna:${encSeg(name)}">${characterDnaFilled(dnaMap[name]) ? 'AI 补写 DNA' : 'AI 写 DNA'}</button>`
         + `<button type="button" class="igs-settings-action" data-action="char-generate-sprite:${encSeg(name)}">生成立绘</button>`
         + `<button type="button" class="igs-btn-mgr-icon" data-action="scene-rename-dna-char:${encSeg(name)}" title="重命名">${pencil}</button>`
         + `<button type="button" class="igs-btn-mgr-icon" data-action="scene-remove-dna-char:${encSeg(name)}" title="删除角色外貌">${trash}</button></div>`
-        + `${renderCharacterDnaEditor(name, dnaMap[name])}</div>`
+        + `${renderCharacterDnaEditor(name, dnaMap[name], options)}</div>`
     )).join('');
     return `<div class="igs-dna-only-list">${head}${rows}</div>`;
 }

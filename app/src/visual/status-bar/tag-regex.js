@@ -12,7 +12,7 @@ export const STATUS_BAR_FIND = String.raw`/(?:[\[［]igs-stat[:：][^\]］\n"'<>
 export function buildStatusBarReplace(style = 'floral') {
     const id = normalizeStatusBarStyle(style);
     const pack = STATUS_BAR_STYLES[id] || STATUS_BAR_STYLES.floral;
-    return '\n```html\n<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}'
+    return '\n\n```html\n<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}'
         + `${pack.css}</style></head><body><div data-w="1"><div id="igs-sb-root" class="igs-sb" data-sb-style="${id}" data-p="{{match}}"></div></div>`
         + `<script>${pack.scripts.join('\n;\n')}</script></body></html>\n\`\`\`\n`;
 }
@@ -48,12 +48,17 @@ export async function syncStatusBarRegex(on, host = globalThis, options = {}) {
         return { ok: false, reason: 'regex-read-failed' };
     }
     const style = options && options.style ? normalizeStatusBarStyle(options.style) : getStatusBarStyle(host);
-    const current = existing.find((item) => item && item.id === STATUS_BAR_REGEX_ID);
+    const existingIndex = existing.findIndex((item) => item && item.id === STATUS_BAR_REGEX_ID);
+    const current = existingIndex >= 0 ? existing[existingIndex] : null;
     const wanted = statusBarRegex(style);
     if (on ? current && JSON.stringify(current) === JSON.stringify(wanted) : !current) return { ok: true, changed: false, style };
     const others = existing.filter((item) => item && item.id !== STATUS_BAR_REGEX_ID);
+    let next;
+    if (!on) next = others;
+    else if (existingIndex >= 0) next = existing.map((item, idx) => (idx === existingIndex ? wanted : item)).filter((item, idx) => idx === existingIndex || (item && item.id !== STATUS_BAR_REGEX_ID));
+    else next = [...others, wanted];
     try {
-        await helper.replaceTavernRegexes(on ? [...others, wanted] : others, { scope: 'global' });
+        await helper.replaceTavernRegexes(next, { scope: 'global' });
     } catch {
         return { ok: false, reason: 'regex-write-failed' };
     }

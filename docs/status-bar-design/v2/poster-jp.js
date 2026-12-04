@@ -38,13 +38,14 @@
     });
   }
 
+  const AMP = String.fromCharCode(38);
   function esc(str) {
     return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+      .replace(/&/g, AMP + 'amp;')
+      .replace(/</g, AMP + 'lt;')
+      .replace(/>/g, AMP + 'gt;')
+      .replace(/"/g, AMP + 'quot;')
+      .replace(/'/g, AMP + '#39;');
   }
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
@@ -256,9 +257,9 @@
 
     const cgNav = covers.length > 1
       ? `<span class="pj-cg-nav">` +
-          `<button type="button" class="pj-cg-btn" data-pj-prev aria-label="上一张展图">&#8249;</button>` +
+          `<button type="button" class="pj-cg-btn" data-pj-prev aria-label="上一张展图">\u2039</button>` +
           `<span class="pj-cg-idx">${pad2(cgIdx + 1)} / ${pad2(covers.length)}</span>` +
-          `<button type="button" class="pj-cg-btn" data-pj-next aria-label="下一张展图">&#8250;</button>` +
+          `<button type="button" class="pj-cg-btn" data-pj-next aria-label="下一张展图">\u203a</button>` +
         `</span>`
       : `<span class="pj-cg-nav"><span class="pj-cg-idx">01 / 01</span></span>`;
 

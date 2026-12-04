@@ -44,6 +44,9 @@ function sanitize(wire) {
     const body = JSON.parse(JSON.stringify(wire));
     if (body.parameters && typeof body.parameters === 'object') {
         for (const key of ['image', 'mask']) if (key in body.parameters) body.parameters[key] = omitImage(body.parameters[key]);
+        if (Array.isArray(body.parameters.director_reference_images)) {
+            body.parameters.director_reference_images = body.parameters.director_reference_images.map(omitImage);
+        }
     }
     if ('image' in body) body.image = omitImage(body.image);
     delete body.apiKey;

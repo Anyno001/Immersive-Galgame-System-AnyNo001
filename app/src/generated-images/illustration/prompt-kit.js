@@ -117,8 +117,13 @@ export async function requestWithSoftRetry(llm, options, llmSettings) {
             signal: guarded.signal,
             global: llm.recoveryGlobal || globalThis,
             retryUnchanged: false,
-            shouldRecover: result => result?.reason !== 'llm-config-unset'
-                || typeof llm.readImageTaskState === 'function',
+            shouldRecover: result => {
+                if (Array.isArray(guarded.images) && guarded.images.length
+                    && (result?.reason === 'vision-requires-openai' || result?.diagnostic?.rejected
+                        || [400, 422].includes(result?.status))) return false;
+                return result?.reason !== 'llm-config-unset'
+                    || typeof llm.readImageTaskState === 'function';
+            },
             onRecover: event => guarded.onRecovery?.({ ...event,
                 ...(invalidOutput && { outputAttempt: invalidAttempts + 1, maxOutputAttempts: MAX_OUTPUT_ATTEMPTS,
                     message: invalidOutput.parsed?.reason === 'secondary-llm-empty-response'
@@ -175,7 +180,7 @@ export async function requestWithSoftRetry(llm, options, llmSettings) {
         ? llm.runImageTask(options, execute) : execute(options);
 }
 
-async function requestSoft(llm, { system, user, softSystem, softUser, parse, imagePrompt, signal, shouldStart, recoveryFeedback,
+async function requestSoft(llm, { system, user, softSystem, softUser, parse, imagePrompt, images, signal, shouldStart, recoveryFeedback,
     onInvalidOutput, preparedRequest, onPrepared, onRecovery, onDispatch, validateSettings }, llmSettings) {
     const stale = () => signal?.aborted || (typeof shouldStart === 'function' && !shouldStart());
     const cancelled = () => ({ ok: false, reason: 'request-stale', stopGeneration: true, error: '写词任务已取消或目标失效' });
@@ -188,6 +193,7 @@ async function requestSoft(llm, { system, user, softSystem, softUser, parse, ima
         { system, user }) : { ok: true, request: { system, user } };
     if (!prepared.ok) return prepared;
     if (!preparedRequest) onPrepared?.(prepared.request);
+    if (Array.isArray(images) && images.length) prepared.request.images = [...images];
     if (recoveryFeedback) {
         if (Array.isArray(prepared.request.messages)) prepared.request.messages = [
             ...prepared.request.messages, { role: 'user', content: recoveryFeedback }];

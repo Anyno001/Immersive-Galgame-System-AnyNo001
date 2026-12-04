@@ -3,6 +3,7 @@ import { clampPixelPair } from '../illustration/cg-pixel-cap.js';
 import { prefixFinalArtist } from '../final-caption.js';
 import { globalArtist } from '../prompt-artists.js';
 import { isNaiMediumModel, resolveNaiEffortSettings } from '../nai-effort.js';
+import { preciseRefModelFamily } from '../../scene/precise-ref.js';
 
 export const NAI_OFFICIAL_ENDPOINT = 'https://image.novelai.net/ai/generate-image';
 
@@ -97,6 +98,52 @@ function parseSize(size) {
     return clampPixelPair(w, h);
 }
 
+function buildNaiPreciseRefParameters(preciseRefs, model) {
+    const family = preciseRefModelFamily(model);
+    if (!family || !Array.isArray(preciseRefs) || !preciseRefs.length) return null;
+    const usable = preciseRefs.filter((row) => row && typeof row.base64 === 'string' && row.base64.trim() !== '');
+    if (!usable.length) return null;
+    const maxStrength = family === 'v5' ? 5 : 1;
+    const images = [];
+    const descriptions = [];
+    const infoExtracted = [];
+    const strengths = [];
+    const secondaryStrengths = [];
+    for (const row of usable.slice(0, 6)) {
+        const cleanB64 = String(row.base64).trim().replace(/^data:image\/[a-z0-9+.-]+;base64,/i, '');
+        if (!cleanB64) continue;
+        let refType = ['character', 'style', 'character&style', 'outfit'].includes(String(row.type || ''))
+            ? String(row.type) : 'character';
+        if (refType === 'outfit' && family !== 'v5') refType = 'character';
+        const captionMode = family === 'v5' && row.preferSameOutfit === true
+            && (refType === 'character' || refType === 'character&style')
+            ? `${refType}&outfit` : refType;
+        const rawStrength = Number(row.strength);
+        const strengthVal = Number.isFinite(rawStrength) ? Math.min(maxStrength, Math.max(0, rawStrength)) : 1;
+        const rawFidelity = Number(row.fidelity);
+        const fidelityVal = family === 'v5' ? 1
+            : (Number.isFinite(rawFidelity) ? Math.min(1, Math.max(0, rawFidelity)) : 1);
+        // NAI API 的 secondary_strength 与保真度反向：0 为最严格，1 为最宽松。
+        const secondaryVal = Number((1 - fidelityVal).toFixed(4));
+        images.push(cleanB64);
+        descriptions.push({
+            caption: { base_caption: captionMode, char_captions: [] },
+            legacy_uc: false,
+        });
+        infoExtracted.push(1);
+        strengths.push(strengthVal);
+        secondaryStrengths.push(secondaryVal);
+    }
+    if (!images.length) return null;
+    return {
+        director_reference_images: images,
+        director_reference_descriptions: descriptions,
+        director_reference_information_extracted: infoExtracted,
+        director_reference_strength_values: strengths,
+        director_reference_secondary_strength_values: secondaryStrengths,
+    };
+}
+
 export function buildNaiV4Request(slot, naiSettings = {}, random = Math.random) {
     const settings = resolveNaiEffortSettings({ ...NAI_DEFAULT_SETTINGS, ...naiSettings });
     const final = slot?.captionMode === 'final';
@@ -121,6 +168,7 @@ export function buildNaiV4Request(slot, naiSettings = {}, random = Math.random) 
     const { width, height } = parseSize(settings.size);
     const model = String(settings.model || NAI_DEFAULT_SETTINGS.model);
     const transparent = slot && slot.transparent === true && supportsNaiTransparentBackground(model);
+    const preciseRefParams = buildNaiPreciseRefParameters(slot?.preciseRefs, model);
     return {
         input: base,
         model,
@@ -142,6 +190,7 @@ export function buildNaiV4Request(slot, naiSettings = {}, random = Math.random) 
             ucPreset: final ? 4 : 0,
             tag_hint_uc_preset: !final,
             ...(transparent && { straight_alpha: true, tag_hint_transparent_background: !final }),
+            ...(preciseRefParams || {}),
             negative_prompt: negBase,
             use_coords: useCoords,
             v4_prompt: {

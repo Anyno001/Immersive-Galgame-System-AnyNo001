@@ -7,7 +7,7 @@ import { secondaryLlmBackendError, secondaryLlmHttpError, secondaryLlmText } fro
 export const DEFAULT_SECONDARY_LLM_RETRIES = 3;
 export const DEFAULT_SECONDARY_LLM_RETRY_DELAY_MS = 3000;
 const NON_RETRYABLE_STATUSES = new Set([400, 401, 402, 403, 404, 405, 422]);
-const NON_RETRYABLE_REASONS = new Set(['request-stale', 'invalid-llm-messages', 'ordered-messages-unsupported']);
+const NON_RETRYABLE_REASONS = new Set(['request-stale', 'invalid-llm-messages', 'ordered-messages-unsupported', 'vision-requires-openai']);
 
 export function isRetryableSecondaryLlmError(error) {
     if (!error) return false;
@@ -128,6 +128,11 @@ export function createSecondaryLlm(globalObject = globalThis, deps = {}) {
     }
 
     async function viaTavern(messages, shouldStop = () => false) {
+        if (messages.some((message) => Array.isArray(message?.content))) {
+            const error = new Error('酒馆内置连接暂不支持传图给备用模型，请改用独立 API 或使用纯文本写 DNA');
+            error.reason = 'vision-requires-openai';
+            throw error;
+        }
         const helper = getTavernHelper(globalObject);
         if (helper && typeof helper.generateRaw === 'function') {
             // should_silence：后台请求不显示停止按钮、不广播生成事件，避免被当成正文流式。
@@ -244,23 +249,30 @@ export function createSecondaryLlm(globalObject = globalThis, deps = {}) {
         return text.length > max ? `${text.slice(0, max)}…` : text;
     }
 
+    function messageText(content) {
+        if (typeof content === 'string') return content;
+        if (!Array.isArray(content)) return '';
+        return content.filter((part) => part && part.type === 'text' && typeof part.text === 'string').map((part) => part.text).join('\n');
+    }
+
     function describeRequest(req) {
+        const imageCount = Array.isArray(req?.images) ? req.images.length : 0;
         if (req && Array.isArray(req.messages)) {
             let chars = 0;
             let first = '';
             for (const item of req.messages) {
-                const text = String(item?.content ?? '');
+                const text = messageText(item?.content);
                 chars += text.length;
                 if (!first && text.trim()) first = text;
             }
-            const task = req.messages.length >= 2 && req.messages[1]?.role === 'system' && String(req.messages[1].content || '').trim()
-                ? req.messages[1].content
+            const task = req.messages.length >= 2 && req.messages[1]?.role === 'system' && messageText(req.messages[1].content).trim()
+                ? messageText(req.messages[1].content)
                 : first;
-            return { purpose: clip(task, 24), chars };
+            return { purpose: clip(task, 24), chars, imageCount };
         }
         const sys = String(req?.system ?? '');
         const usr = String(req?.user ?? '');
-        return { purpose: clip(sys || usr, 24), chars: sys.length + usr.length };
+        return { purpose: clip(sys || usr, 24), chars: sys.length + usr.length, imageCount };
     }
 
     async function request(req, llm = {}) {
@@ -268,9 +280,9 @@ export function createSecondaryLlm(globalObject = globalThis, deps = {}) {
         if (!log || typeof log.add !== 'function') return execute(req, llm);
         const startedAt = Date.now();
         const model = llm.source === 'openai' ? (String(llm.model || '').trim() || '未填模型') : '酒馆当前连接';
-        const { purpose, chars } = describeRequest(req);
+        const { purpose, chars, imageCount } = describeRequest(req);
         const head = `${model} · ${purpose || '未命名请求'}`;
-        const sizes = `发送${chars}字`;
+        const sizes = `发送${chars}字${imageCount ? ` · 附图${imageCount}张` : ''}`;
         try { log.add('info', `${head} · 已发出 · ${sizes}`); } catch { /* 日志不影响请求 */ }
         const traced = { ...llm, onRetry: (info) => {
             try { log.add('warn', `${head} · 第${info.attempt}/${info.maxRetries}次重试${info.status ? `（HTTP ${info.status}）` : ''}${info.reason ? ` ${info.reason}` : ''}`); } catch { /* 日志不影响请求 */ }

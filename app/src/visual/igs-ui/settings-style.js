@@ -348,6 +348,28 @@ details.igs-stats-person .igs-stats-hero-actions>.igs-settings-action:hover,.igs
 .igs-dna-editor{margin:6px 0;min-width:0}
 .igs-dna-summary{cursor:pointer;font-size:12px;color:var(--igs-settings-ink);opacity:.78;user-select:none}
 .igs-dna-protocol{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin:4px 0;font-size:12px}
+.igs-dna-ai-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;min-width:0}
+.igs-pref-box{margin-top:10px;padding:10px;border:1px solid var(--igs-settings-border);border-radius:var(--igs-settings-radius-control);background:var(--igs-settings-field);display:grid;gap:7px;min-width:0}
+.igs-pref-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.igs-pref-title{font-size:12px;font-weight:600;color:var(--igs-settings-ink)}
+.igs-pref-badge{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--igs-settings-border);color:var(--igs-settings-ink-2)}
+.igs-pref-badge.is-on{background:color-mix(in srgb,var(--igs-settings-accent) 18%,transparent);color:var(--igs-settings-accent)}
+.igs-pref-hint,.igs-pref-warn{font-size:11px;line-height:1.45;color:var(--igs-settings-ink-3)}
+.igs-pref-warn{color:var(--igs-settings-danger,#d9534f)}
+.igs-pref-actions{display:flex;flex-wrap:wrap;gap:6px}
+.igs-pref-body{display:grid;gap:8px;padding-top:4px;border-top:1px dashed var(--igs-settings-border)}
+.igs-pref-preview-row{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.igs-pref-thumb{width:56px;height:74px;border-radius:6px;object-fit:cover;flex-shrink:0;border:1px solid var(--igs-settings-border);background:var(--igs-settings-surface)}
+.igs-pref-thumb.is-empty{display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--igs-settings-ink-3)}
+.igs-pref-controls{flex:1;min-width:0;display:grid;gap:6px}
+.igs-pref-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--igs-settings-ink);cursor:pointer;line-height:1.35}
+.igs-pref-scopes{display:flex;flex-wrap:wrap;gap:10px}
+.igs-pref-chips{display:flex;flex-wrap:wrap;gap:5px}
+.igs-pref-chip{padding:3px 9px;font-size:11px;border-radius:999px;border:1px solid var(--igs-settings-border);background:var(--igs-settings-surface);color:var(--igs-settings-ink-2);cursor:pointer}
+.igs-pref-chip.is-active{border-color:var(--igs-settings-accent);background:color-mix(in srgb,var(--igs-settings-accent) 14%,transparent);color:var(--igs-settings-accent);font-weight:600}
+.igs-pref-sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.igs-pref-slider{display:grid;gap:3px;font-size:11px;color:var(--igs-settings-ink-2)}
+.igs-pref-slider input[type=range]{width:100%}
 .igs-dna-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px;min-width:0}
 .igs-dna-field{display:grid;gap:4px;min-width:0}
 .igs-dna-field.is-wide{grid-column:1/-1}

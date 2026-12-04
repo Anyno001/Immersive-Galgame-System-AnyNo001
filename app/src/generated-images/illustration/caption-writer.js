@@ -282,6 +282,7 @@ async function writeTemplateCaptions(llm, llmSettings, meta, taskState = null) {
             characterContextForEntry: meta.characterContextForEntry }) });
     const parsed = await requestWithSoftRetry(llm, { preparedRequest: prepared.request, reprepare, parse,
         validateSettings: describeLlmReady,
+        ...(Array.isArray(meta.images) && meta.images.length && { images: meta.images }),
         ...(meta.signal && { signal: meta.signal }), ...(meta.shouldStart && { shouldStart: meta.shouldStart }),
         ...(meta.onRecovery && { onRecovery: meta.onRecovery }) }, llmSettings);
     if (!parsed.ok) return parsed;

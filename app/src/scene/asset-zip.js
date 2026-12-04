@@ -13,6 +13,7 @@ function characterEntries(name, assets, out) {
     const dir = `角色/${cleanSeg(name)}`;
     for (const [mood, url] of Object.entries((assets.characters || {})[name] || {})) push(out, `${dir}/${cleanSeg(mood)}`, urlOf(url));
     push(out, `${dir}/头像`, urlOf((assets.statusAvatars || {})[name]));
+    push(out, `${dir}/精确参考`, urlOf((assets.characterDna || {})[name]?.preciseRef?.url));
     const outfits = (assets.characterOutfits || {})[name];
     for (const [outfit, entry] of Object.entries(outfits && typeof outfits === 'object' ? outfits : {})) {
         if (!entry || typeof entry !== 'object') continue;

@@ -3,13 +3,14 @@
   const S = window.IGSShell;
   const ROTATE_MS = 7000;
 
+  const AMP = String.fromCharCode(38);
   function esc(str) {
     return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+      .replace(/&/g, AMP + 'amp;')
+      .replace(/</g, AMP + 'lt;')
+      .replace(/>/g, AMP + 'gt;')
+      .replace(/"/g, AMP + 'quot;')
+      .replace(/'/g, AMP + '#39;');
   }
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
@@ -228,9 +229,9 @@
 
     const cgNav = covers.length > 1
       ? `<span class="pv-cg-nav">` +
-          `<button type="button" class="pv-cg-btn" data-pv-prev aria-label="上一张封面">&#8249;</button>` +
+          `<button type="button" class="pv-cg-btn" data-pv-prev aria-label="上一张封面">\u2039</button>` +
           `<span class="pv-cg-idx">${pad2(cgIdx + 1)} / ${pad2(covers.length)}</span>` +
-          `<button type="button" class="pv-cg-btn" data-pv-next aria-label="下一张封面">&#8250;</button>` +
+          `<button type="button" class="pv-cg-btn" data-pv-next aria-label="下一张封面">\u203a</button>` +
         `</span>`
       : `<span class="pv-cg-nav"><span class="pv-cg-idx">01 / 01</span></span>`;
 

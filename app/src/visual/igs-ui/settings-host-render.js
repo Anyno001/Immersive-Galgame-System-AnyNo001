@@ -716,8 +716,10 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 rawOf: (name, value) => (typeof value === 'string' ? value : (value && value.url) || ''),
                 thumbOf: (name, value) => resolveGenerated(typeof value === 'string' ? value : firstUrl([value && value.url].concat(Object.values((value && value.times) || {}).map((t) => (typeof t === 'string' ? t : t && t.url))))),
             });
+            const naiModelNow = String(imageApi.spriteModel || normalizeAutoIllustrationSettings(mergeLegacyNaiSettings(bridge.autoIllustration, imageApi)).nai.model || '');
             const charListOptions = {
                 imageSourceMode: bridge.imageApi?.mode || 'extension',
+                naiModel: naiModelNow,
                 live2dConfig: readLive2dConfig(storage, cardKey),
                 aliases: sceneAssets.characterAliases || {},
                 characterDna: sceneAssets.characterDna || {},
@@ -861,7 +863,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
         ${renderDnaCandidateBar(asyncState.dnaCandidate)}
         ${idx ? '' : renderMigrateEntry(asyncState.migrateRows)}
         ${idx ? '' : charsHtml()}
-        ${idx ? '' : renderDnaOnlyCharacterList(sceneAssets.characterDna || {}, sceneAssets.characters || {})}
+        ${idx ? '' : renderDnaOnlyCharacterList(sceneAssets.characterDna || {}, sceneAssets.characters || {}, { resolveUrl: resolveGenerated, naiModel: naiModelNow, imageSourceMode: charListOptions.imageSourceMode, isOpen: isOpenKey })}
       </div>`;
             const promptRuleDraft = typeof asyncState.promptRuleDraft === 'string'
                 ? asyncState.promptRuleDraft

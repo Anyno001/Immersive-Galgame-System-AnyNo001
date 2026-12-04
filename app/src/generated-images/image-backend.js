@@ -20,6 +20,7 @@ import { spriteSchemeOf, SCHEME_LIVELY } from './prompt-scheme.js';
 import { imageWritingContext } from './image-prompt-context.js';
 import { externalPromptDescription, externalCaptionFailure } from './external-prompt-reference.js';
 import { floorCharacterKeywords } from './illustration/marker-placer.js';
+import { selectCharacterPreciseRefs, supportsNaiPreciseReference } from '../scene/precise-ref.js';
 
 // 生图来源：nai = IGS 内置 NAI；dbgen = 数据库生图插件（window.NaiDbGen）；
 // extension = 智绘姬：剧情 CG、素材与物品图经智绘姬的出图事件生成，剧情 CG 优先用它写在楼层里的词；
@@ -275,7 +276,38 @@ function reportLong(report, title, text) {
     }
 }
 
-export function createImageBackend({ nai, getBridge, global: globalObject = globalThis, chatu8, llm, report, dbgenTimeouts, floorPromptWait, taskRuntime, onRetry, retryGate = sharedRateGate, retrySleep, retryRandom } = {}) {
+function extractPreciseRefCharacters(input, meta) {
+    if (Array.isArray(meta?.preciseRefCharacters) && meta.preciseRefCharacters.length) {
+        return meta.preciseRefCharacters;
+    }
+    const metaChars = meta?.characterMeta?.characters || input?.characterMeta?.characters;
+    if (Array.isArray(metaChars) && metaChars.length) {
+        return metaChars.map((c) => c && c.characterKey).filter(Boolean);
+    }
+    const bindings = meta?.promptRecipe?.bindings || input?.promptRecipe?.bindings;
+    if (Array.isArray(bindings) && bindings.length) {
+        return bindings.map((b) => b && b.characterKey).filter(Boolean);
+    }
+    const task = meta?.promptTask || input?.promptTask;
+    if (task && Array.isArray(task.characters) && task.characters.length) {
+        const slotId = meta?.slotId ?? input?.slotId;
+        const slot = slotId != null && Array.isArray(task.slots)
+            ? task.slots.find((s) => s && s.slotId === slotId) : null;
+        if (slot && Array.isArray(slot.tokens) && slot.tokens.length) {
+            return slot.tokens
+                .map((token) => task.characters.find((c) => c && c.token === token)?.characterKey)
+                .filter(Boolean);
+        }
+        return task.characters.map((c) => c && c.characterKey).filter(Boolean);
+    }
+    const context = meta?.characterContext || input?.characterContext;
+    if (Array.isArray(context) && context.length) {
+        return context.map((c) => c && c.characterKey).filter(Boolean);
+    }
+    return [];
+}
+
+export function createImageBackend({ nai, getBridge, getSceneAssets, readReferenceImage, global: globalObject = globalThis, chatu8, llm, report, dbgenTimeouts, floorPromptWait, taskRuntime, onRetry, retryGate = sharedRateGate, retrySleep, retryRandom } = {}) {
     const recoveryGlobal = taskRuntime?.recoveryGlobal || globalObject;
     const retryRun = (source, run, meta = {}, repair) => recoverOperation(() => withImageRetry(run, {
         signal: meta.signal, shouldStart: meta.shouldStart,
@@ -331,6 +363,47 @@ export function createImageBackend({ nai, getBridge, global: globalObject = glob
             }
             const imageKind = String(meta.imageKind || input?.imageKind || '').trim().toLowerCase();
             const promptKind = String(meta.promptKind || input?.promptKind || '').trim().toLowerCase();
+            if (method === 'generate' && !prepared?.preciseRefs?.length
+                && typeof readReferenceImage === 'function'
+                && supportsNaiPreciseReference(frozen.model)
+                && !['avatar', 'background', 'wardrobe'].includes(promptKind)
+                && !['background', 'item'].includes(imageKind)) {
+                const refKind = imageKind === 'cg' || ['cg', 'nsfwcg'].includes(promptKind) ? 'cg'
+                    : imageKind === 'sprite' || ['sprite', 'expression', 'creature'].includes(promptKind) ? 'sprite'
+                    : '';
+                if (refKind) {
+                    const assets = typeof getSceneAssets === 'function' ? getSceneAssets() : readBridge(undefined, meta).sceneAssets;
+                    const names = extractPreciseRefCharacters(input, meta);
+                    const isOutfitChange = meta.isOutfitChange === true || promptKind === 'outfit';
+                    const picked = selectCharacterPreciseRefs(assets, names, { kind: refKind, isOutfitChange });
+                    if (picked.length) {
+                        const loaded = [];
+                        for (const item of picked) {
+                            if (guarded.signal?.aborted) break;
+                            let dataUrl = null;
+                            try { dataUrl = await readReferenceImage(item.url, { signal: guarded.signal }); }
+                            catch { dataUrl = null; }
+                            if (typeof dataUrl === 'string' && dataUrl.trim()) {
+                                loaded.push({
+                                    characterKey: item.characterKey,
+                                    base64: dataUrl,
+                                    type: item.type,
+                                    strength: item.strength,
+                                    fidelity: item.fidelity,
+                                    preferSameOutfit: item.preferSameOutfit,
+                                });
+                            } else {
+                                report?.('warn', `角色「${item.characterKey}」精确参考图读取失败，已跳过该参考图`);
+                            }
+                        }
+                        if (loaded.length) {
+                            prepared = inheritImageTaskLease(prepared, { ...prepared, preciseRefs: loaded });
+                            const who = loaded.map((r) => r.characterKey).join('、');
+                            report?.('info', `NAI 精确参考（${who}，共 ${loaded.length} 张 · 预计额外消耗 ${loaded.length * 5} Anlas）`);
+                        }
+                    }
+                }
+            }
             const kindPriority = imageKind === 'sprite' || ['sprite', 'expression', 'avatar', 'creature', 'wardrobe'].includes(promptKind) ? 'sprite'
                 : imageKind === 'background' || promptKind === 'background' ? 'background'
                 : imageKind === 'cg' || ['cg', 'nsfwcg'].includes(promptKind) ? 'cg'

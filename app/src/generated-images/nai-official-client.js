@@ -173,7 +173,7 @@ export function createNaiOfficialClient(deps = {}) {
             captured = capturePrompt(wire, { endpointKind: inputSettings.endpoint && !isOfficialNaiEndpoint(inputSettings.endpoint) ? '中转' : '官网', transport });
         } catch { /* 捕获失败不影响出图。 */ }
         const timing = { queuedAt: Date.now(), params: director || `${body?.model || '?'} ${p.width}x${p.height} ${p.steps}步 采样${p.sampler}`
-            + `${p.straight_alpha ? ' 透明底' : ''} 角色段${p.v4_prompt?.caption?.char_captions?.length || 0}`
+            + `${p.straight_alpha ? ' 透明底' : ''}${p.director_reference_images?.length ? ` 精确参考${p.director_reference_images.length}张` : ''} 角色段${p.v4_prompt?.caption?.char_captions?.length || 0}`
             + ` ${inputSettings.endpoint && !isOfficialNaiEndpoint(inputSettings.endpoint) ? '中转' : '官网'}·${transport === 'st-proxy' ? '酒馆代理' : '直连'}`
             + `${wire !== body ? ` 并词正${wire.input.length}字/负${wire.parameters.negative_prompt?.length || 0}字` : ''}` };
         settings.timing = timing;
