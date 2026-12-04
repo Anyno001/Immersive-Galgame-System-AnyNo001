@@ -6324,6 +6324,7 @@ ${row.key}`;
             unlockTraitSlot: typeof options.unlockCombatTraitSlot === 'function' ? () => options.unlockCombatTraitSlot() : null,
             drawCard: typeof options.drawCombatCard === 'function' ? (opts) => options.drawCombatCard(opts) : null,
             upgradeCard: typeof options.upgradeCombatCard === 'function' ? (opts) => options.upgradeCombatCard(opts) : null,
+            forgetLearnedCard: typeof options.forgetCombatLearnedCard === 'function' ? (opts) => options.forgetCombatLearnedCard(opts) : null,
             flipCard: typeof options.flipCombatCard === 'function' ? (opts) => options.flipCombatCard(opts) : null,
             pickCard: typeof options.pickCombatCard === 'function' ? (opts) => options.pickCombatCard(opts) : null,
             inscribeRelic: typeof options.inscribeCombatRelic === 'function' ? (opts) => options.inscribeCombatRelic(opts) : null,

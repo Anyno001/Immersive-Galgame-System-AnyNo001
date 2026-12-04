@@ -779,6 +779,7 @@ export function bootstrapIGS(options = {}) {
         inscribeCombatRelic: (opts) => combatServices.inscribeRelic(opts),
         drawCombatCard: (opts) => combatServices.drawCard(opts),
         upgradeCombatCard: (opts) => combatServices.upgradeCard(opts),
+        forgetCombatLearnedCard: (opts) => combatServices.forgetLearnedCard(opts),
         flipCombatCard: (opts) => combatServices.flipCard(opts),
         pickCombatCard: (opts) => combatServices.pickCard(opts),
         setCombatGear: typeof combatServices.setGear === 'function' ? (name, gearId, equip, slotIndex) => combatServices.setGear(name, gearId, equip, null, slotIndex) : undefined,

@@ -371,7 +371,7 @@ export function defaultHeroSkill(archetype, characterId) {
 
 // 各职业原型优先选用的卡牌模板（复合效果优先，单一效果补位）。
 const ARCHETYPE_PREFERRED = Object.freeze({
-    warrior: ['bash', 'shatter', 'thunder', 'desperate', 'reap', 'inflame', 'brace', 'counter', 'rampage', 'momentum', 'whirl', 'fleeting'],
+    warrior: ['bash', 'shatter', 'thunder', 'desperate', 'reap', 'inflame', 'brace', 'counter', 'rampage', 'momentum', 'whirl', 'fleeting', 'scatter', 'flurry', 'twin', 'overdrive', 'heavy-blade', 'warpath', 'battlecry'],
     guardian: ['bash', 'guard', 'bulwark', 'counter', 'trip', 'cover', 'rally', 'bastion', 'plating', 'xguard', 'talisman', 'opener'],
     ranger: ['twin', 'scatter', 'quick', 'finisher', 'trip', 'footwork', 'prepare', 'rend', 'chain', 'encore', 'sift', 'glance', 'cull'],
     assassin: ['flurry', 'venom', 'venom-draw', 'execute', 'jab', 'toxin', 'finisher', 'agility', 'gut', 'scrap', 'reflex', 'sift', 'toss'],
@@ -384,7 +384,7 @@ const ARCHETYPE_PREFERRED = Object.freeze({
 // 卡牌模板的机制族（规则 v5 职业白名单）：每个模板恰好属于一个族，general 为通用族，所有职业可用。
 // ARCHETYPE_PREFERRED 仍只决定推荐顺序；各职业的推荐模板与默认人物技能都落在其允许的族内（加载时自检）。
 const TEMPLATE_FAMILY_TABLE = Object.freeze({
-    general: ['strike', 'twin', 'bash', 'cripple', 'rend', 'quick', 'guard', 'brace', 'prepare', 'jab', 'trip', 'opener', 'might', 'foresight', 'reserve', 'steadfast', 'trance',
+    general: ['strike', 'twin', 'flurry', 'bash', 'cripple', 'rend', 'quick', 'guard', 'brace', 'prepare', 'jab', 'trip', 'opener', 'might', 'foresight', 'reserve', 'steadfast', 'trance',
         'battlecry', 'stance', 'disarm', 'breach', 'wind-up', 'fervor', 'zenith', 'apex', 'ambush', 'lifeguard', 'siphon', 'spite',
         'reverb', 'resound', 'gambit', 'feint', 'quickdraw', 'flow', 'generator', 'hoard', 'overcharge', 'xdraw', 'xforge', 'interrupt', 'coup', 'brim', 'ashen', 'linger',
         'whetstone', 'carapace', 'trophy'],
@@ -404,7 +404,7 @@ const TEMPLATE_FAMILY_TABLE = Object.freeze({
     ward: ['cover', 'rally', 'aegis', 'rally-draw', 'talisman'],
     restore: ['mend', 'regrow', 'reap'],
     volley: ['finisher', 'footwork', 'glance', 'chain', 'sift', 'encore', 'cull'],
-    venom: ['flurry', 'venom', 'toxin', 'execute', 'venom-draw', 'flask', 'catalyst'],
+    venom: ['venom', 'toxin', 'execute', 'venom-draw', 'flask', 'catalyst'],
     shadow: ['agility', 'gut', 'scrap', 'reflex', 'toss', 'sap', 'rupture', 'envenom', 'miasma', 'toxic-burst', 'shiv', 'shiv-edge', 'shiv-fan', 'shiv-keep', 'shiv-first', 'sleight', 'palm-off', 'garrote', 'carrion', 'bladestorm',
         'shadow-step', 'nightmare', 'grand-finale', 'storm-of-steel', 'phantom-blades', 'calculated-gamble', 'wraith-form', 'strangle'],
     hex: ['expose', 'hex', 'wail'],

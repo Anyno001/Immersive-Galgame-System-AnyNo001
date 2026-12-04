@@ -1476,7 +1476,7 @@ export function createCombatServices(options = {}) {
         const entities = await withCharacterLore(profileEntities, readLore);
         if (!alive()) return { ok: false, reason: 'request-stale' };
         try { onStart?.(); } catch { /* */ }
-        const context = await withStoryContext({ protagonist: getUserName(), ...material.context }, readStoryContext, { names: [target, getUserName()], signal, persona: target !== getUserName() });
+        const context = await withStoryContext({ protagonist: getUserName(), ...material.context }, readStoryContext, { names: [target, getUserName()], signal, persona: true });
         if (!alive()) return { ok: false, reason: 'request-stale' };
         const generated = await generateWithRetry(entities, { request, llm: getLlm(), signal, shouldStart: alive, classes: state.classes, now: Date.now(), context, retryDelays, onRetry, maxRounds: generationMaxRounds });
         if (generated.reason === 'request-stale' || !alive()) return { ok: false, reason: 'request-stale' };
@@ -1487,14 +1487,19 @@ export function createCombatServices(options = {}) {
         if (deckRecIndex < 0) {
             return { ok: false, reason: generated.requestFailure ? 'combat-llm-request-failed' : 'combat-deck-generation-failed', requested: true, id: characterId };
         }
-        // 阶段 B：根据确定后的职业从卡牌模板池随机组合 20 张基础模板（按份数），发给 LLM 结合世界书与上下文命名后生成卡组。
+        // 阶段 B：根据确定后的职业从卡牌模板池按玩家生成方向与人设组合 20 张基础模板（按份数），发给 LLM 结合世界书与上下文命名后生成卡组。
         const deckRec = writes.profiles[deckRecIndex];
         const deckDef = deckRec?.definition;
         const resolvedCls = writes.profiles.find((p) => p.kind === 'class' && p.id === deckDef?.classRef)?.definition
             || state.classes.get(deckDef?.classRef)
             || null;
         if (deckDef && resolvedCls) {
-            const blueprint = planStarterTemplateDeck(resolvedCls.archetype, characterId, characterId);
+            const loreText = entities.map((e) => e?.input?.lore).filter(Boolean).join('\n');
+            const personaText = [context.userPersona, loreText].filter(Boolean).join('\n');
+            const blueprint = planStarterTemplateDeck(resolvedCls.archetype, characterId, characterId, {
+                generationHint: material.context?.generationHint || '',
+                personaText,
+            });
             if (blueprint) {
                 const namingEntities = await withCharacterLore([
                     starterDeckNamingEntity({ id: characterId, name: target, className: resolvedCls.className, archetype: resolvedCls.archetype, blueprint, role }),
@@ -1595,17 +1600,53 @@ export function createCombatServices(options = {}) {
         if (!material.ok) return material;
         const entities = await withCharacterLore(deckProfileEntities({ name: hero.name, id: hero.id, role: 'protagonist', classRef: hero.classRef, classes: state.classes }), readLore);
         if (!alive()) return { ok: false, reason: 'request-stale' };
-        const story = await withStoryContext({ protagonist: getUserName(), ...material.context }, readStoryContext, { names: [hero.name], signal });
+        const story = await withStoryContext({ protagonist: getUserName(), ...material.context }, readStoryContext, { names: [hero.name, getUserName()], signal, persona: true });
         if (!alive()) return { ok: false, reason: 'request-stale' };
-        const generated = await generateWithRetry(entities, { request, llm: getLlm(), signal, shouldStart: alive, classes: state.classes, now: Date.now(), context: story, retryDelays, maxRounds: generationMaxRounds });
-        if (generated.reason === 'request-stale' || !alive()) return { ok: false, reason: 'request-stale' };
-        if (generated.reason) return generationFailure(generated);
-        const profile = (generated.accepted || []).find((item) => item.profile?.id === hero.id)?.profile;
-        if (!profile?.personalPool || !profile.starterDeck) return { ok: false, reason: generated.requestFailure ? 'combat-llm-request-failed' : 'combat-deck-generation-failed' };
-        // 新牌池每张牌加后缀，避免和旧牌 id 冲突
         const suffix = `r${Date.now().toString(36)}`;
-        const idMap = new Map(profile.personalPool.map((card) => [card.id, `${card.id}-${suffix}`]));
-        const rebuilt = { personalPool: profile.personalPool.map((card) => ({ ...card, id: idMap.get(card.id) })), starterDeck: profile.starterDeck.map((id) => idMap.get(id) || id) };
+        const resolvedCls = state.classes.get(hero.classRef) || hero.classProfile || null;
+        const loreText = entities.map((e) => e?.input?.lore).filter(Boolean).join('\n');
+        const personaText = [story.userPersona, loreText].filter(Boolean).join('\n');
+        let rebuilt = null;
+        // 优先走模板组合 + 命名：用本次重生成独立种子、玩家填写的 generationHint 与用户人设挑出 8 种 20 张卡，
+        // 避免固定池按静态 hero.id 每次产出同一套固定牌而忽略玩家方向与人设。
+        if (resolvedCls) {
+            const blueprint = planStarterTemplateDeck(resolvedCls.archetype, `${hero.id}:${suffix}`, hero.id, {
+                generationHint: material.context?.generationHint || '',
+                personaText,
+            });
+            if (blueprint) {
+                const namingEntities = await withCharacterLore([
+                    starterDeckNamingEntity({ id: hero.id, name: hero.name, className: resolvedCls.className, archetype: resolvedCls.archetype, blueprint, role: 'protagonist' }),
+                ], readLore);
+                if (!alive()) return { ok: false, reason: 'request-stale' };
+                const named = await generateWithRetry(namingEntities, {
+                    request, llm: getLlm(), signal, shouldStart: alive, classes: state.classes, now: Date.now(), context: story, retryDelays, maxRounds: generationMaxRounds,
+                });
+                if (named.reason === 'request-stale' || !alive()) return { ok: false, reason: 'request-stale' };
+                const starterNamed = (named.accepted || []).find((item) => item.kind === 'starter-deck-naming')?.starterDeckNamed;
+                if (starterNamed) {
+                    const idMap = new Map(starterNamed.cards.map((card) => [card.id, `${card.id}-${suffix}`]));
+                    const candidate = {
+                        personalPool: starterNamed.cards.map((card) => ({ ...card, id: idMap.get(card.id) })),
+                        starterDeck: starterNamed.starterDeck.map((id) => idMap.get(id) || id),
+                    };
+                    const norm = normalizeProfile({ ...hero.profile, ...candidate });
+                    if (norm.ok && validateStarterDeck({ ...norm.value, classRef: resolvedCls.id }, resolvedCls).ok) {
+                        rebuilt = candidate;
+                    }
+                }
+            }
+        }
+        if (!rebuilt) {
+            const generated = await generateWithRetry(entities, { request, llm: getLlm(), signal, shouldStart: alive, classes: state.classes, now: Date.now(), context: story, retryDelays, maxRounds: generationMaxRounds });
+            if (generated.reason === 'request-stale' || !alive()) return { ok: false, reason: 'request-stale' };
+            if (generated.reason) return generationFailure(generated);
+            const profile = (generated.accepted || []).find((item) => item.profile?.id === hero.id)?.profile;
+            if (!profile?.personalPool || !profile.starterDeck) return { ok: false, reason: generated.requestFailure ? 'combat-llm-request-failed' : 'combat-deck-generation-failed' };
+            // 新牌池每张牌加后缀，避免和旧牌 id 冲突
+            const idMap = new Map(profile.personalPool.map((card) => [card.id, `${card.id}-${suffix}`]));
+            rebuilt = { personalPool: profile.personalPool.map((card) => ({ ...card, id: idMap.get(card.id) })), starterDeck: profile.starterDeck.map((id) => idMap.get(id) || id) };
+        }
         if (!alive()) return { ok: false, reason: 'request-stale' };
         const written = await ledgerImpl.rebuildDeck(hero.id, rebuilt, { signal, shouldStart: alive });
         if (!alive()) return { ok: false, reason: 'request-stale' };
@@ -1631,7 +1672,7 @@ export function createCombatServices(options = {}) {
         if (!llm.ok) return llmFailure(llm);
         const material = await materialContext.load({ name: hero.name, generationHint, materialSelection, materialChatId, signal });
         if (!material.ok) return material;
-        const story = await withStoryContext({ protagonist: getUserName(), ...material.context }, readStoryContext, { names: [hero.name], signal });
+        const story = await withStoryContext({ protagonist: getUserName(), ...material.context }, readStoryContext, { names: [hero.name, getUserName()], signal, persona: true });
         if (!alive()) return { ok: false, reason: 'request-stale' };
         const generated = await generateWithRetry([respecClassEntity({ id: hero.id, name: hero.name })], { request, llm: getLlm(), signal, shouldStart: alive, classes: state.classes, now: Date.now(), context: story, retryDelays, maxRounds: generationMaxRounds });
         if (generated.reason === 'request-stale' || !alive()) return { ok: false, reason: 'request-stale' };
@@ -1665,7 +1706,7 @@ export function createCombatServices(options = {}) {
         if (!llm.ok) return llmFailure(llm);
         const material = await materialContext.load({ name: hero.name, generationHint, materialSelection, materialChatId, signal });
         if (!material.ok) return material;
-        const story = await withStoryContext({ protagonist: getUserName(), ...material.context }, readStoryContext, { names: [hero.name], signal });
+        const story = await withStoryContext({ protagonist: getUserName(), ...material.context }, readStoryContext, { names: [hero.name, getUserName()], signal, persona: true });
         if (!alive()) return { ok: false, reason: 'request-stale' };
         const entity = classTierEntity({ character: hero, cls: hero.classProfile, tier, rarity: tierRule.rarity, tierName: hero.tierName, mark: Date.now().toString(36) });
         const generated = await generateWithRetry([entity], { request, llm: getLlm(), signal, shouldStart: alive, classes: state.classes, now: Date.now(), context: story, retryDelays, maxRounds: generationMaxRounds });
@@ -1713,7 +1754,7 @@ export function createCombatServices(options = {}) {
         const innate = [kept.includes('active') ? hero.profile?.heroSkill : null, kept.includes('passive') ? hero.profile?.personalPassive : null].filter(Boolean);
         const entities = await withCharacterLore([traitEntity({ character: hero, rarity, traitId, shape, link, relic, existing: [...innate, ...(hero.traits || [])] })], readLore);
         if (!alive()) return { ok: false, reason: 'request-stale' };
-        const story = await withStoryContext({ protagonist: getUserName() }, readStoryContext, { names: [hero.name], signal });
+        const story = await withStoryContext({ protagonist: getUserName() }, readStoryContext, { names: [hero.name, getUserName()], signal, persona: true });
         if (!alive()) return { ok: false, reason: 'request-stale' };
         const generated = await generateWithRetry(entities, { request, llm: getLlm(), signal, shouldStart: alive, classes: state.classes, now: Date.now(), context: story, retryDelays, maxRounds: generationMaxRounds });
         if (generated.reason === 'request-stale' || !alive()) return { ok: false, reason: 'request-stale' };
@@ -1785,7 +1826,7 @@ export function createCombatServices(options = {}) {
         if (!llm.ok) return llmFailure(llm);
         const entities = await withCharacterLore([drawCardEntity({ character: hero, plan })], readLore);
         if (!alive()) return { ok: false, reason: 'request-stale' };
-        const story = await withStoryContext({ protagonist: getUserName() }, readStoryContext, { names: [hero.name], signal });
+        const story = await withStoryContext({ protagonist: getUserName() }, readStoryContext, { names: [hero.name, getUserName()], signal, persona: true });
         if (!alive()) return { ok: false, reason: 'request-stale' };
         const generated = await generateWithRetry(entities, { request, llm: getLlm(), signal, shouldStart: alive, classes: state.classes, now: Date.now(), context: story, retryDelays, maxRounds: generationMaxRounds });
         if (generated.reason === 'request-stale' || !alive()) return { ok: false, reason: 'request-stale' };
@@ -1809,6 +1850,21 @@ export function createCombatServices(options = {}) {
         if (!row) return { ok: false, reason: 'combat-card-upgrade-invalid' };
         const written = await ledgerImpl.upgradeCard(hero.id, { level, copyId, cardId: row.cardId });
         return written?.ok === true ? { ok: true, id: hero.id, level, copyId }
+            : { ok: false, reason: written?.reason || 'combat-ledger-insert-failed' };
+    }
+
+    // 免费放弃一张剧情习得（source 为 learn|*）的卡牌副本，允许玩家拒绝剧情塞进来的不需要的牌。
+    async function forgetLearnedCard({ copyId } = {}) {
+        const context = await heroActionContext('forgetLearnedCard', 'forget', { needLlm: false });
+        if (!context.ok) return context;
+        const { ledgerImpl, hero } = context;
+        if ((hero.deck?.length || 0) <= COMBAT_RULES.deckMin) return { ok: false, reason: 'combat-forget-deck-min' };
+        const row = (hero.deckEntries || []).find((item) => item.copyId === copyId);
+        if (!row) return { ok: false, reason: 'combat-forget-copy-missing' };
+        if (hero.catalog?.get(row.cardId)?.rarity === 'signature') return { ok: false, reason: 'combat-forget-signature' };
+        if (row.storyLearned !== true) return { ok: false, reason: 'combat-forget-not-learned' };
+        const written = await ledgerImpl.forgetLearnedCard(hero.id, { copyId: row.copyId, cardId: row.cardId });
+        return written?.ok === true ? { ok: true, id: hero.id, copyId: row.copyId, cardId: row.cardId }
             : { ok: false, reason: written?.reason || 'combat-ledger-insert-failed' };
     }
 
@@ -2317,7 +2373,7 @@ export function createCombatServices(options = {}) {
     return {
         getSession, getLedger, ensureTables, statsTables, inventoryTables, syncRegex, resetChat, dispose, settings, inspectGenerationMaterials: materialContext.inspect, generateDeckProfile, regenerateDeck, respecClass, ascendClass,
         originStore, databaseReadiness, points, gamePointsRounds, mahjongPointsRounds, ensurePointsFloor, pointsSpendingGate, readSharedPoints, readOriginWallet, pointsSnapshot, withPointsLock,
-        drawTrait, pickTrait, unlockTraitSlot, inscribeRelic, drawCard, flipCard, pickCard, upgradeCard, refreshGrowth, getGrowth, onGrowthUpdated, retryGrowth, setAllyTier, lifeSource, refreshLife,
+        drawTrait, pickTrait, unlockTraitSlot, inscribeRelic, drawCard, flipCard, pickCard, upgradeCard, forgetLearnedCard, refreshGrowth, getGrowth, onGrowthUpdated, retryGrowth, setAllyTier, lifeSource, refreshLife,
         prepareProtagonist, getProtagonist, onProtagonistUpdated, autoPrepare, challengePromptQuota, intimateGate, intimatePrepared, combatSinceStart, challengeHistory, autoGrowth, checkReplayFor, checkPromptInput, partyPromptInput,
         getDiagnostics: () => diagnostics.map((item) => ({ ...item })), captureCombatInit, writeManualInit, buildCandidates, useInventoryItem, setGear,
         heroInventory, setHeroGear, sellHeroItem, takeoverInventory,
