@@ -87206,6 +87206,7 @@ const DEFAULT_IMAGE_API = Object.freeze({
     externalSpriteDna: false,
     worldInfoExclude: { books: [], entries: {} },
     cgModel: '',
+    nsfwCgModel: '',
     spriteModel: '',
     backgroundModel: '',
     itemModel: '',
@@ -87517,6 +87518,7 @@ const SETTINGS_PANEL_TAB_CONTRACT = Object.freeze({
             'bridge.imageApi.spriteMatteColor',
             'bridge.imageApi.externalSpriteDna',
             'bridge.imageApi.cgModel',
+            'bridge.imageApi.nsfwCgModel',
             'bridge.imageApi.spriteModel',
             'bridge.imageApi.backgroundModel',
             'bridge.imageApi.itemModel',
@@ -129188,16 +129190,16 @@ const KIND_MODEL_OPTIONS = Object.freeze([
 ]);
 
 // 输入框手填；右侧箭头展开内置列表与已拉取的模型，选中即写入输入框。
-function kindModelPicker(path, value, extraModels) {
+function kindModelPicker(path, value, extraModels, placeholder = '手填模型编号，留空跟随默认', emptyLabel = '跟随默认') {
     const current = String(value || '').trim();
     const known = new Set(KIND_MODEL_OPTIONS.map(([id]) => id));
     const pulled = (Array.isArray(extraModels) ? extraModels : []).map((id) => String(id || '').trim())
         .filter((id) => id && !known.has(id) && (known.add(id), true));
-    const options = [`<option value="" selected hidden></option>`, `<option value="">跟随默认</option>`].concat(
+    const options = [`<option value="" selected hidden></option>`, `<option value="">${esc(emptyLabel)}</option>`].concat(
         KIND_MODEL_OPTIONS.map(([id, label]) => `<option value="${esc(id)}">${esc(`${label}（${id}）`)}</option>`),
         pulled.map((id) => `<option value="${esc(id)}">${esc(id)}</option>`),
     ).join('');
-    return `<div class="igs-settings-model igs-settings-kind-model"><input data-path="${esc(path)}" value="${esc(current)}" placeholder="手填模型编号，留空跟随默认"><select data-model-sync="${esc(path)}" aria-label="读取模型列表" title="读取模型列表">${options}</select></div>`;
+    return `<div class="igs-settings-model igs-settings-kind-model"><input data-path="${esc(path)}" value="${esc(current)}" placeholder="${esc(placeholder)}"><select data-model-sync="${esc(path)}" aria-label="读取模型列表" title="读取模型列表">${options}</select></div>`;
 }
 
 // 文字样式 › 上传字体：已上传的字体列成一行一个，可删除；上传后出现在上面四个字体下拉的末尾。
@@ -138787,8 +138789,13 @@ function createImageBackend({ nai, getBridge, getSceneAssets, readReferenceImage
                     if (repairModel && held) {
                         held.model = latestNai.model;
                         const imageApi = imageTaskState(guarded)?.config?.imageApi;
-                        const key = `${meta.imageKind}Model`;
-                        if (imageApi && meta.imageKind) imageApi[key] = latestBridge.imageApi?.[key] || '';
+                        if (imageApi && meta.imageKind) {
+                            const key = `${meta.imageKind}Model`;
+                            imageApi[key] = latestBridge.imageApi?.[key] || '';
+                            if (meta.imageKind === 'cg') {
+                                imageApi.nsfwCgModel = latestBridge.imageApi?.nsfwCgModel || '';
+                            }
+                        }
                     }
                 }
                 return { changed };
@@ -138895,12 +138902,16 @@ function createImageBackend({ nai, getBridge, getSceneAssets, readReferenceImage
         return describe().mode === 'nai';
     }
 
-    // 生图 → 图像来源 → 分类型模型：剧情 CG / 立绘 / 背景 / 物品各自的模型，留空跟随默认。
+    // 生图 → 分类 → 分类型模型：剧情 CG / NSFW CG / 立绘 / 背景 / 物品各自的模型，留空跟随默认。
+    // NSFW CG 留空时先回落到剧情 CG 模型，再回落到全局默认。
     // 内置 NAI 改 settings.model，数据库生图经 params.model 传给插件；智绘姬 / 柏宝绘没有模型参数，仍用插件自己的。
     function kindModel(meta) {
         const kind = meta && meta.imageKind;
         if (kind !== 'cg' && kind !== 'sprite' && kind !== 'background' && kind !== 'item') return '';
         const imageApi = readBridge(undefined, meta).imageApi || {};
+        if (kind === 'cg' && promptKindOf(meta) === 'nsfwCg') {
+            return String(imageApi.nsfwCgModel || imageApi.cgModel || '').trim();
+        }
         return String(imageApi[`${kind}Model`] || '').trim();
     }
 
@@ -139211,8 +139222,11 @@ function createImageBackend({ nai, getBridge, getSceneAssets, readReferenceImage
     }
 
     function taskModel(meta, config) {
-        return Object.hasOwn(meta, 'model') ? meta.model
-            : config.imageApi?.[`${meta.imageKind}Model`] || config.autoIllustration.nai.model;
+        if (Object.hasOwn(meta, 'model')) return meta.model;
+        if (meta?.imageKind === 'cg' && promptKindOf(meta) === 'nsfwCg') {
+            return config.imageApi?.nsfwCgModel || config.imageApi?.cgModel || config.autoIllustration.nai.model;
+        }
+        return config.imageApi?.[`${meta.imageKind}Model`] || config.autoIllustration.nai.model;
     }
 
     function prependPrompt(head, tail) {
@@ -139309,9 +139323,10 @@ function createImageBackend({ nai, getBridge, getSceneAssets, readReferenceImage
         let settings = normalizeAutoIllustrationSettings(bridge.autoIllustration).nai;
         if (!String(settings.apiKey || '').trim()) return { delegate: true };
         if (!prompt) return { ok: false, reason: '没有可用于生图的提示词' };
-        const cgModel = kindModel({ imageKind: 'cg' });
+        const cgMeta = { ...request, imageKind: 'cg' };
+        const cgModel = kindModel(cgMeta);
         if (cgModel) settings = { ...settings, model: cgModel };
-        const result = await sendNai('generate', { scene: prompt }, settings, { ...request, imageKind: 'cg' });
+        const result = await sendNai('generate', { scene: prompt }, settings, cgMeta);
         if (result?.stopGeneration) return result;
         if (result?.ok) return { url: result.dataUrl, providerId: 'vn.provider.nai' };
         return { ok: false, reason: result?.reason || 'nai-generate-failed',
@@ -219208,7 +219223,7 @@ const PROFILE_PATHS = Object.freeze({
         'bridge.autoIllustration.nai.effort',
         'bridge.autoIllustration.nai.cloudQueue.enabled', 'bridge.autoIllustration.nai.cloudQueue.endpoint',
         'bridge.autoIllustration.nai.cloudQueue.timeoutMs',
-        'bridge.autoIllustration.nai.model', 'bridge.imageApi.mode', 'bridge.imageApi.cgModel', 'bridge.imageApi.spriteModel',
+        'bridge.autoIllustration.nai.model', 'bridge.imageApi.mode', 'bridge.imageApi.cgModel', 'bridge.imageApi.nsfwCgModel', 'bridge.imageApi.spriteModel',
         'bridge.imageApi.backgroundModel', 'bridge.imageApi.itemModel',
     ],
     llm: ['bridge.autoIllustration.llm.endpoint', 'bridge.autoIllustration.llm.apiKey', 'bridge.autoIllustration.llm.model',
@@ -219671,7 +219686,7 @@ const EXTRA_ENTRIES = Object.freeze([
     { id: 'camera-parallax', label: '鼠标视差', group: 'stage', open: ['perf-camera'], aliases: ['视差', '镜头'] },
     { id: 'camera-closeup', label: '情绪特写', group: 'stage', open: ['perf-camera'], aliases: ['特写', '放大', '镜头'] },
     { id: 'camera-impact', label: '情绪冲击推近', group: 'stage', open: ['perf-camera'], aliases: ['冲击', '推近', '镜头', '音效'] },
-    { id: 'kind-models', label: '按类型单独指定模型', aliases: ['模型', 'CG模型', '剧情CG', '立绘模型', '背景模型', '物品模型', '不同模型', '分类型模型'], page: 'kinds' },
+    { id: 'kind-models', label: '按类型单独指定模型', aliases: ['模型', 'CG模型', '剧情CG', 'NSFW CG模型', 'NSFW模型', '立绘模型', '背景模型', '物品模型', '不同模型', '分类型模型'], page: 'kinds' },
     { id: 'cg-viewport-anchor', label: '锚定当前宽高', aliases: ['锚定', '全屏尺寸', '长条', '画面比例', '锁定宽高'], page: 'kinds' },
     { id: 'nai-api-endpoint', label: 'NAI API 地址与中转', aliases: ['NAI地址', 'NAI中转', '自定义URL', '生图接口', 'NAI代理'], page: 'source', path: 'bridge.autoIllustration.nai.endpoint' },
     { id: 'dbgen-sprite-transparent', label: '立绘透明底', aliases: ['透明底', '透明背景', 'v4.5', '数据库生图', '白底', '白色背景'], page: 'source', path: 'bridge.imageApi.dbgenSpriteTransparent' },
@@ -221206,7 +221221,7 @@ function createSettingsRenderer({ normalizeUnifiedSettings, options, rerenderSet
             const medium = isNaiMediumModel(effectiveNai.model);
             const directMedium = isNaiMediumModel(auto.nai.model);
             const hasEffortModel = directMedium || [auto.nai.model, auto.consistencyModel,
-                ...['cgModel', 'spriteModel', 'backgroundModel', 'itemModel'].map(key => imageApi[key])].some(supportsNaiEffort);
+                ...['cgModel', 'nsfwCgModel', 'spriteModel', 'backgroundModel', 'itemModel'].map(key => imageApi[key])].some(supportsNaiEffort);
             // 只在画师串与分类模型不生效的来源下提示。
             const contentNotes = {
                 extension: '当前图像来源：智绘姬，不使用画师串与分类模型。',
@@ -221343,8 +221358,8 @@ function createSettingsRenderer({ normalizeUnifiedSettings, options, rerenderSet
                 return body ? `<div class="igs-source-filter-grid">${body}</div>` : '';
             };
             // 分类型模型只对内置 NAI 和数据库生图插件生效；智绘姬、柏宝绘用插件自己的模型，不显示。留空跟随「图像来源」的模型。
-            const kindModel = (kind, label) => (sourceMode === 'nai' || sourceMode === 'dbgen'
-                ? field(`bridge.imageApi.${kind}Model`, label, kindModelPicker(`bridge.imageApi.${kind}Model`, imageApi[`${kind}Model`], pulledImageModels)) : '');
+            const kindModel = (kind, label, placeholder, emptyLabel) => (sourceMode === 'nai' || sourceMode === 'dbgen'
+                ? field(`bridge.imageApi.${kind}Model`, label, kindModelPicker(`bridge.imageApi.${kind}Model`, imageApi[`${kind}Model`], pulledImageModels, placeholder, emptyLabel)) : '');
             imageFields.promptKindsPanel = renderPromptKindsPanel({
                 nai: auto.nai, sourceMode, checkbox, advancedOpen, artistLibraryState: asyncState.artistLibrary,
                 templateFields: {
@@ -221370,7 +221385,8 @@ function createSettingsRenderer({ normalizeUnifiedSettings, options, rerenderSet
                         + grid(imageFields.autoCgSizeField, kindModel('cg', '剧情 CG 模型'))
                         + `<div class="igs-settings-sub" data-image-feature="backfill"${hiddenAttr(!auto.interludeEnabled && !auto.nsfwEnabled)}>${imageFields.autoBackfillField}</div>`,
                     nsfw: imageFields.autoNsfwField
-                        + `<div class="igs-settings-sub" data-image-feature="nsfw"${imageFields.autoNsfwHidden}>${grid(imageFields.autoNsfwCountField)}</div>`,
+                        + `<div class="igs-settings-sub" data-image-feature="nsfw"${imageFields.autoNsfwHidden}>${grid(imageFields.autoNsfwCountField)}</div>`
+                        + grid(kindModel('nsfwCg', 'NSFW CG 模型', '手填模型编号，留空跟随剧情 CG / 默认', '跟随剧情 CG / 默认')),
                     inpaint: sourceMode === 'nai' || sourceMode === 'dbgen'
                         ? imageFields.directorEmotionField + grid(imageFields.consistencyStrengthField, imageFields.consistencyModelField) : '',
                 },
@@ -277988,7 +278004,7 @@ function imageTaskConfig(bridge = {}) {
     delete autoIllustration.nai.artistLibraryArchived;
     return { imageApi: {
         mode: normalizeImageSourceMode(api.mode),
-        ...Object.fromEntries(['cgModel', 'spriteModel', 'backgroundModel', 'itemModel']
+        ...Object.fromEntries(['cgModel', 'nsfwCgModel', 'spriteModel', 'backgroundModel', 'itemModel']
             .map(key => [key, String(api[key] || '').trim()])),
         dbgenSpriteTransparent: api.dbgenSpriteTransparent !== false,
         naiSpriteTransparent: api.naiSpriteTransparent !== false,

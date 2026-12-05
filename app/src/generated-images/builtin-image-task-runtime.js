@@ -14,7 +14,7 @@ export function imageTaskConfig(bridge = {}) {
     delete autoIllustration.nai.artistLibraryArchived;
     return { imageApi: {
         mode: normalizeImageSourceMode(api.mode),
-        ...Object.fromEntries(['cgModel', 'spriteModel', 'backgroundModel', 'itemModel']
+        ...Object.fromEntries(['cgModel', 'nsfwCgModel', 'spriteModel', 'backgroundModel', 'itemModel']
             .map(key => [key, String(api[key] || '').trim()])),
         dbgenSpriteTransparent: api.dbgenSpriteTransparent !== false,
         naiSpriteTransparent: api.naiSpriteTransparent !== false,

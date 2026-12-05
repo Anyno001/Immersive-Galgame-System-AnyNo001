@@ -448,7 +448,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             const medium = isNaiMediumModel(effectiveNai.model);
             const directMedium = isNaiMediumModel(auto.nai.model);
             const hasEffortModel = directMedium || [auto.nai.model, auto.consistencyModel,
-                ...['cgModel', 'spriteModel', 'backgroundModel', 'itemModel'].map(key => imageApi[key])].some(supportsNaiEffort);
+                ...['cgModel', 'nsfwCgModel', 'spriteModel', 'backgroundModel', 'itemModel'].map(key => imageApi[key])].some(supportsNaiEffort);
             // 只在画师串与分类模型不生效的来源下提示。
             const contentNotes = {
                 extension: '当前图像来源：智绘姬，不使用画师串与分类模型。',
@@ -585,8 +585,8 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 return body ? `<div class="igs-source-filter-grid">${body}</div>` : '';
             };
             // 分类型模型只对内置 NAI 和数据库生图插件生效；智绘姬、柏宝绘用插件自己的模型，不显示。留空跟随「图像来源」的模型。
-            const kindModel = (kind, label) => (sourceMode === 'nai' || sourceMode === 'dbgen'
-                ? field(`bridge.imageApi.${kind}Model`, label, kindModelPicker(`bridge.imageApi.${kind}Model`, imageApi[`${kind}Model`], pulledImageModels)) : '');
+            const kindModel = (kind, label, placeholder, emptyLabel) => (sourceMode === 'nai' || sourceMode === 'dbgen'
+                ? field(`bridge.imageApi.${kind}Model`, label, kindModelPicker(`bridge.imageApi.${kind}Model`, imageApi[`${kind}Model`], pulledImageModels, placeholder, emptyLabel)) : '');
             imageFields.promptKindsPanel = renderPromptKindsPanel({
                 nai: auto.nai, sourceMode, checkbox, advancedOpen, artistLibraryState: asyncState.artistLibrary,
                 templateFields: {
@@ -612,7 +612,8 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                         + grid(imageFields.autoCgSizeField, kindModel('cg', '剧情 CG 模型'))
                         + `<div class="igs-settings-sub" data-image-feature="backfill"${hiddenAttr(!auto.interludeEnabled && !auto.nsfwEnabled)}>${imageFields.autoBackfillField}</div>`,
                     nsfw: imageFields.autoNsfwField
-                        + `<div class="igs-settings-sub" data-image-feature="nsfw"${imageFields.autoNsfwHidden}>${grid(imageFields.autoNsfwCountField)}</div>`,
+                        + `<div class="igs-settings-sub" data-image-feature="nsfw"${imageFields.autoNsfwHidden}>${grid(imageFields.autoNsfwCountField)}</div>`
+                        + grid(kindModel('nsfwCg', 'NSFW CG 模型', '手填模型编号，留空跟随剧情 CG / 默认', '跟随剧情 CG / 默认')),
                     inpaint: sourceMode === 'nai' || sourceMode === 'dbgen'
                         ? imageFields.directorEmotionField + grid(imageFields.consistencyStrengthField, imageFields.consistencyModelField) : '',
                 },

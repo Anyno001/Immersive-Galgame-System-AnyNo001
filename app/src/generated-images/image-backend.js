@@ -442,8 +442,13 @@ export function createImageBackend({ nai, getBridge, getSceneAssets, readReferen
                     if (repairModel && held) {
                         held.model = latestNai.model;
                         const imageApi = imageTaskState(guarded)?.config?.imageApi;
-                        const key = `${meta.imageKind}Model`;
-                        if (imageApi && meta.imageKind) imageApi[key] = latestBridge.imageApi?.[key] || '';
+                        if (imageApi && meta.imageKind) {
+                            const key = `${meta.imageKind}Model`;
+                            imageApi[key] = latestBridge.imageApi?.[key] || '';
+                            if (meta.imageKind === 'cg') {
+                                imageApi.nsfwCgModel = latestBridge.imageApi?.nsfwCgModel || '';
+                            }
+                        }
                     }
                 }
                 return { changed };
@@ -550,12 +555,16 @@ export function createImageBackend({ nai, getBridge, getSceneAssets, readReferen
         return describe().mode === 'nai';
     }
 
-    // 生图 → 图像来源 → 分类型模型：剧情 CG / 立绘 / 背景 / 物品各自的模型，留空跟随默认。
+    // 生图 → 分类 → 分类型模型：剧情 CG / NSFW CG / 立绘 / 背景 / 物品各自的模型，留空跟随默认。
+    // NSFW CG 留空时先回落到剧情 CG 模型，再回落到全局默认。
     // 内置 NAI 改 settings.model，数据库生图经 params.model 传给插件；智绘姬 / 柏宝绘没有模型参数，仍用插件自己的。
     function kindModel(meta) {
         const kind = meta && meta.imageKind;
         if (kind !== 'cg' && kind !== 'sprite' && kind !== 'background' && kind !== 'item') return '';
         const imageApi = readBridge(undefined, meta).imageApi || {};
+        if (kind === 'cg' && promptKindOf(meta) === 'nsfwCg') {
+            return String(imageApi.nsfwCgModel || imageApi.cgModel || '').trim();
+        }
         return String(imageApi[`${kind}Model`] || '').trim();
     }
 
@@ -866,8 +875,11 @@ export function createImageBackend({ nai, getBridge, getSceneAssets, readReferen
     }
 
     function taskModel(meta, config) {
-        return Object.hasOwn(meta, 'model') ? meta.model
-            : config.imageApi?.[`${meta.imageKind}Model`] || config.autoIllustration.nai.model;
+        if (Object.hasOwn(meta, 'model')) return meta.model;
+        if (meta?.imageKind === 'cg' && promptKindOf(meta) === 'nsfwCg') {
+            return config.imageApi?.nsfwCgModel || config.imageApi?.cgModel || config.autoIllustration.nai.model;
+        }
+        return config.imageApi?.[`${meta.imageKind}Model`] || config.autoIllustration.nai.model;
     }
 
     function prependPrompt(head, tail) {
@@ -964,9 +976,10 @@ export function createImageBackend({ nai, getBridge, getSceneAssets, readReferen
         let settings = normalizeAutoIllustrationSettings(bridge.autoIllustration).nai;
         if (!String(settings.apiKey || '').trim()) return { delegate: true };
         if (!prompt) return { ok: false, reason: '没有可用于生图的提示词' };
-        const cgModel = kindModel({ imageKind: 'cg' });
+        const cgMeta = { ...request, imageKind: 'cg' };
+        const cgModel = kindModel(cgMeta);
         if (cgModel) settings = { ...settings, model: cgModel };
-        const result = await sendNai('generate', { scene: prompt }, settings, { ...request, imageKind: 'cg' });
+        const result = await sendNai('generate', { scene: prompt }, settings, cgMeta);
         if (result?.stopGeneration) return result;
         if (result?.ok) return { url: result.dataUrl, providerId: 'vn.provider.nai' };
         return { ok: false, reason: result?.reason || 'nai-generate-failed',

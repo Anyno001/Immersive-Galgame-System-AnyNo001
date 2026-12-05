@@ -267,16 +267,16 @@ const KIND_MODEL_OPTIONS = Object.freeze([
 ]);
 
 // 输入框手填；右侧箭头展开内置列表与已拉取的模型，选中即写入输入框。
-export function kindModelPicker(path, value, extraModels) {
+export function kindModelPicker(path, value, extraModels, placeholder = '手填模型编号，留空跟随默认', emptyLabel = '跟随默认') {
     const current = String(value || '').trim();
     const known = new Set(KIND_MODEL_OPTIONS.map(([id]) => id));
     const pulled = (Array.isArray(extraModels) ? extraModels : []).map((id) => String(id || '').trim())
         .filter((id) => id && !known.has(id) && (known.add(id), true));
-    const options = [`<option value="" selected hidden></option>`, `<option value="">跟随默认</option>`].concat(
+    const options = [`<option value="" selected hidden></option>`, `<option value="">${esc(emptyLabel)}</option>`].concat(
         KIND_MODEL_OPTIONS.map(([id, label]) => `<option value="${esc(id)}">${esc(`${label}（${id}）`)}</option>`),
         pulled.map((id) => `<option value="${esc(id)}">${esc(id)}</option>`),
     ).join('');
-    return `<div class="igs-settings-model igs-settings-kind-model"><input data-path="${esc(path)}" value="${esc(current)}" placeholder="手填模型编号，留空跟随默认"><select data-model-sync="${esc(path)}" aria-label="读取模型列表" title="读取模型列表">${options}</select></div>`;
+    return `<div class="igs-settings-model igs-settings-kind-model"><input data-path="${esc(path)}" value="${esc(current)}" placeholder="${esc(placeholder)}"><select data-model-sync="${esc(path)}" aria-label="读取模型列表" title="读取模型列表">${options}</select></div>`;
 }
 
 // 文字样式 › 上传字体：已上传的字体列成一行一个，可删除；上传后出现在上面四个字体下拉的末尾。
