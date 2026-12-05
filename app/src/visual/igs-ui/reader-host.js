@@ -102,7 +102,10 @@ import { DEFAULT_IMAGE_API, DIALOG_FONT_OPTIONS, DEFAULT_PINNED_TOOLBAR_BUTTONS,
 import { eventToShortcut, findShortcutAction, resolveShortcuts } from './reader-shortcuts.js';
 import { isDockReaderMode, isEmbeddedReaderMode } from '../../schemas/reader-mode.js';
 import { buildWaitStageModel, createWaitStageRuntime } from './wait-stage-runtime.js';
+import { normalizeWaitStageSettings } from './wait-stage.js';
 import { getWaitStageGamePack, subscribeWaitStageGamePack } from './wait-stage-games-api.js';
+import { createIndexedDbWaitCgStore } from '../../media/wait-cg-store.js';
+import { createWaitCgService } from '../../generated-images/illustration/wait-cg-service.js';
 import { onDlcSkinsChange } from './dlc-skin-registry.js';
 import { onDlcFxChange } from '../../scene/fx-registry.js';
 import { cloneData, esc, firstDefined, firstNonEmptyString, firstRenderableText, clampNumber, normalizeBoolean, normalizeFiniteIndex, normalizeFiniteNumber, normalizeNullableNumber, normalizeOpacity, toHex } from './reader-value-utils.js';
@@ -566,6 +569,115 @@ export function createIgsReaderHost(options = {}) {
     function releaseWaitStageImages() {
         waitStageLeases?.releaseAll();
     }
+    const activeStoryImages = new Set();
+    const waitCgService = options.waitCgService || createWaitCgService({
+        store: createIndexedDbWaitCgStore(options.global || globalThis),
+        getBackend: () => options.imageEditBackend || null,
+        getUnifiedSettings: () => resolveBridgeConfigSnapshot({ mode: state.activeReader?.mode }),
+        requestSecondaryText: options.requestSecondaryText,
+        isStoryBusy: () => activeStoryImages.size > 0,
+        random: options.random,
+    });
+    let waitCgToken = 0;
+    let lastWaitCgId = '';
+    let waitCgRecentLines = [];
+
+    function waitCgCardKey() {
+        const ctx = getSillyTavernContext(options.global || globalThis);
+        return resolveAssetScope(ctx).key || 'global';
+    }
+
+    function waitCgContextOf(current) {
+        const ctx = getSillyTavernContext(options.global || globalThis);
+        const snap = current && current.snapshot && current.snapshot.readerSettings;
+        const waitSettings = normalizeWaitStageSettings(snap && snap.waitStage);
+        const rawSceneAssets = (resolveBridgeConfigSnapshot({ mode: current && current.mode }).bridge || {}).sceneAssets || {};
+        const sceneAssets = (snap && snap._sceneAssets)
+            || sceneAssetsForContext(rawSceneAssets, ctx)
+            || {};
+        const presentNames = [];
+        const currentOutfits = {};
+        const directives = current && current.payload && Array.isArray(current.payload.sceneDirectives)
+            ? current.payload.sceneDirectives
+            : [];
+        for (let i = directives.length - 1; i >= 0; i -= 1) {
+            const item = directives[i];
+            const name = String((item && item.character) || '').trim();
+            if (name && !presentNames.includes(name)) presentNames.push(name);
+            const outfit = String((item && item.outfit) || '').trim();
+            if (name && outfit && !Object.prototype.hasOwnProperty.call(currentOutfits, name)) {
+                currentOutfits[name] = outfit;
+            }
+        }
+        return {
+            cardKey: waitCgCardKey(),
+            settings: waitSettings,
+            sceneAssets,
+            presentNames,
+            currentOutfits,
+            userName: String((ctx && ctx.name1) || '').trim(),
+            recentLines: waitCgRecentLines,
+        };
+    }
+
+    async function runWaitCgGeneration(current, { force = false } = {}) {
+        if (!current || !waitStage.isOpen() || waitStage.isPlaying()) return;
+        const token = waitCgToken;
+        const ctx = waitCgContextOf(current);
+        if (!ctx.settings.cgEnabled) return;
+        const rawSize = String((resolveBridgeConfigSnapshot({ mode: current && current.mode }).bridge?.autoIllustration?.assets?.waitCgSize) || '').trim();
+        const sizeMatch = rawSize.replace(/[×*X]/g, 'x').match(/^(\d{2,4})x(\d{2,4})$/);
+        const aspectRatio = sizeMatch ? `${sizeMatch[1]}/${sizeMatch[2]}` : '1216/832';
+        waitStage.setWaitCgState({ busy: true, aspectRatio });
+        const result = await waitCgService.generate({
+            cardKey: ctx.cardKey,
+            sceneAssets: ctx.sceneAssets,
+            presentNames: ctx.presentNames,
+            currentOutfits: ctx.currentOutfits,
+            userName: ctx.userName,
+            recentLines: ctx.recentLines,
+            castMode: ctx.settings.cgCastMode,
+            promptMode: ctx.settings.cgPromptMode,
+            maxCount: ctx.settings.cgMaxCount,
+            force,
+        });
+        if (token !== waitCgToken || state.activeReader !== current || !waitStage.isOpen()) return;
+        if (result && result.ok && result.record) {
+            const items = await waitCgService.list(ctx.cardKey);
+            if (token !== waitCgToken || state.activeReader !== current || !waitStage.isOpen()) return;
+            lastWaitCgId = result.record.id;
+            waitStage.setWaitCgState({ items, currentId: result.record.id, busy: false, isNew: true });
+        } else {
+            waitStage.setWaitCgState({ busy: false });
+        }
+    }
+
+    async function prepareWaitCgForWait(current, { allowGenerate = true } = {}) {
+        if (!current || !waitStage.isOpen() || waitStage.isPlaying()) return;
+        const ctx = waitCgContextOf(current);
+        if (!ctx.settings.cgEnabled) return;
+        const token = ++waitCgToken;
+        const items = await waitCgService.list(ctx.cardKey);
+        if (token !== waitCgToken || state.activeReader !== current || !waitStage.isOpen()) return;
+        if (items.length) {
+            const pool = items.length > 1 ? items.filter((item) => item.id !== lastWaitCgId) : items;
+            const pick = pool[Math.floor((options.random || Math.random)() * pool.length)] || items[0];
+            lastWaitCgId = pick.id;
+            waitStage.setWaitCgState({ items, currentId: pick.id, busy: false, isNew: false });
+        }
+        if (!allowGenerate) return;
+        const waitCount = waitCgService.bumpWaitCount(ctx.cardKey);
+        if (waitCgService.shouldGenerate({
+            frequency: ctx.settings.cgFrequency,
+            waitCount,
+            galleryCount: items.length,
+            maxCount: ctx.settings.cgMaxCount,
+            force: false,
+        })) {
+            void runWaitCgGeneration(current, { force: false });
+        }
+    }
+
     const waitStage = createWaitStageRuntime({
         gamePointsRounds: options.gamePointsRounds,
         mahjongPointsRounds: options.mahjongPointsRounds,
@@ -585,6 +697,28 @@ export function createIgsReaderHost(options = {}) {
         onClose: () => closeReader(),
         onSettings: () => openSettings({ mode: state.activeReader?.mode }),
         onDirectory: (root) => openTurnIndex(undefined, { host: root.parentNode, fromWait: !waitStage.isPlaying() }),
+        onCgRedraw: () => {
+            const current = state.activeReader;
+            if (current && waitStage.isOpen()) void runWaitCgGeneration(current, { force: true });
+        },
+        onCgToggleFavorite: async (item) => {
+            if (!item || !item.id) return;
+            await waitCgService.toggleFavorite(item.id, !item.favorite);
+            if (!waitStage.isOpen()) return;
+            const items = await waitCgService.list(waitCgCardKey());
+            if (waitStage.isOpen()) waitStage.setWaitCgState({ items, currentId: item.id });
+        },
+        onCgRemove: async (item) => {
+            if (!item || !item.id) return;
+            await waitCgService.remove(item.id);
+            if (!waitStage.isOpen()) return;
+            const items = await waitCgService.list(waitCgCardKey());
+            if (waitStage.isOpen()) waitStage.setWaitCgState({ items, currentId: items[0] ? items[0].id : '', isNew: false });
+        },
+        onCgAbort: () => {
+            waitCgToken += 1;
+            waitCgService.abortPending();
+        },
     });
     let pendingReplyMessage = null;
     const ttsFloorPreloader = createTtsFloorPreloader({
@@ -762,7 +896,13 @@ export function createIgsReaderHost(options = {}) {
         ? options.onIllustrationProgress((payload) => showIllustrationProgress(payload))
         : () => {};
     const offImageActivity = typeof options.onImageActivity === 'function'
-        ? options.onImageActivity((event) => generationStrip.activity(event))
+        ? options.onImageActivity((event) => {
+            if (event && event.id && event.kind !== 'waitCg') {
+                if (event.type === 'start') activeStoryImages.add(event.id);
+                else if (event.type === 'end') activeStoryImages.delete(event.id);
+            }
+            generationStrip.activity(event);
+        })
         : () => {};
 
     const ankeStore = createAnkeStore({
@@ -1849,6 +1989,7 @@ export function createIgsReaderHost(options = {}) {
             sceneAssets: current.snapshot && current.snapshot.readerSettings && current.snapshot.readerSettings._sceneAssets,
             spriteHeads: current.snapshot && current.snapshot.readerSettings && current.snapshot.readerSettings.spriteHeads,
         });
+        waitCgRecentLines = Array.isArray(model.replay) ? model.replay.slice(0, 4) : [];
         waitStage.update(model);
         return model;
     }
@@ -1888,6 +2029,7 @@ export function createIgsReaderHost(options = {}) {
         const settings = (current.snapshot && current.snapshot.readerSettings && current.snapshot.readerSettings.waitStage) || null;
         waitStage.open(host, { embedded, settings, model: null });
         void refreshWaitStageModel(current);
+        void prepareWaitCgForWait(current, { allowGenerate: true });
     }
 
     // 工具栏「小游戏」：不等回复也把这一层叫出来玩，再按一次或点「返回阅读」收起。
@@ -2986,6 +3128,9 @@ export function createIgsReaderHost(options = {}) {
         syncReaderMountForMode(state.activeReader, nextMode);
         state.activeReader.snapshot = snapshot;
         waitStage.syncSettings(readerSettings.waitStage);
+        if (waitStage.isOpen() && !waitStage.isPlaying() && readerSettings.waitStage && readerSettings.waitStage.cgEnabled) {
+            void prepareWaitCgForWait(state.activeReader, { allowGenerate: false });
+        }
         updateMountedReader(snapshot);
         readerStaleBehindSettings = false;
         return { ok: true };
@@ -4459,14 +4604,35 @@ ${row.key}`;
         Promise.resolve(album.capturePhoto({ ...photo, chatId })).catch(() => null);
     }
 
-    // CG 库面板：只展示 IGS 已出图的 CG；删除二次确认后走 clearIllustration，跳转只限当前聊天。
-    function openCgGallery() {
+    // CG 库面板：只展示 IGS 已出图的 CG，同时支持切换查看与管理本卡过场等待CG。
+    function openCgGallery(opts = {}) {
         const current = state.activeReader;
         const overlay = current && current.dom && current.dom.overlay;
         if (!overlay || !overlay.ownerDocument || !options.cgGallery) return { ok: false, reason: 'cg-gallery-unavailable' };
         ensureReaderFeatureStyle(overlay.ownerDocument, 'panels');
+        const cardKey = waitCgCardKey();
         const panel = createCgGalleryPanel(overlay.ownerDocument, {
             service: options.cgGallery,
+            initialTab: opts && opts.tab === 'waitCg' ? 'waitCg' : 'story',
+            waitCg: {
+                list: () => waitCgService.list(cardKey),
+                setFavorite: async (id, favorite) => {
+                    const res = await waitCgService.toggleFavorite(id, favorite);
+                    if (waitStage.isOpen()) {
+                        const items = await waitCgService.list(cardKey);
+                        if (waitStage.isOpen()) waitStage.setWaitCgState({ items });
+                    }
+                    return res;
+                },
+                remove: async (id) => {
+                    const res = await waitCgService.remove(id);
+                    if (waitStage.isOpen()) {
+                        const items = await waitCgService.list(cardKey);
+                        if (waitStage.isOpen()) waitStage.setWaitCgState({ items });
+                    }
+                    return res;
+                },
+            },
             storage: (options.global || globalThis).localStorage,
             getChatId: () => (typeof options.getCurrentChatId === 'function' ? options.getCurrentChatId() : ''),
             confirm: (message) => pageModal.confirm(message),

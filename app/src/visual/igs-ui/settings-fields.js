@@ -266,6 +266,21 @@ const KIND_MODEL_OPTIONS = Object.freeze([
     ['nai-diffusion-4-full-inpainting', 'NAI Diffusion V4 Full Inpainting'],
 ]);
 
+const WAIT_CG_SIZE_OPTIONS = Object.freeze([
+    ['1216x832', '横图 · 1216×832（默认）'],
+    ['832x1216', '竖图 · 832×1216'],
+    ['1024x1024', '方图 · 1024×1024'],
+]);
+
+// 输入框手填；右侧箭头展开横图/竖图/方图常用尺寸，选中即写入输入框。
+export function sizePresetPicker(path, value, presets = WAIT_CG_SIZE_OPTIONS, placeholder = '手填尺寸或右侧选择，留空默认 1216x832') {
+    const current = String(value || '').trim();
+    const options = ['<option value="" selected hidden></option>'].concat(
+        (Array.isArray(presets) ? presets : []).map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`),
+    ).join('');
+    return `<div class="igs-settings-model igs-settings-kind-model"><input data-path="${esc(path)}" value="${esc(current)}" placeholder="${esc(placeholder)}"><select data-model-sync="${esc(path)}" aria-label="选择常用尺寸" title="选择常用尺寸">${options}</select></div>`;
+}
+
 // 输入框手填；右侧箭头展开内置列表与已拉取的模型，选中即写入输入框。
 export function kindModelPicker(path, value, extraModels) {
     const current = String(value || '').trim();
