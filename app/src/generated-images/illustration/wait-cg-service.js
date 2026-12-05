@@ -12,6 +12,7 @@ import {
 import { readVisibleDefaultOutfit } from '../../scene/character-appearance.js';
 import { normalizeAutoIllustrationSettings } from './auto-illustration-settings.js';
 import { normalizeWaitCgCardKey } from '../../media/wait-cg-store.js';
+import { secondaryLlmText } from '../../host/secondary-llm-result.js';
 import { WAIT_CG_SCENES, pickWaitCgScene } from './wait-cg-scenes.js';
 
 export { WAIT_CG_SCENES, pickWaitCgScene };
@@ -264,13 +265,19 @@ export function buildWaitCgPromptSpec({ worldview = 'modern', cast = [], sceneTa
 }
 
 function sanitizeLlmSceneTags(raw) {
-    const text = String(raw || '')
-        .replace(/```[\s\S]*?```/g, (m) => m.replace(/```[^\n]*\n?|```/g, ''))
-        .replace(/[\r\n]+/g, ', ')
+    const stripped = secondaryLlmText(typeof raw === 'string' ? raw : (raw && (raw.text || raw.content || raw.value || '')))
+        .replace(/```[\s\S]*?```/g, (m) => m.replace(/```[^\n]*\n?|```/g, ''));
+    const lines = stripped
+        .split(/\r?\n/)
+        .map((line) => line.replace(/^\s*(?:tags?|scene(?:\s+tags?)?|prompt)\s*[:：]\s*/i, '').trim())
+        .filter((line) => line && !CJK_RE.test(line));
+    const text = lines
+        .join(', ')
+        .replace(/,\s*,+/g, ', ')
         .replace(/^["'`\s]+|["'`\s]+$/g, '')
         .trim();
     if (!text || text.length < 8 || CJK_RE.test(text) || PLACEHOLDER_RE.test(text)) return '';
-    return text.slice(0, 260);
+    return text.slice(0, 600);
 }
 
 export function createWaitCgService(deps = {}) {
@@ -303,15 +310,20 @@ export function createWaitCgService(deps = {}) {
         }
     }
 
-    async function composeSceneTags({ worldview, cast, recentLines, promptMode, llmSettings }) {
+    async function composeSceneTags({ worldview, cast, recentLines, promptMode, llmSettings, signal }) {
         const castCount = Array.isArray(cast) ? cast.length : 0;
         const fallback = pickWaitCgScene(worldview, { castCount, recentIds: recentSceneIds, random });
         recentSceneIds.push(fallback.id);
         if (recentSceneIds.length > 10) recentSceneIds.shift();
         if (promptMode !== 'llm' || !requestSecondaryText) return fallback.tags;
-        const hasKey = Boolean(String((llmSettings && llmSettings.apiKey) || '').trim());
-        const hasUrl = Boolean(String((llmSettings && llmSettings.endpoint) || '').trim());
-        if (!hasKey && !hasUrl) return fallback.tags;
+        const llmSource = llmSettings && llmSettings.source === 'openai' ? 'openai' : 'tavern';
+        if (llmSource === 'openai') {
+            const hasKey = Boolean(String((llmSettings && llmSettings.apiKey) || '').trim());
+            const hasUrl = Boolean(String((llmSettings && llmSettings.endpoint) || '').trim());
+            if (!hasKey && !hasUrl) return fallback.tags;
+        }
+        const llmTimeoutMs = Math.max(30000, Math.min(Number(llmSettings && llmSettings.timeoutMs) || 45000, 90000));
+        let timer = null;
         try {
             const worldLabel = WORLDVIEW_LABELS[worldview] || '日常';
             const castNames = cast.map((c) => c.name).filter(Boolean).join('、') || '角色';
@@ -321,17 +333,26 @@ export function createWaitCgService(deps = {}) {
                 .filter(Boolean)
                 .join('\n');
             const interactionHint = castCount >= 2 ? 'a sweet cozy two-character interaction' : 'a cute solo relaxing moment';
-            const system = 'You write a single short English Danbooru-style scene tag line for a cute, wholesome, lighthearted, SFW intermission omake illustration. Keep wording completely gender-neutral and orientation-neutral, and do not specify or change characters clothing or outfits. No character appearance descriptions, no markdown, no Chinese, no violent or sexual content. Output one comma-separated English tag line only (12-30 words).';
+            const system = 'You write an English Danbooru-style scene tag line for a cute, wholesome, lighthearted, SFW intermission omake illustration. Keep wording completely gender-neutral and orientation-neutral, and do not specify or change characters clothing or outfits. No character appearance descriptions, no markdown, no Chinese, no violent or sexual content. Output one comma-separated English tag line only (20-60 words).';
             const user = `Worldview: ${worldLabel}\nMode: ${interactionHint}\nCharacters: ${castNames}\nRecent dialogue context:\n${snippet || '(casual break)'}\nWrite one cute cozy slice-of-life intermission scene tag line fitting this worldview.`;
+            const reqOptions = {
+                ...(llmSettings || {}),
+                timeoutMs: llmTimeoutMs,
+                ...(signal && { signal }),
+            };
             const reply = await Promise.race([
-                requestSecondaryText({ system, user }, llmSettings),
-                new Promise((resolve) => setTimeout(() => resolve(null), 6500)),
+                requestSecondaryText({ system, user }, reqOptions),
+                new Promise((resolve) => {
+                    timer = setTimeout(() => resolve(null), llmTimeoutMs);
+                    if (timer && typeof timer.unref === 'function') timer.unref();
+                }),
             ]);
-            const text = typeof reply === 'string' ? reply : (reply && (reply.text || reply.content || reply.value || ''));
-            const cleaned = sanitizeLlmSceneTags(text);
+            const cleaned = sanitizeLlmSceneTags(reply);
             return cleaned || fallback.tags;
         } catch (_) {
             return fallback.tags;
+        } finally {
+            if (timer != null) clearTimeout(timer);
         }
     }
 
@@ -383,6 +404,7 @@ export function createWaitCgService(deps = {}) {
             recentLines: context.recentLines || [],
             promptMode: context.promptMode || 'builtin',
             llmSettings: auto.llm,
+            signal,
         });
         if (signal.aborted) return { ok: false, reason: 'aborted' };
         const spec = buildWaitCgPromptSpec({ worldview, cast, sceneTags, size: context.size || auto.assets.waitCgSize });

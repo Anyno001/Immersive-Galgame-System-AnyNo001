@@ -589,9 +589,11 @@ export function createIgsReaderHost(options = {}) {
 
     function waitCgContextOf(current) {
         const ctx = getSillyTavernContext(options.global || globalThis);
+        const liveUnified = resolveBridgeConfigSnapshot({ mode: current && current.mode }) || {};
         const snap = current && current.snapshot && current.snapshot.readerSettings;
-        const waitSettings = normalizeWaitStageSettings(snap && snap.waitStage);
-        const rawSceneAssets = (resolveBridgeConfigSnapshot({ mode: current && current.mode }).bridge || {}).sceneAssets || {};
+        const liveWait = liveUnified.readerSettings && liveUnified.readerSettings.waitStage;
+        const waitSettings = normalizeWaitStageSettings(liveWait || (snap && snap.waitStage));
+        const rawSceneAssets = (liveUnified.bridge || {}).sceneAssets || {};
         const sceneAssets = (snap && snap._sceneAssets)
             || sceneAssetsForContext(rawSceneAssets, ctx)
             || {};

@@ -272,14 +272,67 @@ test('过场生图服务礼让正文生图、传递 waitCg 分区并在备用模
     busy = false;
 });
 
+test('备用模型现编支持酒馆当前API、剥离think思考块、过滤中文说明并放宽字数与超时', async () => {
+    const store = createMemoryWaitCgStore();
+    const calls = [];
+    const llmCalls = [];
+    const longTags = 'sunlit rooftop terrace at golden hour, warm breeze drifting through potted plants, two characters leaning close over a wooden railing, sharing chilled citrus soda and homemade snacks, gentle candid smiles, sparkling lens flare, pastel clouds stretching across the evening sky, soft painterly anime background, rich cozy atmosphere, cinematic shallow depth of field, heartwarming slice of life omake';
+    const service = createWaitCgService({
+        store,
+        requestSecondaryText: async (req, opts) => {
+            llmCalls.push({ req, opts });
+            return `<think>这里先想一个现代甜日常画面，用中文思考一下。</think>\n下面是一行英文场景标签：\nScene tags: ${longTags}`;
+        },
+        getUnifiedSettings: () => ({
+            bridge: {
+                autoIllustration: {
+                    // 酒馆当前 API（无 apiKey、无 endpoint）
+                    llm: { source: 'tavern', apiKey: '', endpoint: '', timeoutMs: 60000 },
+                    assets: { waitCgSize: '1216x832' },
+                },
+            },
+        }),
+        imageBackend: {
+            describe: () => ({ mode: 'nai', ready: { ok: true } }),
+            async generate(slot, naiSettings, meta) {
+                calls.push({ slot, naiSettings, meta });
+                return { ok: true, dataUrl: 'data:image/png;base64,BBB' };
+            },
+        },
+        random: () => 0,
+    });
+
+    const result = await service.generate({
+        cardKey: 'card:LLM',
+        sceneAssets: { worldview: 'modern' },
+        promptMode: 'llm',
+        force: true,
+    });
+    assert.equal(result.ok, true);
+    assert.equal(llmCalls.length, 1);
+    assert.ok(llmCalls[0].req.system.includes('20-60 words'));
+    assert.equal(llmCalls[0].opts.timeoutMs, 60000);
+    assert.ok(llmCalls[0].opts.signal, 'should pass abort signal to secondary LLM');
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0].slot.scene.includes('heartwarming slice of life omake'), 'should keep full long scene tags (>260 chars)');
+    assert.equal(calls[0].slot.scene.includes('中文'), false);
+});
+
 test('等待舞台卡片自适应、纯看图、新图停留与旧图自动进楼逻辑正确', () => {
     const { document } = createMiniDom();
     const host = document.createElement('div');
     document.body.appendChild(host);
     let aborted = 0;
 
+    const randSeq = [0.9, 0.0];
+    let randStep = 0;
     const runtime = createWaitStageRuntime({
         doc: document,
+        random: () => {
+            const val = randSeq[randStep % randSeq.length];
+            randStep += 1;
+            return val;
+        },
         timers: { setTimeout: () => 1, clearTimeout() {} },
         onCgRedraw: () => {},
         onCgToggleFavorite: () => {},
@@ -296,6 +349,7 @@ test('等待舞台卡片自适应、纯看图、新图停留与旧图自动进�
         items: [
             { id: 'c1', dataUrl: 'data:image/png;base64,111', favorite: false },
             { id: 'c2', dataUrl: 'data:image/png;base64,222', favorite: true },
+            { id: 'c3', dataUrl: 'data:image/png;base64,333', favorite: false },
         ],
         currentId: 'c1',
         busy: false,
@@ -305,6 +359,13 @@ test('等待舞台卡片自适应、纯看图、新图停留与旧图自动进�
     assert.equal(root.querySelector('.igs-ws-cg-card').classList.contains('is-empty'), false);
     assert.equal(root.querySelector('[data-igs-waitcg-switch]').textContent, '换一张');
     assert.equal(root.querySelector('[data-igs-waitcg-redraw]').textContent, '再画一张');
+
+    // 点击「换一张」从除当前图外的候选中随机挑选（random=0.9 跳过 c2 直接抽中 c3；再点 random=0.0 抽中 c1）
+    const cardImg = root.querySelector('.igs-ws-cg-card').children.find((node) => String(node.tagName || '').toLowerCase() === 'img');
+    root.querySelector('[data-igs-waitcg-switch]').click();
+    assert.equal(cardImg.getAttribute('src'), 'data:image/png;base64,333');
+    root.querySelector('[data-igs-waitcg-switch]').click();
+    assert.equal(cardImg.getAttribute('src'), 'data:image/png;base64,111');
 
     // 纯看图切换
     root.querySelector('[data-igs-waitstage-pure]').click();

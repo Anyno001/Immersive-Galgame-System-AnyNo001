@@ -373,8 +373,10 @@ export function createWaitStageRuntime(options = {}) {
 
     function switchWaitCg() {
         if (cgItems.length < 2) return;
-        const currentIndex = cgItems.findIndex((item) => item && item.id === cgCurrentId);
-        const nextItem = cgItems[(currentIndex + 1 + cgItems.length) % cgItems.length];
+        const candidates = cgItems.filter((item) => item && item.id && item.id !== cgCurrentId);
+        if (!candidates.length) return;
+        const pickIndex = Math.min(candidates.length - 1, Math.max(0, Math.floor(random() * candidates.length)));
+        const nextItem = candidates[pickIndex];
         if (!nextItem) return;
         cgCurrentId = nextItem.id;
         renderWaitCg();
