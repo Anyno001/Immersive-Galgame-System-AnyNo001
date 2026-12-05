@@ -596,18 +596,25 @@ export function createIgsReaderHost(options = {}) {
             || sceneAssetsForContext(rawSceneAssets, ctx)
             || {};
         const presentNames = [];
+        const currentOutfits = {};
         const directives = current && current.payload && Array.isArray(current.payload.sceneDirectives)
             ? current.payload.sceneDirectives
             : [];
         for (let i = directives.length - 1; i >= 0; i -= 1) {
-            const name = String((directives[i] && directives[i].character) || '').trim();
+            const item = directives[i];
+            const name = String((item && item.character) || '').trim();
             if (name && !presentNames.includes(name)) presentNames.push(name);
+            const outfit = String((item && item.outfit) || '').trim();
+            if (name && outfit && !Object.prototype.hasOwnProperty.call(currentOutfits, name)) {
+                currentOutfits[name] = outfit;
+            }
         }
         return {
             cardKey: waitCgCardKey(),
             settings: waitSettings,
             sceneAssets,
             presentNames,
+            currentOutfits,
             userName: String((ctx && ctx.name1) || '').trim(),
             recentLines: waitCgRecentLines,
         };
@@ -626,6 +633,7 @@ export function createIgsReaderHost(options = {}) {
             cardKey: ctx.cardKey,
             sceneAssets: ctx.sceneAssets,
             presentNames: ctx.presentNames,
+            currentOutfits: ctx.currentOutfits,
             userName: ctx.userName,
             recentLines: ctx.recentLines,
             castMode: ctx.settings.cgCastMode,

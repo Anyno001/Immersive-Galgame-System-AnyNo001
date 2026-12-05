@@ -150,14 +150,40 @@ test('选角优先 user + 当前在场角色，且按世界观抽番外场景并
             林小雨: { version: 2, views: { half_body: { subject: '1girl, black hair, ponytail', negative: '' } } },
             路人甲: { version: 2, views: { half_body: { subject: '1boy, brown hair', negative: '' } } },
         },
+        characterOutfits: {
+            祥子: { 校服: { moods: {} }, 便服: { moods: {} }, 裸体: { wardrobe: '裸体', moods: {} } },
+            林小雨: { 常服: { moods: {} } },
+        },
+        characterDefaultOutfits: {
+            祥子: { version: 1, outfitName: '校服' },
+            林小雨: { version: 1, outfitName: '常服' },
+        },
+        wardrobe: {
+            校服: { prompt: 'navy blazer, white collared shirt, plaid ribbon' },
+            便服: { prompt: 'cream knit cardigan, casual jeans' },
+            常服: { prompt: 'pastel hoodie, denim shorts' },
+        },
     };
     const cast = pickWaitCgCast({
         sceneAssets,
         presentNames: ['林小雨'],
+        currentOutfits: { 祥子: '便服' },
         castMode: 'pair',
         random: () => 0,
     });
     assert.deepEqual(cast.map((c) => c.name), ['祥子', '林小雨']);
+    assert.equal(cast[0].outfit, 'cream knit cardigan, casual jeans');
+    assert.equal(cast[1].outfit, 'pastel hoodie, denim shorts');
+
+    // 本楼穿裸体时自动跳过，回退到角色默认正常服装
+    const safeCast = pickWaitCgCast({
+        sceneAssets,
+        presentNames: ['林小雨'],
+        currentOutfits: { 祥子: '裸体' },
+        castMode: 'auto',
+        random: () => 0.9,
+    });
+    assert.equal(safeCast[0].outfit, 'navy blazer, white collared shirt, plaid ribbon');
 
     // auto 模式抽单人时（random >= 0.65）仍优先「设为 User 立绘」的主角角色
     const autoSolo = pickWaitCgCast({
@@ -173,20 +199,24 @@ test('选角优先 user + 当前在场角色，且按世界观抽番外场景并
     const ancientPair = pickWaitCgScene('ancient', { castCount: 2, random: () => 0 });
     assert.equal(ancientPair.mode, 'pair');
 
-    // 校验全量词库规模与性别/性向中性约束
+    // 校验全量词库规模、性别/性向中性与零服装词约束
     assert.ok(WAIT_CG_SCENES.modern.length >= 30);
     const forbiddenGenderRe = /\b(1girl|1boy|2girls|2boys|girl|girls|boy|boys|man|men|woman|women|male|female|yuri|yaoi|hetero|lesbian|gay|skirt|dress|handsome)\b/i;
+    const forbiddenOutfitRe = /\b(cloak|hat|jacket|sleeve|scarf|shirt|coat|uniform|kimono|robe|hanfu|suit|apron|hoodie|sweater|dress|skirt)\b/i;
     for (const [world, list] of Object.entries(WAIT_CG_SCENES)) {
         assert.ok(list.length >= 20, `${world} 词库应至少 20 条`);
         assert.ok(list.some((item) => item.mode === 'solo'), `${world} 缺少单人词条`);
         assert.ok(list.some((item) => item.mode === 'pair'), `${world} 缺少双人词条`);
         for (const item of list) {
             assert.equal(forbiddenGenderRe.test(item.tags), false, `${item.id} 不应含性别或性向限定词: ${item.tags}`);
+            assert.equal(forbiddenOutfitRe.test(item.tags), false, `${item.id} 不应含服装穿戴词: ${item.tags}`);
         }
     }
 
     const spec = buildWaitCgPromptSpec({ worldview: 'ancient', cast, sceneTags: ancientPair.tags });
     assert.equal(spec.slot.chars.length, 2);
+    assert.ok(spec.slot.chars[0].tags.includes('cream knit cardigan, casual jeans'));
+    assert.ok(spec.slot.chars[1].tags.includes('pastel hoodie, denim shorts'));
     assert.ok(spec.slot.sceneUc.includes('nsfw'));
 
     assert.equal(shouldGenerateWaitCg({ frequency: 2, waitCount: 1, galleryCount: 0, maxCount: 12 }), true);

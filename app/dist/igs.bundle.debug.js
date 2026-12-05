@@ -115340,18 +115340,25 @@ function createIgsReaderHost(options = {}) {
             || sceneAssetsForContext(rawSceneAssets, ctx)
             || {};
         const presentNames = [];
+        const currentOutfits = {};
         const directives = current && current.payload && Array.isArray(current.payload.sceneDirectives)
             ? current.payload.sceneDirectives
             : [];
         for (let i = directives.length - 1; i >= 0; i -= 1) {
-            const name = String((directives[i] && directives[i].character) || '').trim();
+            const item = directives[i];
+            const name = String((item && item.character) || '').trim();
             if (name && !presentNames.includes(name)) presentNames.push(name);
+            const outfit = String((item && item.outfit) || '').trim();
+            if (name && outfit && !Object.prototype.hasOwnProperty.call(currentOutfits, name)) {
+                currentOutfits[name] = outfit;
+            }
         }
         return {
             cardKey: waitCgCardKey(),
             settings: waitSettings,
             sceneAssets,
             presentNames,
+            currentOutfits,
             userName: String((ctx && ctx.name1) || '').trim(),
             recentLines: waitCgRecentLines,
         };
@@ -115370,6 +115377,7 @@ function createIgsReaderHost(options = {}) {
             cardKey: ctx.cardKey,
             sceneAssets: ctx.sceneAssets,
             presentNames: ctx.presentNames,
+            currentOutfits: ctx.currentOutfits,
             userName: ctx.userName,
             recentLines: ctx.recentLines,
             castMode: ctx.settings.cgCastMode,
@@ -246706,6 +246714,8 @@ __igsRegister("src/generated-images/illustration/wait-cg-service.js", function(m
 // 正文生图（立绘/背景/剧情CG/物品）优先：有正文生图进行时自动让路；支持内置词库与备用模型现编双模式。
 const { resolveWorldview } = require("src/scene/worldview.js");
 const { normalizeCharacterDna, readCharacterDnaView, hasLegacyCharacterIdentity } = require("src/scene/character-dna.js");
+const { OUTFIT_RESET, isBuiltinNudeOutfit, outfitsOfCharacter, resolveWardrobePrompt, visibleOutfitsOf } = require("src/scene/character-outfits.js");
+const { readVisibleDefaultOutfit } = require("src/scene/character-appearance.js");
 const { normalizeAutoIllustrationSettings } = require("src/generated-images/illustration/auto-illustration-settings.js");
 const { normalizeWaitCgCardKey } = require("src/media/wait-cg-store.js");
 const { WAIT_CG_SCENES, pickWaitCgScene } = require("src/generated-images/illustration/wait-cg-scenes.js");
@@ -246792,17 +246802,65 @@ function pickRandom(list, random) {
     if (!list.length) return null;
     return list[Math.floor(random() * list.length)];
 }
-function pickWaitCgCast({ sceneAssets, presentNames = [], userName = '', castMode = 'auto', random = Math.random } = {}) {
+
+function isNudeEntry(outfitName, entry) {
+    return isBuiltinNudeOutfit(outfitName) || isBuiltinNudeOutfit(entry && entry.wardrobe);
+}
+
+function readOutfitPromptText(sceneAssets, entry, outfitName) {
+    if (!entry || isNudeEntry(outfitName, entry)) return '';
+    const resolved = resolveWardrobePrompt(sceneAssets && sceneAssets.wardrobe, entry, outfitName);
+    if (!resolved) return '';
+    return cleanSubject(resolved.prompt || resolved.promptHalfBody || '');
+}
+
+// 解析角色当前服装的英文生图提示词：
+// 1. 当前楼层（或近期楼层）角色正在穿的服装（排除裸体）
+// 2. 角色当前可见默认服装（排除裸体）
+// 3. 角色衣柜中第一套带有效英文提示词的可见非裸体服装
+// 4. 兜底读取角色 DNA 中的 defaultAppearance（且避免与外貌主语重复）
+function resolveCharacterCurrentOutfitPrompt(sceneAssets, characterName, currentOutfits = {}, dna = null, subject = '') {
+    const assets = sceneAssets && typeof sceneAssets === 'object' ? sceneAssets : {};
+    const name = String(characterName || '').trim();
+    if (!name) return '';
+    const { key, outfits } = outfitsOfCharacter(assets.characterOutfits, assets.characterAliases, name);
+    const charKey = key || name;
+    const visible = visibleOutfitsOf(assets, charKey, outfits);
+    const outfitMap = currentOutfits && typeof currentOutfits === 'object' ? currentOutfits : {};
+    const currentName = String(outfitMap[name] || outfitMap[charKey] || '').trim();
+    if (currentName && currentName !== OUTFIT_RESET && Object.prototype.hasOwnProperty.call(visible, currentName)) {
+        const text = readOutfitPromptText(assets, visible[currentName], currentName);
+        if (text) return text;
+    }
+    const def = readVisibleDefaultOutfit(assets, charKey);
+    if (def && def.ok && def.entry) {
+        const text = readOutfitPromptText(assets, def.entry, def.outfitName);
+        if (text) return text;
+    }
+    for (const [outfitName, entry] of Object.entries(visible)) {
+        const text = readOutfitPromptText(assets, entry, outfitName);
+        if (text) return text;
+    }
+    const dnaFallback = cleanSubject(dna && dna.defaultAppearance);
+    if (dnaFallback && (!subject || !subject.includes(dnaFallback))) return dnaFallback;
+    return '';
+}
+function pickWaitCgCast({ sceneAssets, presentNames = [], currentOutfits = {}, userName = '', castMode = 'auto', random = Math.random } = {}) {
     const dnaMap = sceneAssets && sceneAssets.characterDna && typeof sceneAssets.characterDna === 'object'
         ? sceneAssets.characterDna
         : {};
     const aliases = sceneAssets && sceneAssets.characterAliases;
-    const user = resolveUserCandidate(dnaMap, sceneAssets, userName);
+    const attachOutfit = (actor) => {
+        if (!actor) return null;
+        const outfit = resolveCharacterCurrentOutfitPrompt(sceneAssets, actor.name, currentOutfits, dnaMap[actor.name], actor.subject);
+        return { ...actor, outfit };
+    };
+    const user = attachOutfit(resolveUserCandidate(dnaMap, sceneAssets, userName));
     const allChars = [];
     for (const [name, dna] of Object.entries(dnaMap)) {
         if (user && name === user.name) continue;
         const visual = readCharacterVisual(dna);
-        if (visual) allChars.push({ name, isUser: false, ...visual });
+        if (visual) allChars.push(attachOutfit({ name, isUser: false, ...visual }));
     }
     const presentSet = new Set(
         (Array.isArray(presentNames) ? presentNames : [])
@@ -246868,7 +246926,7 @@ function buildWaitCgPromptSpec({ worldview = 'modern', cast = [], sceneTags = ''
     const chars = actors.map((actor, index) => {
         const x = actors.length >= 2 ? (index === 0 ? 0.34 : 0.66) : 0.5;
         return {
-            tags: [actor.subject, 'happy relaxed expression, cute casual pose'].filter(Boolean).join(', '),
+            tags: [actor.subject, actor.outfit, 'happy relaxed expression, cute casual pose'].filter(Boolean).join(', '),
             uc: [SAFE_NEGATIVE_ANCHOR, actor.negative].filter(Boolean).join(', '),
             x,
             y: 0.54,
@@ -246963,7 +247021,7 @@ function createWaitCgService(deps = {}) {
                 .filter(Boolean)
                 .join('\n');
             const interactionHint = castCount >= 2 ? 'a sweet cozy two-character interaction' : 'a cute solo relaxing moment';
-            const system = 'You write a single short English Danbooru-style scene tag line for a cute, wholesome, lighthearted, SFW intermission omake illustration. Keep wording completely gender-neutral and orientation-neutral. No character appearance descriptions, no markdown, no Chinese, no violent or sexual content. Output one comma-separated English tag line only (12-30 words).';
+            const system = 'You write a single short English Danbooru-style scene tag line for a cute, wholesome, lighthearted, SFW intermission omake illustration. Keep wording completely gender-neutral and orientation-neutral, and do not specify or change characters clothing or outfits. No character appearance descriptions, no markdown, no Chinese, no violent or sexual content. Output one comma-separated English tag line only (12-30 words).';
             const user = `Worldview: ${worldLabel}\nMode: ${interactionHint}\nCharacters: ${castNames}\nRecent dialogue context:\n${snippet || '(casual break)'}\nWrite one cute cozy slice-of-life intermission scene tag line fitting this worldview.`;
             const reply = await Promise.race([
                 requestSecondaryText({ system, user }, llmSettings),
@@ -247014,6 +247072,7 @@ function createWaitCgService(deps = {}) {
         const cast = pickWaitCgCast({
             sceneAssets,
             presentNames: context.presentNames || [],
+            currentOutfits: context.currentOutfits || {},
             userName: context.userName || '',
             castMode: context.castMode || 'auto',
             random,
@@ -247084,6 +247143,7 @@ function createWaitCgService(deps = {}) {
     };
 }
 
+__igsDefine(exports, "resolveCharacterCurrentOutfitPrompt", () => resolveCharacterCurrentOutfitPrompt);
 __igsDefine(exports, "pickWaitCgCast", () => pickWaitCgCast);
 __igsDefine(exports, "shouldGenerateWaitCg", () => shouldGenerateWaitCg);
 __igsDefine(exports, "normalizeWaitCgSize", () => normalizeWaitCgSize);
@@ -247115,7 +247175,7 @@ const WAIT_CG_SCENES = Object.freeze({
         { id: 'm_s15', mode: 'solo', tags: 'stretching sleepily with messy hair in soft morning sunlight beside a breakfast tray of toast and jam' },
         // 双人甜甜恋爱互动（15）
         { id: 'm_p1', mode: 'pair', tags: 'huddling close under one clear umbrella on a gentle rainy evening street, sharing warm taiyaki pastry, soft blush, sweet romantic mood' },
-        { id: 'm_p2', mode: 'pair', tags: 'sharing one long knitted scarf walking shoulder to shoulder on a crisp autumn sidewalk, holding hands warmly, gentle fond smiles' },
+        { id: 'm_p2', mode: 'pair', tags: 'walking shoulder to shoulder along a crisp autumn ginkgo avenue holding warm paper cups of roasted chestnut milk, holding hands warmly, gentle fond smiles' },
         { id: 'm_p3', mode: 'pair', tags: 'sharing a pair of wired earphones sitting close by a sunlit cafe window, leaning heads together softly, sweet tender atmosphere' },
         { id: 'm_p4', mode: 'pair', tags: 'feeding each other bite-sized strawberry shortcake with small forks at a cozy dessert cafe, light blush, happy affectionate gaze' },
         { id: 'm_p5', mode: 'pair', tags: 'sitting side by side on a cozy sofa under a shared throw blanket watching movies, one resting head affectionately on shoulder, warm fairy lights' },
@@ -247154,7 +247214,7 @@ const WAIT_CG_SCENES = Object.freeze({
         { id: 'a_p7', mode: 'pair', tags: 'sharing a warm plate of osmanthus pastries and fragrant tea by a moonlit courtyard veranda, leaning close, tender sweet smiles' },
         { id: 'a_p8', mode: 'pair', tags: 'playfully untangling tangled paper kite strings together in a breezy willow garden, fingers brushing, cheerful warm blush' },
         { id: 'a_p9', mode: 'pair', tags: 'sitting close in a drifting wooden boat on a lotus pond at sunset, floating small river lanterns together, serene romantic atmosphere' },
-        { id: 'a_p10', mode: 'pair', tags: 'gently draping a warm embroidered cloak over the other shoulders on a snowy courtyard corridor, soft caring smiles, falling snow' },
+        { id: 'a_p10', mode: 'pair', tags: 'holding a small warm brass hand-warmer together on a snowy courtyard corridor watching soft snowflakes drift down, gentle caring smiles' },
         { id: 'a_p11', mode: 'pair', tags: 'sitting together by a warm indoor brazier roasting chestnuts and sharing peeled warm nuts, leaning shoulder to shoulder, cozy glow' },
         { id: 'a_p12', mode: 'pair', tags: 'guiding each other hand gently while painting a small cute rabbit with ink brush on rice paper, standing close, fond smiles' },
     ]),
@@ -247176,7 +247236,7 @@ const WAIT_CG_SCENES = Object.freeze({
         { id: 'f_p3', mode: 'pair', tags: 'sharing a warm picnic basket in a blooming fantasy meadow while tiny blue slimes bounce cheerfully nearby, relaxed affectionate mood' },
         { id: 'f_p4', mode: 'pair', tags: 'clinking big wooden mugs of sweet honey apple cider together by a cozy glowing inn hearth, happy laughing expressions' },
         { id: 'f_p5', mode: 'pair', tags: 'placing a freshly woven wildflower crown gently on the other head in a sunlit enchanted glade, soft shy blush' },
-        { id: 'f_p6', mode: 'pair', tags: 'sharing one warm travel cloak sitting together on a wooden wagon watching sunset over rolling green hills, leaning close' },
+        { id: 'f_p6', mode: 'pair', tags: 'sitting side by side on a wooden travel wagon sharing warm fresh berries while watching sunset over rolling green hills, leaning close' },
         { id: 'f_p7', mode: 'pair', tags: 'feeding sweet pastries together to a tiny fluffy griffin chick at a peaceful town square fountain, warm joyful smiles' },
         { id: 'f_p8', mode: 'pair', tags: 'strolling hand in hand through a colorful medieval lantern harvest festival holding sweet glazed fruit skewers, festive warm glow' },
         { id: 'f_p9', mode: 'pair', tags: 'leaning shoulder to shoulder on a quiet stone castle balcony watching glowing shooting stars cross the night sky, tender gaze' },
@@ -247193,14 +247253,14 @@ const WAIT_CG_SCENES = Object.freeze({
         { id: 'mg_s6', mode: 'solo', tags: 'watering sparkling miniature potted flowers in a sunlit glass conservatory with cute smiling magical sprouts' },
         { id: 'mg_s7', mode: 'solo', tags: 'napping peacefully on a stack of oversized leather spellbooks while tiny glowing paper cranes flutter nearby' },
         { id: 'mg_s8', mode: 'solo', tags: 'holding a warm glowing crystal snowglobe showing a tiny floating winter village, enchanted soft wonder' },
-        { id: 'mg_s9', mode: 'solo', tags: 'wearing a slightly oversized pointed wizard hat slipping gently over eyes while giggling in a sunlit dormitory' },
+        { id: 'mg_s9', mode: 'solo', tags: 'chasing a giggling floating quill pen that draws tiny sparkles across parchment in a sunlit magic dormitory' },
         { id: 'mg_s10', mode: 'solo', tags: 'stirring a mug of self-heating spiced cocoa with a cinnamon stick as tiny glowing star sparkles rise from the cup' },
         { id: 'mg_p1', mode: 'pair', tags: 'brewing a sweet sparkling potion together as cute pastel bubbles float around both faces, playful surprised laughs, warm candlelight' },
         { id: 'mg_p2', mode: 'pair', tags: 'sitting close together on one floating magic carpet drifting gently above starry academy towers, holding hands, dreamy romantic glow' },
         { id: 'mg_p3', mode: 'pair', tags: 'sharing one big thick spellbook at a quiet sunlit library nook, leaning heads close together, soft affectionate smiles' },
         { id: 'mg_p4', mode: 'pair', tags: 'drawing little glowing sparkle hearts and doodle stars in midair with wooden wands together in a cozy courtyard at dusk' },
         { id: 'mg_p5', mode: 'pair', tags: 'sharing a floating tray of warm tea and sugar biscuits inside a cozy common room by a magical crackling fireplace' },
-        { id: 'mg_p6', mode: 'pair', tags: 'wrapping a warm charmed scarf gently around the other neck in a snowy magic academy courtyard, tiny glowing snowflakes' },
+        { id: 'mg_p6', mode: 'pair', tags: 'catching tiny glowing magical snowflakes together on outstretched palms in a snowy academy courtyard, warm enchanted smiles' },
         { id: 'mg_p7', mode: 'pair', tags: 'riding side by side on floating broomsticks high over sunset clouds laughing cheerfully and reaching out to touch fingertips' },
         { id: 'mg_p8', mode: 'pair', tags: 'playing a lighthearted tabletop wizard chess match in a sunlit conservatory, sneaking floating candies to each other' },
         { id: 'mg_p9', mode: 'pair', tags: 'watching glowing floating lantern butterflies rise together in an enchanted nocturnal botanical garden, tender warm blush' },
@@ -247238,7 +247298,7 @@ const WAIT_CG_SCENES = Object.freeze({
         { id: 'ap_s3', mode: 'solo', tags: 'sharing dried fish treats with a friendly stray orange kitten beside cheerful colorful chalk doodles on a brick wall' },
         { id: 'ap_s4', mode: 'solo', tags: 'decorating an old portable radio with cute colorful stickers while listening to gentle music in afternoon sunbeams' },
         { id: 'ap_s5', mode: 'solo', tags: 'watering tiny green sprouts in painted tin cans inside a bright peaceful rooftop greenhouse, proud gentle smile' },
-        { id: 'ap_s6', mode: 'solo', tags: 'napping peacefully in a sunny hammock strung between flowering rooftop vines with a floppy sun hat' },
+        { id: 'ap_s6', mode: 'solo', tags: 'napping peacefully in a sunny hammock strung between flowering rooftop vines with a tiny potted cactus nearby' },
         { id: 'ap_s7', mode: 'solo', tags: 'finding an intact vintage box of fruit hard candies in an overgrown corner shop, delighted sparkling eyes' },
         { id: 'ap_s8', mode: 'solo', tags: 'sketching cute wildflowers into a weathered pocket notebook sitting on an old ivy-covered bus roof in warm sunshine' },
         { id: 'ap_s9', mode: 'solo', tags: 'eating a warm canned peach cup with a wooden spoon sitting by a sunlit safe-house window, cozy relaxed mood' },
@@ -247252,7 +247312,7 @@ const WAIT_CG_SCENES = Object.freeze({
         { id: 'ap_p7', mode: 'pair', tags: 'browsing an overgrown quiet sunlit library together sitting on cushions sharing picture books and snacks' },
         { id: 'ap_p8', mode: 'pair', tags: 'playing a lighthearted board game by warm lantern light on an old wooden crate table with stray cats sleeping nearby' },
         { id: 'ap_p9', mode: 'pair', tags: 'sharing a freshly picked basket of sweet wild berries on an ivy-covered hillside picnic cloth in warm afternoon breeze' },
-        { id: 'ap_p10', mode: 'pair', tags: 'gently patching a cute star-shaped cloth patch onto the other jacket sleeve by warm lamp light, close cozy atmosphere' },
+        { id: 'ap_p10', mode: 'pair', tags: 'sticking cute star-shaped paper stickers onto a shared wooden supply box by warm lamp light, close cozy atmosphere' },
     ]),
 
     // 大正：20 条（10 单人 + 10 双人互动）

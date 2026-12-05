@@ -2,6 +2,14 @@
 // 正文生图（立绘/背景/剧情CG/物品）优先：有正文生图进行时自动让路；支持内置词库与备用模型现编双模式。
 import { resolveWorldview } from '../../scene/worldview.js';
 import { normalizeCharacterDna, readCharacterDnaView, hasLegacyCharacterIdentity } from '../../scene/character-dna.js';
+import {
+    OUTFIT_RESET,
+    isBuiltinNudeOutfit,
+    outfitsOfCharacter,
+    resolveWardrobePrompt,
+    visibleOutfitsOf,
+} from '../../scene/character-outfits.js';
+import { readVisibleDefaultOutfit } from '../../scene/character-appearance.js';
 import { normalizeAutoIllustrationSettings } from './auto-illustration-settings.js';
 import { normalizeWaitCgCardKey } from '../../media/wait-cg-store.js';
 import { WAIT_CG_SCENES, pickWaitCgScene } from './wait-cg-scenes.js';
@@ -90,17 +98,65 @@ function pickRandom(list, random) {
     return list[Math.floor(random() * list.length)];
 }
 
-export function pickWaitCgCast({ sceneAssets, presentNames = [], userName = '', castMode = 'auto', random = Math.random } = {}) {
+function isNudeEntry(outfitName, entry) {
+    return isBuiltinNudeOutfit(outfitName) || isBuiltinNudeOutfit(entry && entry.wardrobe);
+}
+
+function readOutfitPromptText(sceneAssets, entry, outfitName) {
+    if (!entry || isNudeEntry(outfitName, entry)) return '';
+    const resolved = resolveWardrobePrompt(sceneAssets && sceneAssets.wardrobe, entry, outfitName);
+    if (!resolved) return '';
+    return cleanSubject(resolved.prompt || resolved.promptHalfBody || '');
+}
+
+// 解析角色当前服装的英文生图提示词：
+// 1. 当前楼层（或近期楼层）角色正在穿的服装（排除裸体）
+// 2. 角色当前可见默认服装（排除裸体）
+// 3. 角色衣柜中第一套带有效英文提示词的可见非裸体服装
+// 4. 兜底读取角色 DNA 中的 defaultAppearance（且避免与外貌主语重复）
+export function resolveCharacterCurrentOutfitPrompt(sceneAssets, characterName, currentOutfits = {}, dna = null, subject = '') {
+    const assets = sceneAssets && typeof sceneAssets === 'object' ? sceneAssets : {};
+    const name = String(characterName || '').trim();
+    if (!name) return '';
+    const { key, outfits } = outfitsOfCharacter(assets.characterOutfits, assets.characterAliases, name);
+    const charKey = key || name;
+    const visible = visibleOutfitsOf(assets, charKey, outfits);
+    const outfitMap = currentOutfits && typeof currentOutfits === 'object' ? currentOutfits : {};
+    const currentName = String(outfitMap[name] || outfitMap[charKey] || '').trim();
+    if (currentName && currentName !== OUTFIT_RESET && Object.prototype.hasOwnProperty.call(visible, currentName)) {
+        const text = readOutfitPromptText(assets, visible[currentName], currentName);
+        if (text) return text;
+    }
+    const def = readVisibleDefaultOutfit(assets, charKey);
+    if (def && def.ok && def.entry) {
+        const text = readOutfitPromptText(assets, def.entry, def.outfitName);
+        if (text) return text;
+    }
+    for (const [outfitName, entry] of Object.entries(visible)) {
+        const text = readOutfitPromptText(assets, entry, outfitName);
+        if (text) return text;
+    }
+    const dnaFallback = cleanSubject(dna && dna.defaultAppearance);
+    if (dnaFallback && (!subject || !subject.includes(dnaFallback))) return dnaFallback;
+    return '';
+}
+
+export function pickWaitCgCast({ sceneAssets, presentNames = [], currentOutfits = {}, userName = '', castMode = 'auto', random = Math.random } = {}) {
     const dnaMap = sceneAssets && sceneAssets.characterDna && typeof sceneAssets.characterDna === 'object'
         ? sceneAssets.characterDna
         : {};
     const aliases = sceneAssets && sceneAssets.characterAliases;
-    const user = resolveUserCandidate(dnaMap, sceneAssets, userName);
+    const attachOutfit = (actor) => {
+        if (!actor) return null;
+        const outfit = resolveCharacterCurrentOutfitPrompt(sceneAssets, actor.name, currentOutfits, dnaMap[actor.name], actor.subject);
+        return { ...actor, outfit };
+    };
+    const user = attachOutfit(resolveUserCandidate(dnaMap, sceneAssets, userName));
     const allChars = [];
     for (const [name, dna] of Object.entries(dnaMap)) {
         if (user && name === user.name) continue;
         const visual = readCharacterVisual(dna);
-        if (visual) allChars.push({ name, isUser: false, ...visual });
+        if (visual) allChars.push(attachOutfit({ name, isUser: false, ...visual }));
     }
     const presentSet = new Set(
         (Array.isArray(presentNames) ? presentNames : [])
@@ -169,7 +225,7 @@ export function buildWaitCgPromptSpec({ worldview = 'modern', cast = [], sceneTa
     const chars = actors.map((actor, index) => {
         const x = actors.length >= 2 ? (index === 0 ? 0.34 : 0.66) : 0.5;
         return {
-            tags: [actor.subject, 'happy relaxed expression, cute casual pose'].filter(Boolean).join(', '),
+            tags: [actor.subject, actor.outfit, 'happy relaxed expression, cute casual pose'].filter(Boolean).join(', '),
             uc: [SAFE_NEGATIVE_ANCHOR, actor.negative].filter(Boolean).join(', '),
             x,
             y: 0.54,
@@ -265,7 +321,7 @@ export function createWaitCgService(deps = {}) {
                 .filter(Boolean)
                 .join('\n');
             const interactionHint = castCount >= 2 ? 'a sweet cozy two-character interaction' : 'a cute solo relaxing moment';
-            const system = 'You write a single short English Danbooru-style scene tag line for a cute, wholesome, lighthearted, SFW intermission omake illustration. Keep wording completely gender-neutral and orientation-neutral. No character appearance descriptions, no markdown, no Chinese, no violent or sexual content. Output one comma-separated English tag line only (12-30 words).';
+            const system = 'You write a single short English Danbooru-style scene tag line for a cute, wholesome, lighthearted, SFW intermission omake illustration. Keep wording completely gender-neutral and orientation-neutral, and do not specify or change characters clothing or outfits. No character appearance descriptions, no markdown, no Chinese, no violent or sexual content. Output one comma-separated English tag line only (12-30 words).';
             const user = `Worldview: ${worldLabel}\nMode: ${interactionHint}\nCharacters: ${castNames}\nRecent dialogue context:\n${snippet || '(casual break)'}\nWrite one cute cozy slice-of-life intermission scene tag line fitting this worldview.`;
             const reply = await Promise.race([
                 requestSecondaryText({ system, user }, llmSettings),
@@ -316,6 +372,7 @@ export function createWaitCgService(deps = {}) {
         const cast = pickWaitCgCast({
             sceneAssets,
             presentNames: context.presentNames || [],
+            currentOutfits: context.currentOutfits || {},
             userName: context.userName || '',
             castMode: context.castMode || 'auto',
             random,
