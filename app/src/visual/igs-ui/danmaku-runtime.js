@@ -25,7 +25,7 @@ import { enterFocus, exitFocus, focusOn, holdFocusText, isNewAppearance, phoneId
 import { normalizeFeedFxSettings } from './feed-settings.js';
 import { DOCK_GAP, DOCK_WIDTH, ENTRY_SELECTOR, placeEntryDock, setPhoneOn, syncEntryFold } from './entry-dock.js';
 import { FEED_VIEW_MAX } from '../../scene/feed-platforms.js';
-import { isFeedEntryShown, stopFeedReview, syncFeedReview } from './feed-review.js';
+import { canOpenFeedReview, isFeedEntryShown, openFeedReview, stopFeedReview, syncFeedReview } from './feed-review.js';
 import { phoneStatusFor } from './phone-sense.js';
 import { collectNotices, isNotifyEntryShown, noticeStoreFor, normalizeNotifyCenterSettings, recordNotices, stopNotify, syncNotify } from './notify-center.js';
 import { LIVE_HOST_ATTR, setStageCovered } from './stage-pause.js';
@@ -544,7 +544,7 @@ export function applyDanmakuToDom(root, snapshot, options = {}) {
     const stormPhone = syncStorm(host, storm, {
         doc: ctx.doc, schedule: state.schedule, clear: state.clear, now: state.now, rng: state.rng, reduced,
         worldview: (snapshot.readerSettings && snapshot.readerSettings._worldview) || 'modern',
-        look: ctx.look, coverUrl: phoneWallUrl(ctx.look, feedPicBlocked ? '' : coverUrl),
+        look: ctx.look, status: ctx.status, coverUrl: phoneWallUrl(ctx.look, feedPicBlocked ? '' : coverUrl),
         onDismiss: () => applyDanmakuToDom(root, snapshot, options),
     });
     if (feedPhone || stormPhone) {
@@ -651,7 +651,11 @@ export function applyDanmakuToDom(root, snapshot, options = {}) {
     // 直播手机在场：观众入口收进手机顶栏；全屏或没有直播时留在前层。
     dockAudienceEntry(front, phone && phone.visible && plan.liveVisible && settings.live.layout !== 'full' ? phone.els.tools : null, phone ? phone.els.viewBtn : null);
     const reviewShown = isFeedEntryShown(front);
-    if (notices) syncNotify(front, { store: notices, size: settings.audience.entrySize }, { doc: ctx.doc });
+    if (notices) syncNotify(front, { store: notices, size: settings.audience.entrySize }, {
+        doc: ctx.doc,
+        canOpenApp: (app) => canOpenFeedReview(front, app),
+        onOpenApp: (app) => openFeedReview(front, app),
+    });
     else stopNotify(front);
     const notifyShown = isNotifyEntryShown(front);
     // 社区 / 风暴手机在场时通知入口让位（CSS 按这个标记隐藏），收起后恢复；通知照常记录。

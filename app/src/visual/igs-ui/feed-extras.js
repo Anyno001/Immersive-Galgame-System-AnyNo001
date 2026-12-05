@@ -28,12 +28,12 @@ export function isSelfAuthor(author, userName) {
     return selfNames(userName).has(text(author));
 }
 
-// 文字里 @ 到玩家：「@我」或 @ 后紧跟玩家名（后面连着别的字也算）。
+// 文字里 @ 到玩家：「@我」「@你」「@{{user}}」或 @ 后紧跟玩家名（后面连着别的字也算）。
 export function mentionsUser(value, userName) {
     const name = text(userName);
     for (const m of String(value == null ? '' : value).matchAll(AT_RE)) {
         const at = m[1];
-        if (at === '我' || at === USER_MACRO) return true;
+        if (at === '我' || at === '你' || at === USER_MACRO) return true;
         if (name && at.startsWith(name)) return true;
     }
     return false;

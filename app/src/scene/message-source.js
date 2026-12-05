@@ -154,8 +154,8 @@ export function cleanNarrativeSource(text) {
     cleaned = cleaned.replace(/<style[\s\S]*?<\/style>/gi, '');
     cleaned = cleaned.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
     cleaned = cleaned.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '');
-    // 原始指令和已格式化的 [【系统】]：名字栏都不是状态批注。
-    cleaned = cleaned.replace(/(?<!\[igs-(?:char|thought|msg):)【[^】\n]{0,100}】/g,
+    // 原始指令和已格式化的 [【系统】]：名字栏都不是状态批注；全角括号写的【igs-...：...】指令同样保留。
+    cleaned = cleaned.replace(/(?<!\[igs-(?:char|thought|msg):)【(?!\s*igs\s*-?\s*[a-z]+\s*[:：])[^】\n]{0,100}】/gi,
         (match, offset, source) => source[offset - 1] === '['
             && /^\]\s*[:：]/.test(source.slice(offset + match.length))
             ? match : '');
