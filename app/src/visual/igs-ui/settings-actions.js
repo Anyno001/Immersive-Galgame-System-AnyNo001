@@ -1299,12 +1299,12 @@ export async function handleSettingsAction(action, ctx) {
         return closeSettings();
     }
 
-    // 生图页的「打开 CG 库」：先按正常流程关闭设置（保存草稿），再在阅读器里打开 CG 库。
-    if (normalizedAction === 'open-cg-gallery') {
+    // 生图页 / 等待过场的「打开 CG 库」：先按正常流程关闭设置（保存草稿），再在阅读器里打开 CG 库。
+    if (normalizedAction === 'open-cg-gallery' || normalizedAction === 'open-wait-cg-gallery') {
         if (typeof options.openCgGallery !== 'function') return { ok: false, reason: 'cg-gallery-unavailable' };
         const closed = closeSettings();
         if (closed && closed.ok === false) return closed;
-        const opened = options.openCgGallery();
+        const opened = options.openCgGallery(normalizedAction === 'open-wait-cg-gallery' ? { tab: 'waitCg' } : undefined);
         const globalObj = options.global || globalThis;
         if (opened && opened.ok === false) pageAlert(dialogs, globalObj, '请先打开阅读器，再查看CG库。');
         return opened;

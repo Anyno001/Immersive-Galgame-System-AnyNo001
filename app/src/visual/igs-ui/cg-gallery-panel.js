@@ -23,7 +23,7 @@ function findAction(target) {
 
 // options: service（createCgLibrary 的返回值）, storage（记排序偏好）, getChatId(), confirm(message) → Promise<boolean>|boolean, onJump(entry), onReroll(entry) → Promise<{ok, reason, error}>
 export function createCgGalleryPanel(doc, options = {}) {
-    const { service } = options;
+    const { service, waitCg } = options;
     let root = null;
     let host = null;
     let view = null;
@@ -34,6 +34,12 @@ export function createCgGalleryPanel(doc, options = {}) {
     let viewerJob = Promise.resolve();
     let viewerController = null;
     let zipping = false;
+    let waitTab = Boolean(waitCg && options.initialTab === 'waitCg');
+    let waitItems = [];
+    let waitLoaded = false;
+    let waitFavoritesOnly = false;
+    let waitOldestFirst = false;
+    let waitNotice = '';
 
     const chatId = () => { try { return String(options.getChatId?.() || ''); } catch (_) { return ''; } };
     const query = (selector) => (root && typeof root.querySelector === 'function' ? root.querySelector(selector) : null);
@@ -67,8 +73,89 @@ export function createCgGalleryPanel(doc, options = {}) {
             + `</div></li>`;
     }
 
+    function filteredWaitItems() {
+        const list = waitFavoritesOnly ? waitItems.filter((item) => item && item.favorite) : waitItems.slice();
+        list.sort((a, b) => (waitOldestFirst ? (a.createdAt || 0) - (b.createdAt || 0) : (b.createdAt || 0) - (a.createdAt || 0)));
+        return list;
+    }
+
+    async function loadWaitItems() {
+        if (!waitCg || typeof waitCg.list !== 'function') return;
+        try {
+            const list = await waitCg.list();
+            waitItems = Array.isArray(list) ? list.filter((item) => item && item.id && item.dataUrl) : [];
+        } catch (_) {
+            waitItems = [];
+        }
+        waitLoaded = true;
+        if (root && waitTab) render();
+    }
+
+    function downloadWaitDataUrl(item) {
+        if (!doc || !item || !item.dataUrl) return;
+        const link = doc.createElement('a');
+        link.href = item.dataUrl;
+        link.download = `${item.id || 'igs-wait-cg'}.png`;
+        if (doc.body && typeof doc.body.appendChild === 'function') {
+            doc.body.appendChild(link);
+            link.click();
+            if (typeof link.remove === 'function') link.remove();
+        } else if (typeof link.click === 'function') {
+            link.click();
+        }
+    }
+
+    function openWaitViewer(item) {
+        if (!host || !item || !item.dataUrl) return;
+        closeViewer();
+        viewing = `wait:${item.id}`;
+        viewerEl = doc.createElement('div');
+        viewerEl.id = 'igs-cg-viewer';
+        viewerEl.setAttribute('role', 'dialog');
+        viewerEl.setAttribute('aria-modal', 'true');
+        viewerEl.setAttribute('aria-label', '过场等待CG 大图');
+        viewerEl.setAttribute('tabindex', '-1');
+        const src = safeItemImageUrl(item.dataUrl);
+        viewerEl.innerHTML = (src ? `<img src="${escapeHtml(src)}" alt="过场等待CG">` : '')
+            + `<button type="button" class="igs-cg-viewer-download" data-cg-act="wait-download" data-cg-key="${escapeHtml(item.id)}">下载原图</button>`
+            + '<button type="button" class="igs-cg-viewer-close" aria-label="关闭大图">×</button>';
+        viewerEl.addEventListener('click', onViewerClick);
+        viewerEl.addEventListener('keydown', onKeydown);
+        host.appendChild(viewerEl);
+        viewerEl.focus?.();
+    }
+
+    function renderWaitTab() {
+        const toggle = (act, on, label) => `<button type="button" class="igs-cg-filter" data-cg-act="${act}" aria-pressed="${on}">${label}</button>`;
+        const list = filteredWaitItems();
+        const unfavCount = waitItems.filter((item) => !item.favorite).length;
+        const clearBtn = unfavCount > 0 ? `<button type="button" class="is-danger" data-cg-act="wait-clear-unfav">清空未收藏（${unfavCount} 张）</button>` : '';
+        const gridHtml = list.length
+            ? `<ul class="igs-cg-grid">${list.map((item) => {
+                const src = safeItemImageUrl(item.dataUrl);
+                return `<li class="igs-cg-tile" data-cg-tile="wait:${escapeHtml(item.id)}">`
+                    + `<button type="button" class="igs-cg-thumb" data-cg-act="wait-view" data-cg-key="${escapeHtml(item.id)}" aria-label="查看过场等待CG">${src ? `<img src="${escapeHtml(src)}" alt="" decoding="async">` : ''}</button>`
+                    + `<div class="igs-cg-meta"><span>过场等待CG</span>${item.favorite ? '<span class="igs-cg-fav-mark" aria-label="已收藏">★</span>' : ''}</div>`
+                    + `<div class="igs-cg-actions">`
+                    + `<button type="button" data-cg-act="wait-favorite" data-cg-key="${escapeHtml(item.id)}" aria-pressed="${Boolean(item.favorite)}">${item.favorite ? '取消收藏' : '收藏'}</button>`
+                    + `<button type="button" data-cg-act="wait-download" data-cg-key="${escapeHtml(item.id)}">下载</button>`
+                    + `<button type="button" class="is-danger" data-cg-act="wait-delete" data-cg-key="${escapeHtml(item.id)}">删除</button>`
+                    + `</div></li>`;
+            }).join('')}</ul>`
+            : `<p class="igs-cg-empty">${waitLoaded ? '本卡还没有过场等待CG' : '加载中…'}</p>`;
+        root.innerHTML = `<header class="igs-cg-head"><h2>CG 库</h2><span class="igs-cg-head-actions">${clearBtn}<button type="button" data-cg-act="close" aria-label="关闭 CG 库">×</button></span></header>`
+            + `<div class="igs-cg-filters" role="group" aria-label="筛选">${toggle('tab-wait-cg', true, '过场等待CG')}${toggle('wait-filter-favorite', waitFavoritesOnly, '只看收藏')}${toggle('wait-order', waitOldestFirst, waitOldestFirst ? '最早在前' : '最新在前')}</div>`
+            + (list.length ? `<div class="igs-cg-pager"><span>本卡共 ${list.length} 张</span></div>` : '')
+            + `<p class="igs-cg-notice" role="status" data-cg-status${waitNotice ? '' : ' hidden'}>${escapeHtml(waitNotice)}</p>`
+            + gridHtml;
+    }
+
     function render() {
         if (!root || !view) return;
+        if (waitTab && waitCg) {
+            renderWaitTab();
+            return;
+        }
         const s = view.state;
         const filters = s.filters;
         const toggle = (act, on, label) => `<button type="button" class="igs-cg-filter" data-cg-act="${act}" aria-pressed="${on}">${label}</button>`;
@@ -80,8 +167,9 @@ export function createCgGalleryPanel(doc, options = {}) {
             : (s.list.length ? `<div class="igs-cg-pager"><span>共 ${s.list.length} 张</span></div>` : '');
         const zip = s.list.length ? `<button type="button" data-cg-act="download-listed"${zipping ? ' disabled' : ''}>${zipping ? '打包中…' : `打包下载 ${s.list.length} 张`}</button>` : '';
         const batch = zip + (s.entries.length ? `<button type="button" class="is-danger" data-cg-act="delete-listed">删除本页 ${s.entries.length} 张</button>` : '');
+        const waitTabBtn = waitCg ? toggle('tab-wait-cg', false, '过场等待CG') : '';
         root.innerHTML = `<header class="igs-cg-head"><h2>CG 库</h2><span class="igs-cg-head-actions">${batch}<button type="button" data-cg-act="close" aria-label="关闭 CG 库">×</button></span></header>`
-            + `<div class="igs-cg-filters" role="group" aria-label="筛选">${toggle('filter-favorite', filters.favoritesOnly, '只看收藏')}${toggle('filter-hidden', filters.showHidden, '显示已隐藏')}${toggle('filter-chat', Boolean(filters.chatId), '只看当前聊天')}${toggle('order', Boolean(filters.oldestFirst), filters.oldestFirst ? '最早在前' : '最新在前')}</div>`
+            + `<div class="igs-cg-filters" role="group" aria-label="筛选">${waitTabBtn}${toggle('filter-favorite', filters.favoritesOnly, '只看收藏')}${toggle('filter-hidden', filters.showHidden, '显示已隐藏')}${toggle('filter-chat', Boolean(filters.chatId), '只看当前聊天')}${toggle('order', Boolean(filters.oldestFirst), filters.oldestFirst ? '最早在前' : '最新在前')}</div>`
             + pager
             + `<p class="igs-cg-notice" role="status" data-cg-status${status ? '' : ' hidden'}>${escapeHtml(status)}</p>`
             + list;
@@ -109,6 +197,7 @@ export function createCgGalleryPanel(doc, options = {}) {
     function onViewChange(type, key) {
         if (!root) return;
         if (root.isConnected === false) { close(); return; }
+        if (waitTab) return;
         if (type === 'list') render();
         else if (type === 'thumb') patchTile(key);
         else if (type === 'entry' && viewing === key) {
@@ -125,6 +214,11 @@ export function createCgGalleryPanel(doc, options = {}) {
         const hit = findAction(event && event.target);
         if (hit && hit.act === 'reroll') { queueAct('reroll', hit.key); return; }
         if (hit && hit.act === 'download') { queueAct('download', hit.key); return; }
+        if (hit && hit.act === 'wait-download') {
+            const item = waitItems.find((x) => x && x.id === hit.key);
+            if (item) downloadWaitDataUrl(item);
+            return;
+        }
         closeViewer();
     }
 
@@ -179,7 +273,43 @@ export function createCgGalleryPanel(doc, options = {}) {
         });
     }
 
+    async function handleWaitAction(act, key) {
+        if (!waitCg) return;
+        if (act === 'wait-clear-unfav') {
+            const targets = waitItems.filter((item) => item && !item.favorite);
+            if (!targets.length) return;
+            const ask = typeof options.confirm === 'function' ? options.confirm : () => false;
+            if (!(await ask(`清空本卡 ${targets.length} 张未收藏的过场等待CG？已收藏的图会保留。`))) return;
+            for (const item of targets) await waitCg.remove(item.id);
+            if (viewing && targets.some((item) => `wait:${item.id}` === viewing)) closeViewer();
+            waitNotice = `已清空 ${targets.length} 张未收藏过场图`;
+            await loadWaitItems();
+            return;
+        }
+        const item = waitItems.find((x) => x && x.id === key);
+        if (!item) return;
+        if (act === 'wait-favorite') {
+            const next = !item.favorite;
+            await waitCg.setFavorite(item.id, next);
+            waitNotice = next ? '已收藏，不会自动轮替删除' : '已取消收藏';
+            await loadWaitItems();
+            return;
+        }
+        if (act === 'wait-delete') {
+            const ask = typeof options.confirm === 'function' ? options.confirm : () => false;
+            if (!(await ask('删除这张过场等待CG？无法恢复。'))) return;
+            await waitCg.remove(item.id);
+            if (viewing === `wait:${item.id}`) closeViewer();
+            waitNotice = '已删除';
+            await loadWaitItems();
+        }
+    }
+
     async function handle(act, key) {
+        if (act.startsWith('wait-')) {
+            await handleWaitAction(act, key);
+            return;
+        }
         if (!view) return;
         const entry = key ? view.find(key) : null;
         if (act === 'download-listed') {
@@ -280,6 +410,25 @@ export function createCgGalleryPanel(doc, options = {}) {
         const { act, key } = hit;
         if (act === 'close') { close(); return; }
         if (act === 'close-view') { closeViewer(); return; }
+        if (act === 'tab-wait-cg' && waitCg) {
+            waitTab = !waitTab;
+            waitNotice = '';
+            render();
+            if (waitTab) void loadWaitItems();
+            return;
+        }
+        if (act === 'wait-filter-favorite') { waitFavoritesOnly = !waitFavoritesOnly; render(); return; }
+        if (act === 'wait-order') { waitOldestFirst = !waitOldestFirst; render(); return; }
+        if (act === 'wait-view') {
+            const item = waitItems.find((x) => x && x.id === key);
+            if (item) openWaitViewer(item);
+            return;
+        }
+        if (act === 'wait-download') {
+            const item = waitItems.find((x) => x && x.id === key);
+            if (item) { downloadWaitDataUrl(item); waitNotice = '已开始下载原图'; render(); }
+            return;
+        }
         if (act === 'page-prev') { if (view.state.page > 0) view.goto(view.state.page - 1); return; }
         if (act === 'page-next') { if (view.state.page < view.state.pages - 1) view.goto(view.state.page + 1); return; }
         if (act === 'filter-favorite') { view.setFilters({ favoritesOnly: !view.state.filters.favoritesOnly }); return; }
@@ -315,6 +464,7 @@ export function createCgGalleryPanel(doc, options = {}) {
         view = createCgLibraryView(service || null, { onChange: onViewChange, storage: options.storage });
         render();
         view.open();
+        if (waitTab && waitCg) void loadWaitItems();
         return { ok: true };
     }
 

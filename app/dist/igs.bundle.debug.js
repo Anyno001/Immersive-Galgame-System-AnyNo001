@@ -56568,21 +56568,37 @@ __igsDefine(exports, "CHAT_SFX_PRESET_LABELS", () => CHAT_SFX_PRESET_LABELS);
 __igsDefine(exports, "CHAT_SFX_PARTIALS", () => CHAT_SFX_PARTIALS);
 });
 __igsRegister("src/visual/igs-ui/wait-stage.js", function(module, exports, require) {
-// 等待过场：五种阅读器模式共用一层黑屏 + 一句短台词。台词把「最近几楼的台词回放」和「通用兜底」混在一池轮换。
+// 等待过场：五种阅读器模式共用一层黑屏 + 一句短台词；可选开启「过场等待CG」展示轻松可爱番外图。
+const WAIT_STAGE_CG_PROMPT_MODES = Object.freeze(['builtin', 'llm']);
+const WAIT_STAGE_CG_CAST_MODES = Object.freeze(['auto', 'pair', 'solo']);
+const WAIT_STAGE_CG_FREQUENCIES = Object.freeze([1, 2, 5, 0]);
+const WAIT_STAGE_CG_MAX_COUNTS = Object.freeze([8, 12, 20, 0]);
 const WAIT_STAGE_DEFAULTS = Object.freeze({
     enabled: true,
     games: true,
     voice: true,
     lineSeconds: 6,
+    cgEnabled: false,
+    cgPromptMode: 'builtin',
+    cgFrequency: 2,
+    cgMaxCount: 12,
+    cgCastMode: 'auto',
 });
 function normalizeWaitStageSettings(value) {
     const src = value && typeof value === 'object' ? value : {};
     const seconds = Number(src.lineSeconds);
+    const freq = src.cgFrequency == null || src.cgFrequency === '' ? WAIT_STAGE_DEFAULTS.cgFrequency : Number(src.cgFrequency);
+    const maxCount = src.cgMaxCount == null || src.cgMaxCount === '' ? WAIT_STAGE_DEFAULTS.cgMaxCount : Number(src.cgMaxCount);
     return {
         enabled: src.enabled !== false,
         games: src.games !== false,
         voice: src.voice !== false,
         lineSeconds: Number.isFinite(seconds) ? Math.min(16, Math.max(3, Math.round(seconds))) : WAIT_STAGE_DEFAULTS.lineSeconds,
+        cgEnabled: src.cgEnabled === true,
+        cgPromptMode: WAIT_STAGE_CG_PROMPT_MODES.includes(src.cgPromptMode) ? src.cgPromptMode : WAIT_STAGE_DEFAULTS.cgPromptMode,
+        cgFrequency: Number.isFinite(freq) && freq >= 0 ? Math.min(20, Math.round(freq)) : WAIT_STAGE_DEFAULTS.cgFrequency,
+        cgMaxCount: Number.isFinite(maxCount) && maxCount >= 0 ? Math.min(100, Math.round(maxCount)) : WAIT_STAGE_DEFAULTS.cgMaxCount,
+        cgCastMode: WAIT_STAGE_CG_CAST_MODES.includes(src.cgCastMode) ? src.cgCastMode : WAIT_STAGE_DEFAULTS.cgCastMode,
     };
 }
 const WAIT_STAGE_FALLBACK_LINES = Object.freeze([
@@ -56668,14 +56684,43 @@ const WAIT_STAGE_STYLE_TEXT = `
 .igs-ws-tools>.igs-ws-chip:hover,.igs-ws-tools>.igs-ws-chip:focus-visible{background:transparent;opacity:.52;outline:0;}
 .igs-waitstage:has(>.igs-ws-tools){padding-top:56px;}
 #igs-overlay:has(>.igs-waitstage) #igs-onboarding-invite{top:calc(72px + env(safe-area-inset-top,0px));}
+@keyframes igs-ws-cg-spin{to{transform:rotate(360deg);}}
+.igs-waitstage.has-cg .igs-ws-body{position:relative;z-index:2;}
+.igs-waitstage.has-cg .igs-ws-line{display:none;}
+.igs-ws-cg-card{position:relative;display:inline-flex;align-items:center;justify-content:center;max-width:min(520px,92%);max-height:min(64vh,540px);border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--igs-dialog-bg,#1f2225) 86%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.22);}
+.igs-ws-cg-card.is-empty{width:min(360px,84%);aspect-ratio:var(--igs-ws-cg-ratio,1216/832);max-height:min(56vh,460px);}
+.igs-ws-cg-card[hidden]{display:none;}
+.igs-ws-cg-card img{display:block;width:auto;height:auto;max-width:100%;max-height:min(64vh,540px);object-fit:contain;}
+.igs-ws-cg-card-bar{position:absolute;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:2px;padding:2px;border-radius:8px;background:rgba(16,18,22,.42);}
+.igs-ws-cg-card-bar[hidden]{display:none;}
+.igs-ws-cg-card-bar .igs-ws-chip{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:6px;background:transparent;color:rgba(255,255,255,.88);}
+.igs-ws-cg-card-bar .igs-ws-chip svg{width:14px;height:14px;display:block;}
+.igs-ws-cg-card-bar .igs-ws-chip:hover{background:rgba(255,255,255,.18);color:#fff;}
+.igs-ws-cg-card-bar .igs-ws-chip.is-fav{color:#f5c451;}
+.igs-ws-cg-card-bar .igs-ws-chip.is-fav svg{fill:currentColor;}
+.igs-ws-cg-busy{position:absolute;inset:0;z-index:4;display:none;align-items:center;justify-content:center;background:color-mix(in srgb,var(--igs-bar-plate,#16181a) 52%,transparent);}
+.igs-ws-cg-busy.is-on{display:flex;}
+.igs-ws-cg-spinner{width:22px;height:22px;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 22%,transparent);border-top-color:currentColor;animation:igs-ws-cg-spin .75s linear infinite;}
+.igs-waitstage.has-cg.is-pure .igs-ws-dots,
+.igs-waitstage.has-cg.is-pure .igs-ws-note,
+.igs-waitstage.has-cg.is-pure .igs-ws-games,
+.igs-waitstage.has-cg.is-pure .igs-ws-actions,
+.igs-waitstage.has-cg.is-pure .igs-ws-cg-card-bar,
+.igs-waitstage.has-cg.is-pure .igs-ws-tools>.igs-ws-chip:not([data-igs-waitstage-pure]){opacity:0;pointer-events:none;}
+.igs-waitstage.has-cg[data-igs-waitstage-game]:not([data-igs-waitstage-game=""]) .igs-ws-cg-card{display:none;}
+@media (max-width:520px){.igs-ws-cg-card{max-width:94%;max-height:58vh;}.igs-ws-cg-card img{max-height:58vh;}}
 @media (prefers-reduced-motion: reduce){
-.igs-waitstage,.igs-ws-body,.igs-ws-note,.igs-ws-quote,.igs-ws-error-mark{animation:none!important;}
+.igs-waitstage,.igs-ws-body,.igs-ws-note,.igs-ws-quote,.igs-ws-error-mark,.igs-ws-cg-spinner{animation:none!important;}
 .igs-ws-dots .igs-embedded-loading-dot{animation:none!important;opacity:.6;}
 }
 `;
 
 __igsDefine(exports, "normalizeWaitStageSettings", () => normalizeWaitStageSettings);
 __igsDefine(exports, "weaveWaitStageLines", () => weaveWaitStageLines);
+__igsDefine(exports, "WAIT_STAGE_CG_PROMPT_MODES", () => WAIT_STAGE_CG_PROMPT_MODES);
+__igsDefine(exports, "WAIT_STAGE_CG_CAST_MODES", () => WAIT_STAGE_CG_CAST_MODES);
+__igsDefine(exports, "WAIT_STAGE_CG_FREQUENCIES", () => WAIT_STAGE_CG_FREQUENCIES);
+__igsDefine(exports, "WAIT_STAGE_CG_MAX_COUNTS", () => WAIT_STAGE_CG_MAX_COUNTS);
 __igsDefine(exports, "WAIT_STAGE_DEFAULTS", () => WAIT_STAGE_DEFAULTS);
 __igsDefine(exports, "WAIT_STAGE_FALLBACK_LINES", () => WAIT_STAGE_FALLBACK_LINES);
 __igsDefine(exports, "WAIT_STAGE_FAILURES", () => WAIT_STAGE_FAILURES);
@@ -75815,6 +75860,7 @@ function normalizeAutoIllustrationSettings(value) {
             spriteSize: str(assets.spriteSize, '832x1216') || '832x1216',
             backgroundSize: str(assets.backgroundSize, '1216x832') || '1216x832',
             cgSize: str(assets.cgSize, '').trim(),
+            waitCgSize: str(assets.waitCgSize, '').trim(),
             anchoredWidth: clampInt(assets.anchoredWidth, 0, 100000, 0),
             anchoredHeight: clampInt(assets.anchoredHeight, 0, 100000, 0),
             templates: normalizeTemplates(assets.templates),
@@ -76208,6 +76254,7 @@ const PROMPT_KINDS = Object.freeze([
     ['item', '物品'],
     ['cg', 'CG'],
     ['nsfwCg', 'NSFW CG'],
+    ['waitCg', '过场等待CG'],
     // 非人角色立绘与差分的分区画师串；留空回落到全局。
     ['creature', '非人'],
 ]);
@@ -87209,6 +87256,7 @@ const DEFAULT_IMAGE_API = Object.freeze({
     spriteModel: '',
     backgroundModel: '',
     itemModel: '',
+    waitCgModel: '',
     promptPrefix: '',
     availableModels: [],
     modelsFetchedAt: '',
@@ -87520,6 +87568,7 @@ const SETTINGS_PANEL_TAB_CONTRACT = Object.freeze({
             'bridge.imageApi.spriteModel',
             'bridge.imageApi.backgroundModel',
             'bridge.imageApi.itemModel',
+            'bridge.imageApi.waitCgModel',
             'bridge.autoIllustration.nsfwEnabled',
             'bridge.autoIllustration.nsfwCount',
             'bridge.autoIllustration.interludeEnabled',
@@ -87535,6 +87584,7 @@ const SETTINGS_PANEL_TAB_CONTRACT = Object.freeze({
             'bridge.itemImages.inventoryIcon',
             'bridge.autoIllustration.assets.backgroundSize',
             'bridge.autoIllustration.assets.cgSize',
+            'bridge.autoIllustration.assets.waitCgSize',
             'bridge.autoIllustration.assets.anchoredWidth',
             'bridge.autoIllustration.assets.anchoredHeight',
             'bridge.autoIllustration.assets.templates.background',
@@ -114800,7 +114850,10 @@ const { DEFAULT_IMAGE_API, DIALOG_FONT_OPTIONS, DEFAULT_PINNED_TOOLBAR_BUTTONS, 
 const { eventToShortcut, findShortcutAction, resolveShortcuts } = require("src/visual/igs-ui/reader-shortcuts.js");
 const { isDockReaderMode, isEmbeddedReaderMode } = require("src/schemas/reader-mode.js");
 const { buildWaitStageModel, createWaitStageRuntime } = require("src/visual/igs-ui/wait-stage-runtime.js");
+const { normalizeWaitStageSettings } = require("src/visual/igs-ui/wait-stage.js");
 const { getWaitStageGamePack, subscribeWaitStageGamePack } = require("src/visual/igs-ui/wait-stage-games-api.js");
+const { createIndexedDbWaitCgStore } = require("src/media/wait-cg-store.js");
+const { createWaitCgService } = require("src/generated-images/illustration/wait-cg-service.js");
 const { onDlcSkinsChange } = require("src/visual/igs-ui/dlc-skin-registry.js");
 const { onDlcFxChange } = require("src/scene/fx-registry.js");
 const { cloneData, esc, firstDefined, firstNonEmptyString, firstRenderableText, clampNumber, normalizeBoolean, normalizeFiniteIndex, normalizeFiniteNumber, normalizeNullableNumber, normalizeOpacity, toHex } = require("src/visual/igs-ui/reader-value-utils.js");
@@ -115260,6 +115313,107 @@ function createIgsReaderHost(options = {}) {
     function releaseWaitStageImages() {
         waitStageLeases?.releaseAll();
     }
+    const activeStoryImages = new Set();
+    const waitCgService = options.waitCgService || createWaitCgService({
+        store: createIndexedDbWaitCgStore(options.global || globalThis),
+        getBackend: () => options.imageEditBackend || null,
+        getUnifiedSettings: () => resolveBridgeConfigSnapshot({ mode: state.activeReader?.mode }),
+        requestSecondaryText: options.requestSecondaryText,
+        isStoryBusy: () => activeStoryImages.size > 0,
+        random: options.random,
+    });
+    let waitCgToken = 0;
+    let lastWaitCgId = '';
+    let waitCgRecentLines = [];
+
+    function waitCgCardKey() {
+        const ctx = getSillyTavernContext(options.global || globalThis);
+        return resolveAssetScope(ctx).key || 'global';
+    }
+
+    function waitCgContextOf(current) {
+        const ctx = getSillyTavernContext(options.global || globalThis);
+        const snap = current && current.snapshot && current.snapshot.readerSettings;
+        const waitSettings = normalizeWaitStageSettings(snap && snap.waitStage);
+        const rawSceneAssets = (resolveBridgeConfigSnapshot({ mode: current && current.mode }).bridge || {}).sceneAssets || {};
+        const sceneAssets = (snap && snap._sceneAssets)
+            || sceneAssetsForContext(rawSceneAssets, ctx)
+            || {};
+        const presentNames = [];
+        const directives = current && current.payload && Array.isArray(current.payload.sceneDirectives)
+            ? current.payload.sceneDirectives
+            : [];
+        for (let i = directives.length - 1; i >= 0; i -= 1) {
+            const name = String((directives[i] && directives[i].character) || '').trim();
+            if (name && !presentNames.includes(name)) presentNames.push(name);
+        }
+        return {
+            cardKey: waitCgCardKey(),
+            settings: waitSettings,
+            sceneAssets,
+            presentNames,
+            userName: String((ctx && ctx.name1) || '').trim(),
+            recentLines: waitCgRecentLines,
+        };
+    }
+
+    async function runWaitCgGeneration(current, { force = false } = {}) {
+        if (!current || !waitStage.isOpen() || waitStage.isPlaying()) return;
+        const token = waitCgToken;
+        const ctx = waitCgContextOf(current);
+        if (!ctx.settings.cgEnabled) return;
+        const rawSize = String((resolveBridgeConfigSnapshot({ mode: current && current.mode }).bridge?.autoIllustration?.assets?.waitCgSize) || '').trim();
+        const sizeMatch = rawSize.replace(/[×*X]/g, 'x').match(/^(\d{2,4})x(\d{2,4})$/);
+        const aspectRatio = sizeMatch ? `${sizeMatch[1]}/${sizeMatch[2]}` : '1216/832';
+        waitStage.setWaitCgState({ busy: true, aspectRatio });
+        const result = await waitCgService.generate({
+            cardKey: ctx.cardKey,
+            sceneAssets: ctx.sceneAssets,
+            presentNames: ctx.presentNames,
+            userName: ctx.userName,
+            recentLines: ctx.recentLines,
+            castMode: ctx.settings.cgCastMode,
+            promptMode: ctx.settings.cgPromptMode,
+            maxCount: ctx.settings.cgMaxCount,
+            force,
+        });
+        if (token !== waitCgToken || state.activeReader !== current || !waitStage.isOpen()) return;
+        if (result && result.ok && result.record) {
+            const items = await waitCgService.list(ctx.cardKey);
+            if (token !== waitCgToken || state.activeReader !== current || !waitStage.isOpen()) return;
+            lastWaitCgId = result.record.id;
+            waitStage.setWaitCgState({ items, currentId: result.record.id, busy: false, isNew: true });
+        } else {
+            waitStage.setWaitCgState({ busy: false });
+        }
+    }
+
+    async function prepareWaitCgForWait(current, { allowGenerate = true } = {}) {
+        if (!current || !waitStage.isOpen() || waitStage.isPlaying()) return;
+        const ctx = waitCgContextOf(current);
+        if (!ctx.settings.cgEnabled) return;
+        const token = ++waitCgToken;
+        const items = await waitCgService.list(ctx.cardKey);
+        if (token !== waitCgToken || state.activeReader !== current || !waitStage.isOpen()) return;
+        if (items.length) {
+            const pool = items.length > 1 ? items.filter((item) => item.id !== lastWaitCgId) : items;
+            const pick = pool[Math.floor((options.random || Math.random)() * pool.length)] || items[0];
+            lastWaitCgId = pick.id;
+            waitStage.setWaitCgState({ items, currentId: pick.id, busy: false, isNew: false });
+        }
+        if (!allowGenerate) return;
+        const waitCount = waitCgService.bumpWaitCount(ctx.cardKey);
+        if (waitCgService.shouldGenerate({
+            frequency: ctx.settings.cgFrequency,
+            waitCount,
+            galleryCount: items.length,
+            maxCount: ctx.settings.cgMaxCount,
+            force: false,
+        })) {
+            void runWaitCgGeneration(current, { force: false });
+        }
+    }
+
     const waitStage = createWaitStageRuntime({
         gamePointsRounds: options.gamePointsRounds,
         mahjongPointsRounds: options.mahjongPointsRounds,
@@ -115279,6 +115433,28 @@ function createIgsReaderHost(options = {}) {
         onClose: () => closeReader(),
         onSettings: () => openSettings({ mode: state.activeReader?.mode }),
         onDirectory: (root) => openTurnIndex(undefined, { host: root.parentNode, fromWait: !waitStage.isPlaying() }),
+        onCgRedraw: () => {
+            const current = state.activeReader;
+            if (current && waitStage.isOpen()) void runWaitCgGeneration(current, { force: true });
+        },
+        onCgToggleFavorite: async (item) => {
+            if (!item || !item.id) return;
+            await waitCgService.toggleFavorite(item.id, !item.favorite);
+            if (!waitStage.isOpen()) return;
+            const items = await waitCgService.list(waitCgCardKey());
+            if (waitStage.isOpen()) waitStage.setWaitCgState({ items, currentId: item.id });
+        },
+        onCgRemove: async (item) => {
+            if (!item || !item.id) return;
+            await waitCgService.remove(item.id);
+            if (!waitStage.isOpen()) return;
+            const items = await waitCgService.list(waitCgCardKey());
+            if (waitStage.isOpen()) waitStage.setWaitCgState({ items, currentId: items[0] ? items[0].id : '', isNew: false });
+        },
+        onCgAbort: () => {
+            waitCgToken += 1;
+            waitCgService.abortPending();
+        },
     });
     let pendingReplyMessage = null;
     const ttsFloorPreloader = createTtsFloorPreloader({
@@ -115456,7 +115632,13 @@ function createIgsReaderHost(options = {}) {
         ? options.onIllustrationProgress((payload) => showIllustrationProgress(payload))
         : () => {};
     const offImageActivity = typeof options.onImageActivity === 'function'
-        ? options.onImageActivity((event) => generationStrip.activity(event))
+        ? options.onImageActivity((event) => {
+            if (event && event.id && event.kind !== 'waitCg') {
+                if (event.type === 'start') activeStoryImages.add(event.id);
+                else if (event.type === 'end') activeStoryImages.delete(event.id);
+            }
+            generationStrip.activity(event);
+        })
         : () => {};
 
     const ankeStore = createAnkeStore({
@@ -116543,6 +116725,7 @@ function createIgsReaderHost(options = {}) {
             sceneAssets: current.snapshot && current.snapshot.readerSettings && current.snapshot.readerSettings._sceneAssets,
             spriteHeads: current.snapshot && current.snapshot.readerSettings && current.snapshot.readerSettings.spriteHeads,
         });
+        waitCgRecentLines = Array.isArray(model.replay) ? model.replay.slice(0, 4) : [];
         waitStage.update(model);
         return model;
     }
@@ -116582,6 +116765,7 @@ function createIgsReaderHost(options = {}) {
         const settings = (current.snapshot && current.snapshot.readerSettings && current.snapshot.readerSettings.waitStage) || null;
         waitStage.open(host, { embedded, settings, model: null });
         void refreshWaitStageModel(current);
+        void prepareWaitCgForWait(current, { allowGenerate: true });
     }
 
     // 工具栏「小游戏」：不等回复也把这一层叫出来玩，再按一次或点「返回阅读」收起。
@@ -117680,6 +117864,9 @@ function createIgsReaderHost(options = {}) {
         syncReaderMountForMode(state.activeReader, nextMode);
         state.activeReader.snapshot = snapshot;
         waitStage.syncSettings(readerSettings.waitStage);
+        if (waitStage.isOpen() && !waitStage.isPlaying() && readerSettings.waitStage && readerSettings.waitStage.cgEnabled) {
+            void prepareWaitCgForWait(state.activeReader, { allowGenerate: false });
+        }
         updateMountedReader(snapshot);
         readerStaleBehindSettings = false;
         return { ok: true };
@@ -119153,14 +119340,35 @@ ${row.key}`;
         Promise.resolve(album.capturePhoto({ ...photo, chatId })).catch(() => null);
     }
 
-    // CG 库面板：只展示 IGS 已出图的 CG；删除二次确认后走 clearIllustration，跳转只限当前聊天。
-    function openCgGallery() {
+    // CG 库面板：只展示 IGS 已出图的 CG，同时支持切换查看与管理本卡过场等待CG。
+    function openCgGallery(opts = {}) {
         const current = state.activeReader;
         const overlay = current && current.dom && current.dom.overlay;
         if (!overlay || !overlay.ownerDocument || !options.cgGallery) return { ok: false, reason: 'cg-gallery-unavailable' };
         ensureReaderFeatureStyle(overlay.ownerDocument, 'panels');
+        const cardKey = waitCgCardKey();
         const panel = createCgGalleryPanel(overlay.ownerDocument, {
             service: options.cgGallery,
+            initialTab: opts && opts.tab === 'waitCg' ? 'waitCg' : 'story',
+            waitCg: {
+                list: () => waitCgService.list(cardKey),
+                setFavorite: async (id, favorite) => {
+                    const res = await waitCgService.toggleFavorite(id, favorite);
+                    if (waitStage.isOpen()) {
+                        const items = await waitCgService.list(cardKey);
+                        if (waitStage.isOpen()) waitStage.setWaitCgState({ items });
+                    }
+                    return res;
+                },
+                remove: async (id) => {
+                    const res = await waitCgService.remove(id);
+                    if (waitStage.isOpen()) {
+                        const items = await waitCgService.list(cardKey);
+                        if (waitStage.isOpen()) waitStage.setWaitCgState({ items });
+                    }
+                    return res;
+                },
+            },
             storage: (options.global || globalThis).localStorage,
             getChatId: () => (typeof options.getCurrentChatId === 'function' ? options.getCurrentChatId() : ''),
             confirm: (message) => pageModal.confirm(message),
@@ -129187,6 +129395,21 @@ const KIND_MODEL_OPTIONS = Object.freeze([
     ['nai-diffusion-4-full-inpainting', 'NAI Diffusion V4 Full Inpainting'],
 ]);
 
+const WAIT_CG_SIZE_OPTIONS = Object.freeze([
+    ['1216x832', '横图 · 1216×832（默认）'],
+    ['832x1216', '竖图 · 832×1216'],
+    ['1024x1024', '方图 · 1024×1024'],
+]);
+
+// 输入框手填；右侧箭头展开横图/竖图/方图常用尺寸，选中即写入输入框。
+function sizePresetPicker(path, value, presets = WAIT_CG_SIZE_OPTIONS, placeholder = '手填尺寸或右侧选择，留空默认 1216x832') {
+    const current = String(value || '').trim();
+    const options = ['<option value="" selected hidden></option>'].concat(
+        (Array.isArray(presets) ? presets : []).map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`),
+    ).join('');
+    return `<div class="igs-settings-model igs-settings-kind-model"><input data-path="${esc(path)}" value="${esc(current)}" placeholder="${esc(placeholder)}"><select data-model-sync="${esc(path)}" aria-label="选择常用尺寸" title="选择常用尺寸">${options}</select></div>`;
+}
+
 // 输入框手填；右侧箭头展开内置列表与已拉取的模型，选中即写入输入框。
 function kindModelPicker(path, value, extraModels) {
     const current = String(value || '').trim();
@@ -130100,6 +130323,7 @@ __igsDefine(exports, "renderChatShowSettings", () => renderChatShowSettings);
 __igsDefine(exports, "renderSystemRoleSettings", () => renderSystemRoleSettings);
 __igsDefine(exports, "renderSystemRoleAdvanced", () => renderSystemRoleAdvanced);
 __igsDefine(exports, "renderWeatherFxSettings", () => renderWeatherFxSettings);
+__igsDefine(exports, "sizePresetPicker", () => sizePresetPicker);
 __igsDefine(exports, "kindModelPicker", () => kindModelPicker);
 __igsDefine(exports, "renderCustomFontManager", () => renderCustomFontManager);
 __igsDefine(exports, "modelPicker", () => modelPicker);
@@ -138895,11 +139119,11 @@ function createImageBackend({ nai, getBridge, getSceneAssets, readReferenceImage
         return describe().mode === 'nai';
     }
 
-    // 生图 → 图像来源 → 分类型模型：剧情 CG / 立绘 / 背景 / 物品各自的模型，留空跟随默认。
+    // 生图 → 图像来源 → 分类型模型：剧情 CG / 立绘 / 背景 / 物品 / 过场等待CG 各自的模型，留空跟随默认。
     // 内置 NAI 改 settings.model，数据库生图经 params.model 传给插件；智绘姬 / 柏宝绘没有模型参数，仍用插件自己的。
     function kindModel(meta) {
-        const kind = meta && meta.imageKind;
-        if (kind !== 'cg' && kind !== 'sprite' && kind !== 'background' && kind !== 'item') return '';
+        const kind = meta && (meta.promptKind === 'waitCg' ? 'waitCg' : meta.imageKind);
+        if (kind !== 'cg' && kind !== 'sprite' && kind !== 'background' && kind !== 'item' && kind !== 'waitCg') return '';
         const imageApi = readBridge(undefined, meta).imageApi || {};
         return String(imageApi[`${kind}Model`] || '').trim();
     }
@@ -139211,8 +139435,9 @@ function createImageBackend({ nai, getBridge, getSceneAssets, readReferenceImage
     }
 
     function taskModel(meta, config) {
+        const kind = meta && (meta.promptKind === 'waitCg' ? 'waitCg' : meta.imageKind);
         return Object.hasOwn(meta, 'model') ? meta.model
-            : config.imageApi?.[`${meta.imageKind}Model`] || config.autoIllustration.nai.model;
+            : config.imageApi?.[`${kind}Model`] || config.autoIllustration.nai.model;
     }
 
     function prependPrompt(head, tail) {
@@ -181111,7 +181336,7 @@ function findAction(target) {
 
 // options: service（createCgLibrary 的返回值）, storage（记排序偏好）, getChatId(), confirm(message) → Promise<boolean>|boolean, onJump(entry), onReroll(entry) → Promise<{ok, reason, error}>
 function createCgGalleryPanel(doc, options = {}) {
-    const { service } = options;
+    const { service, waitCg } = options;
     let root = null;
     let host = null;
     let view = null;
@@ -181122,6 +181347,12 @@ function createCgGalleryPanel(doc, options = {}) {
     let viewerJob = Promise.resolve();
     let viewerController = null;
     let zipping = false;
+    let waitTab = Boolean(waitCg && options.initialTab === 'waitCg');
+    let waitItems = [];
+    let waitLoaded = false;
+    let waitFavoritesOnly = false;
+    let waitOldestFirst = false;
+    let waitNotice = '';
 
     const chatId = () => { try { return String(options.getChatId?.() || ''); } catch (_) { return ''; } };
     const query = (selector) => (root && typeof root.querySelector === 'function' ? root.querySelector(selector) : null);
@@ -181155,8 +181386,89 @@ function createCgGalleryPanel(doc, options = {}) {
             + `</div></li>`;
     }
 
+    function filteredWaitItems() {
+        const list = waitFavoritesOnly ? waitItems.filter((item) => item && item.favorite) : waitItems.slice();
+        list.sort((a, b) => (waitOldestFirst ? (a.createdAt || 0) - (b.createdAt || 0) : (b.createdAt || 0) - (a.createdAt || 0)));
+        return list;
+    }
+
+    async function loadWaitItems() {
+        if (!waitCg || typeof waitCg.list !== 'function') return;
+        try {
+            const list = await waitCg.list();
+            waitItems = Array.isArray(list) ? list.filter((item) => item && item.id && item.dataUrl) : [];
+        } catch (_) {
+            waitItems = [];
+        }
+        waitLoaded = true;
+        if (root && waitTab) render();
+    }
+
+    function downloadWaitDataUrl(item) {
+        if (!doc || !item || !item.dataUrl) return;
+        const link = doc.createElement('a');
+        link.href = item.dataUrl;
+        link.download = `${item.id || 'igs-wait-cg'}.png`;
+        if (doc.body && typeof doc.body.appendChild === 'function') {
+            doc.body.appendChild(link);
+            link.click();
+            if (typeof link.remove === 'function') link.remove();
+        } else if (typeof link.click === 'function') {
+            link.click();
+        }
+    }
+
+    function openWaitViewer(item) {
+        if (!host || !item || !item.dataUrl) return;
+        closeViewer();
+        viewing = `wait:${item.id}`;
+        viewerEl = doc.createElement('div');
+        viewerEl.id = 'igs-cg-viewer';
+        viewerEl.setAttribute('role', 'dialog');
+        viewerEl.setAttribute('aria-modal', 'true');
+        viewerEl.setAttribute('aria-label', '过场等待CG 大图');
+        viewerEl.setAttribute('tabindex', '-1');
+        const src = safeItemImageUrl(item.dataUrl);
+        viewerEl.innerHTML = (src ? `<img src="${escapeHtml(src)}" alt="过场等待CG">` : '')
+            + `<button type="button" class="igs-cg-viewer-download" data-cg-act="wait-download" data-cg-key="${escapeHtml(item.id)}">下载原图</button>`
+            + '<button type="button" class="igs-cg-viewer-close" aria-label="关闭大图">×</button>';
+        viewerEl.addEventListener('click', onViewerClick);
+        viewerEl.addEventListener('keydown', onKeydown);
+        host.appendChild(viewerEl);
+        viewerEl.focus?.();
+    }
+
+    function renderWaitTab() {
+        const toggle = (act, on, label) => `<button type="button" class="igs-cg-filter" data-cg-act="${act}" aria-pressed="${on}">${label}</button>`;
+        const list = filteredWaitItems();
+        const unfavCount = waitItems.filter((item) => !item.favorite).length;
+        const clearBtn = unfavCount > 0 ? `<button type="button" class="is-danger" data-cg-act="wait-clear-unfav">清空未收藏（${unfavCount} 张）</button>` : '';
+        const gridHtml = list.length
+            ? `<ul class="igs-cg-grid">${list.map((item) => {
+                const src = safeItemImageUrl(item.dataUrl);
+                return `<li class="igs-cg-tile" data-cg-tile="wait:${escapeHtml(item.id)}">`
+                    + `<button type="button" class="igs-cg-thumb" data-cg-act="wait-view" data-cg-key="${escapeHtml(item.id)}" aria-label="查看过场等待CG">${src ? `<img src="${escapeHtml(src)}" alt="" decoding="async">` : ''}</button>`
+                    + `<div class="igs-cg-meta"><span>过场等待CG</span>${item.favorite ? '<span class="igs-cg-fav-mark" aria-label="已收藏">★</span>' : ''}</div>`
+                    + `<div class="igs-cg-actions">`
+                    + `<button type="button" data-cg-act="wait-favorite" data-cg-key="${escapeHtml(item.id)}" aria-pressed="${Boolean(item.favorite)}">${item.favorite ? '取消收藏' : '收藏'}</button>`
+                    + `<button type="button" data-cg-act="wait-download" data-cg-key="${escapeHtml(item.id)}">下载</button>`
+                    + `<button type="button" class="is-danger" data-cg-act="wait-delete" data-cg-key="${escapeHtml(item.id)}">删除</button>`
+                    + `</div></li>`;
+            }).join('')}</ul>`
+            : `<p class="igs-cg-empty">${waitLoaded ? '本卡还没有过场等待CG' : '加载中…'}</p>`;
+        root.innerHTML = `<header class="igs-cg-head"><h2>CG 库</h2><span class="igs-cg-head-actions">${clearBtn}<button type="button" data-cg-act="close" aria-label="关闭 CG 库">×</button></span></header>`
+            + `<div class="igs-cg-filters" role="group" aria-label="筛选">${toggle('tab-wait-cg', true, '过场等待CG')}${toggle('wait-filter-favorite', waitFavoritesOnly, '只看收藏')}${toggle('wait-order', waitOldestFirst, waitOldestFirst ? '最早在前' : '最新在前')}</div>`
+            + (list.length ? `<div class="igs-cg-pager"><span>本卡共 ${list.length} 张</span></div>` : '')
+            + `<p class="igs-cg-notice" role="status" data-cg-status${waitNotice ? '' : ' hidden'}>${escapeHtml(waitNotice)}</p>`
+            + gridHtml;
+    }
+
     function render() {
         if (!root || !view) return;
+        if (waitTab && waitCg) {
+            renderWaitTab();
+            return;
+        }
         const s = view.state;
         const filters = s.filters;
         const toggle = (act, on, label) => `<button type="button" class="igs-cg-filter" data-cg-act="${act}" aria-pressed="${on}">${label}</button>`;
@@ -181168,8 +181480,9 @@ function createCgGalleryPanel(doc, options = {}) {
             : (s.list.length ? `<div class="igs-cg-pager"><span>共 ${s.list.length} 张</span></div>` : '');
         const zip = s.list.length ? `<button type="button" data-cg-act="download-listed"${zipping ? ' disabled' : ''}>${zipping ? '打包中…' : `打包下载 ${s.list.length} 张`}</button>` : '';
         const batch = zip + (s.entries.length ? `<button type="button" class="is-danger" data-cg-act="delete-listed">删除本页 ${s.entries.length} 张</button>` : '');
+        const waitTabBtn = waitCg ? toggle('tab-wait-cg', false, '过场等待CG') : '';
         root.innerHTML = `<header class="igs-cg-head"><h2>CG 库</h2><span class="igs-cg-head-actions">${batch}<button type="button" data-cg-act="close" aria-label="关闭 CG 库">×</button></span></header>`
-            + `<div class="igs-cg-filters" role="group" aria-label="筛选">${toggle('filter-favorite', filters.favoritesOnly, '只看收藏')}${toggle('filter-hidden', filters.showHidden, '显示已隐藏')}${toggle('filter-chat', Boolean(filters.chatId), '只看当前聊天')}${toggle('order', Boolean(filters.oldestFirst), filters.oldestFirst ? '最早在前' : '最新在前')}</div>`
+            + `<div class="igs-cg-filters" role="group" aria-label="筛选">${waitTabBtn}${toggle('filter-favorite', filters.favoritesOnly, '只看收藏')}${toggle('filter-hidden', filters.showHidden, '显示已隐藏')}${toggle('filter-chat', Boolean(filters.chatId), '只看当前聊天')}${toggle('order', Boolean(filters.oldestFirst), filters.oldestFirst ? '最早在前' : '最新在前')}</div>`
             + pager
             + `<p class="igs-cg-notice" role="status" data-cg-status${status ? '' : ' hidden'}>${escapeHtml(status)}</p>`
             + list;
@@ -181197,6 +181510,7 @@ function createCgGalleryPanel(doc, options = {}) {
     function onViewChange(type, key) {
         if (!root) return;
         if (root.isConnected === false) { close(); return; }
+        if (waitTab) return;
         if (type === 'list') render();
         else if (type === 'thumb') patchTile(key);
         else if (type === 'entry' && viewing === key) {
@@ -181213,6 +181527,11 @@ function createCgGalleryPanel(doc, options = {}) {
         const hit = findAction(event && event.target);
         if (hit && hit.act === 'reroll') { queueAct('reroll', hit.key); return; }
         if (hit && hit.act === 'download') { queueAct('download', hit.key); return; }
+        if (hit && hit.act === 'wait-download') {
+            const item = waitItems.find((x) => x && x.id === hit.key);
+            if (item) downloadWaitDataUrl(item);
+            return;
+        }
         closeViewer();
     }
 
@@ -181267,7 +181586,43 @@ function createCgGalleryPanel(doc, options = {}) {
         });
     }
 
+    async function handleWaitAction(act, key) {
+        if (!waitCg) return;
+        if (act === 'wait-clear-unfav') {
+            const targets = waitItems.filter((item) => item && !item.favorite);
+            if (!targets.length) return;
+            const ask = typeof options.confirm === 'function' ? options.confirm : () => false;
+            if (!(await ask(`清空本卡 ${targets.length} 张未收藏的过场等待CG？已收藏的图会保留。`))) return;
+            for (const item of targets) await waitCg.remove(item.id);
+            if (viewing && targets.some((item) => `wait:${item.id}` === viewing)) closeViewer();
+            waitNotice = `已清空 ${targets.length} 张未收藏过场图`;
+            await loadWaitItems();
+            return;
+        }
+        const item = waitItems.find((x) => x && x.id === key);
+        if (!item) return;
+        if (act === 'wait-favorite') {
+            const next = !item.favorite;
+            await waitCg.setFavorite(item.id, next);
+            waitNotice = next ? '已收藏，不会自动轮替删除' : '已取消收藏';
+            await loadWaitItems();
+            return;
+        }
+        if (act === 'wait-delete') {
+            const ask = typeof options.confirm === 'function' ? options.confirm : () => false;
+            if (!(await ask('删除这张过场等待CG？无法恢复。'))) return;
+            await waitCg.remove(item.id);
+            if (viewing === `wait:${item.id}`) closeViewer();
+            waitNotice = '已删除';
+            await loadWaitItems();
+        }
+    }
+
     async function handle(act, key) {
+        if (act.startsWith('wait-')) {
+            await handleWaitAction(act, key);
+            return;
+        }
         if (!view) return;
         const entry = key ? view.find(key) : null;
         if (act === 'download-listed') {
@@ -181368,6 +181723,25 @@ function createCgGalleryPanel(doc, options = {}) {
         const { act, key } = hit;
         if (act === 'close') { close(); return; }
         if (act === 'close-view') { closeViewer(); return; }
+        if (act === 'tab-wait-cg' && waitCg) {
+            waitTab = !waitTab;
+            waitNotice = '';
+            render();
+            if (waitTab) void loadWaitItems();
+            return;
+        }
+        if (act === 'wait-filter-favorite') { waitFavoritesOnly = !waitFavoritesOnly; render(); return; }
+        if (act === 'wait-order') { waitOldestFirst = !waitOldestFirst; render(); return; }
+        if (act === 'wait-view') {
+            const item = waitItems.find((x) => x && x.id === key);
+            if (item) openWaitViewer(item);
+            return;
+        }
+        if (act === 'wait-download') {
+            const item = waitItems.find((x) => x && x.id === key);
+            if (item) { downloadWaitDataUrl(item); waitNotice = '已开始下载原图'; render(); }
+            return;
+        }
         if (act === 'page-prev') { if (view.state.page > 0) view.goto(view.state.page - 1); return; }
         if (act === 'page-next') { if (view.state.page < view.state.pages - 1) view.goto(view.state.page + 1); return; }
         if (act === 'filter-favorite') { view.setFilters({ favoritesOnly: !view.state.filters.favoritesOnly }); return; }
@@ -181403,6 +181777,7 @@ function createCgGalleryPanel(doc, options = {}) {
         view = createCgLibraryView(service || null, { onChange: onViewChange, storage: options.storage });
         render();
         view.open();
+        if (waitTab && waitCg) void loadWaitItems();
         return { ok: true };
     }
 
@@ -209532,12 +209907,12 @@ async function handleSettingsAction(action, ctx) {
         return closeSettings();
     }
 
-    // 生图页的「打开 CG 库」：先按正常流程关闭设置（保存草稿），再在阅读器里打开 CG 库。
-    if (normalizedAction === 'open-cg-gallery') {
+    // 生图页 / 等待过场的「打开 CG 库」：先按正常流程关闭设置（保存草稿），再在阅读器里打开 CG 库。
+    if (normalizedAction === 'open-cg-gallery' || normalizedAction === 'open-wait-cg-gallery') {
         if (typeof options.openCgGallery !== 'function') return { ok: false, reason: 'cg-gallery-unavailable' };
         const closed = closeSettings();
         if (closed && closed.ok === false) return closed;
-        const opened = options.openCgGallery();
+        const opened = options.openCgGallery(normalizedAction === 'open-wait-cg-gallery' ? { tab: 'waitCg' } : undefined);
         const globalObj = options.global || globalThis;
         if (opened && opened.ok === false) pageAlert(dialogs, globalObj, '请先打开阅读器，再查看CG库。');
         return opened;
@@ -219209,7 +219584,7 @@ const PROFILE_PATHS = Object.freeze({
         'bridge.autoIllustration.nai.cloudQueue.enabled', 'bridge.autoIllustration.nai.cloudQueue.endpoint',
         'bridge.autoIllustration.nai.cloudQueue.timeoutMs',
         'bridge.autoIllustration.nai.model', 'bridge.imageApi.mode', 'bridge.imageApi.cgModel', 'bridge.imageApi.spriteModel',
-        'bridge.imageApi.backgroundModel', 'bridge.imageApi.itemModel',
+        'bridge.imageApi.backgroundModel', 'bridge.imageApi.itemModel', 'bridge.imageApi.waitCgModel',
     ],
     llm: ['bridge.autoIllustration.llm.endpoint', 'bridge.autoIllustration.llm.apiKey', 'bridge.autoIllustration.llm.model',
         'bridge.autoIllustration.llm.includeHeaders', 'bridge.autoIllustration.llm.includeBody', 'bridge.autoIllustration.llm.excludeBody'],
@@ -219217,7 +219592,7 @@ const PROFILE_PATHS = Object.freeze({
 const KIND_LABEL = Object.freeze({ image: '生图', llm: '备用模型' });
 
 // 这些字段在 change 事件后立即落盘：后台生图任务读的是已保存配置。
-const IMMEDIATE_SAVE_PATH = /^bridge\.(?:autoIllustration\.nai\.(?:endpoint|apiKey|transport|model|directorEmotion|expressionRoute|minIntervalEnabled|minIntervalMs|effort|cloudQueue\.(?:enabled|endpoint|timeoutMs))|autoIllustration\.assets\.anchored(?:Width|Height)|autoIllustration\.llm\.(?:endpoint|apiKey|model|includeHeaders|includeBody|excludeBody)|imageApi\.(?:mode|\w+Model))$/;
+const IMMEDIATE_SAVE_PATH = /^bridge\.(?:autoIllustration\.nai\.(?:endpoint|apiKey|transport|model|directorEmotion|expressionRoute|minIntervalEnabled|minIntervalMs|effort|cloudQueue\.(?:enabled|endpoint|timeoutMs))|autoIllustration\.assets\.(?:anchored(?:Width|Height)|waitCgSize)|autoIllustration\.llm\.(?:endpoint|apiKey|model|includeHeaders|includeBody|excludeBody)|imageApi\.(?:mode|\w+Model))$/;
 function isImmediateSavePath(path) {
     return IMMEDIATE_SAVE_PATH.test(String(path || ''));
 }
@@ -219658,6 +220033,8 @@ const EXTRA_ENTRIES = Object.freeze([
     { id: 'creature-battle-fx', label: '非人演出', group: 'special', open: [], path: 'readerSettings.battleFx.creature', aliases: ['怪物演出', '威吓', '群怪', '收服', '狂暴', '战斗'] },
     { id: 'creature-framing', label: '非人角色取景与情绪档', aliases: ['半身', '全身', '半人形', '取景', '情绪档', '四档', '差分'], page: 'chars' },
     { id: 'creature-artist', label: '非人画师串', aliases: ['怪物画师', '分区画师', '画师'], page: 'kinds', open: ['perf-prompt-kind-creature'] },
+    { id: 'wait-cg-artist', label: '过场等待CG画师串 / 模型 / 尺寸', aliases: ['等待过场画师', '过场等待CG模型', '过场等待CG尺寸', '过场模型', '过场尺寸', '番外画师', '过场画师', '分区画师', '画师'], page: 'kinds', open: ['prompt-group-cg', 'perf-prompt-kind-waitCg'] },
+    { id: 'wait-cg', label: '过场等待CG', aliases: ['等待过场图', '番外图', '过场图', '等待CG', '加载壁纸'], group: 'text', open: ['perf-wait-cg'], path: 'readerSettings.waitStage.cgEnabled' },
     { id: 'creature-prompt-rule', label: '非人写词规则', aliases: ['怪物写词', '写词规则', '姿态差分', '提示词预设'], page: 'img-prompt', open: ['image-prompt-editor'] },
     { id: 'sprite-scale', label: '立绘缩放与高度', aliases: ['立绘太大', '立绘太小', '缩放', '高度', '人物大小'], page: 'chars', open: ['sprite-display'] },
     { id: 'panel-glass', label: '面板透明度', aliases: ['面板玻璃', '玻璃', '玻璃浓度', '毛玻璃', '半透明', '透明度'], page: 'style', open: ['dialog-glass'], path: 'readerSettings.glassOpacity' },
@@ -220241,7 +220618,17 @@ function renderTextFields(textFx, clickWait, waitStage, more) {
     const wait = featureRow(more, 'wait-stage', `${P}.waitStage.enabled`, waitStage.enabled, '等待过场', '等待回复时轮播角色台词', grid(
         checkbox(`${P}.waitStage.voice`, waitStage.voice, '回放角色台词时带一声语气音'))
         + field(`${P}.waitStage.lineSeconds`, '每句停留', segmentedInput(`${P}.waitStage.lineSeconds`, String(waitStage.lineSeconds), [['4', '4秒'], ['6', '6秒'], ['8', '8秒'], ['12', '12秒']], '每句停留')))
-        + featureRow(more, 'wait-games', `${P}.waitStage.games`, waitStage.games, '小游戏');
+        + featureRow(more, 'wait-games', `${P}.waitStage.games`, waitStage.games, '小游戏')
+        + featureRow(more, 'wait-cg', `${P}.waitStage.cgEnabled`, waitStage.cgEnabled, '过场等待CG', '等待回复时展示轻松可爱番外图',
+            field(`${P}.waitStage.cgPromptMode`, '写词方式', segmentedInput(`${P}.waitStage.cgPromptMode`, waitStage.cgPromptMode, [['builtin', '内置世界观词库'], ['llm', '备用模型现编']], '写词方式'))
+            + field(`${P}.waitStage.cgFrequency`, '生成频率', segmentedInput(`${P}.waitStage.cgFrequency`, String(waitStage.cgFrequency), [['1', '每轮'], ['2', '每2轮'], ['5', '每5轮'], ['0', '仅手动']], '生成频率'))
+            + field(`${P}.waitStage.cgMaxCount`, '本卡图集上限', segmentedInput(`${P}.waitStage.cgMaxCount`, String(waitStage.cgMaxCount), [['8', '8张'], ['12', '12张'], ['20', '20张'], ['0', '不限']], '本卡图集上限'))
+            + field(`${P}.waitStage.cgCastMode`, '出镜角色', selectInput(`${P}.waitStage.cgCastMode`, waitStage.cgCastMode, [
+                ['auto', '随机 1～2 人（优先 user + 当前在场）'],
+                ['pair', '双人互动（user + 当前在场）'],
+                ['solo', '单人（当前在场角色）'],
+            ]))
+            + '<button type="button" class="igs-settings-action" data-action="open-wait-cg-gallery">在 CG 库中查看与管理本卡过场图</button>');
     return { textFx: tfx, clickWaitMark, waitStage: wait };
 }
 
@@ -220789,7 +221176,7 @@ const { isGeneratedAssetUrl, normalizeGeneratedLibrary } = require("src/scene/as
 const { createOutfitResolver, isBuiltinNudeOutfit } = require("src/scene/character-outfits.js");
 const { readVisibleDefaultOutfit, pickOutfitSprite } = require("src/scene/character-appearance.js");
 const { renderEventCgList } = require("src/visual/igs-ui/settings-event-cg.js");
-const { CHARACTER_ADD_MENU, renderDnaCandidateBar, renderDnaOnlyCharacterList, kindModelPicker, checkbox, colorInput, field, renderCharacterAssetList, renderMoodGroupList, renderMoodReviewList, renderPinnedButtons, renderShortcutSettings, renderSceneAssetList, renderGeneratedAssetPane, countGeneratedWaiting, renderStageShakeSettings, renderChatShowSettings, renderSystemRoleSettings, renderSystemRoleAdvanced, renderWeatherFxSettings, renderCustomFontManager, renderTemplate, rangeInput, secretInput, segmentedInput, selectInput, textInput, textareaInput, numberInput, hiddenAttr, modelPicker, tableMultiSelect } = require("src/visual/igs-ui/settings-fields.js");
+const { CHARACTER_ADD_MENU, renderDnaCandidateBar, renderDnaOnlyCharacterList, kindModelPicker, sizePresetPicker, checkbox, colorInput, field, renderCharacterAssetList, renderMoodGroupList, renderMoodReviewList, renderPinnedButtons, renderShortcutSettings, renderSceneAssetList, renderGeneratedAssetPane, countGeneratedWaiting, renderStageShakeSettings, renderChatShowSettings, renderSystemRoleSettings, renderSystemRoleAdvanced, renderWeatherFxSettings, renderCustomFontManager, renderTemplate, rangeInput, secretInput, segmentedInput, selectInput, textInput, textareaInput, numberInput, hiddenAttr, modelPicker, tableMultiSelect } = require("src/visual/igs-ui/settings-fields.js");
 const { NSFW_COUNT_MAX, CONSISTENCY_MODEL_OPTIONS, normalizeAutoIllustrationSettings } = require("src/generated-images/illustration/auto-illustration-settings.js");
 const { describeLlmReady } = require("src/generated-images/illustration/caption-writer.js");
 const { normalizeImageSourceMode, mergeLegacyNaiSettings } = require("src/generated-images/image-backend.js");
@@ -221206,7 +221593,7 @@ function createSettingsRenderer({ normalizeUnifiedSettings, options, rerenderSet
             const medium = isNaiMediumModel(effectiveNai.model);
             const directMedium = isNaiMediumModel(auto.nai.model);
             const hasEffortModel = directMedium || [auto.nai.model, auto.consistencyModel,
-                ...['cgModel', 'spriteModel', 'backgroundModel', 'itemModel'].map(key => imageApi[key])].some(supportsNaiEffort);
+                ...['cgModel', 'spriteModel', 'backgroundModel', 'itemModel', 'waitCgModel'].map(key => imageApi[key])].some(supportsNaiEffort);
             // 只在画师串与分类模型不生效的来源下提示。
             const contentNotes = {
                 extension: '当前图像来源：智绘姬，不使用画师串与分类模型。',
@@ -221281,6 +221668,7 @@ function createSettingsRenderer({ normalizeUnifiedSettings, options, rerenderSet
                 autoAssetSpriteSizeField: field('bridge.autoIllustration.assets.spriteSize', '立绘尺寸', textInput('bridge.autoIllustration.assets.spriteSize', auto.assets.spriteSize, '832x1216')),
                 autoAssetBackgroundSizeField: field('bridge.autoIllustration.assets.backgroundSize', '背景尺寸', textInput('bridge.autoIllustration.assets.backgroundSize', auto.assets.backgroundSize, '1216x832')),
                 autoCgSizeField: field('bridge.autoIllustration.assets.cgSize', 'CG 尺寸', textInput('bridge.autoIllustration.assets.cgSize', auto.assets.cgSize, '留空自动适配')),
+                autoWaitCgSizeField: field('bridge.autoIllustration.assets.waitCgSize', '过场等待CG 尺寸', sizePresetPicker('bridge.autoIllustration.assets.waitCgSize', auto.assets.waitCgSize)),
                 autoAssetBackgroundTemplateField: field('bridge.autoIllustration.assets.templates.background', '场景正向提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.background', auto.assets.templates.background, '必须包含 {tags}')),
                 autoAssetBackgroundNegativeTemplateField: field('bridge.autoIllustration.assets.templates.backgroundNegative', '场景负面提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.backgroundNegative', auto.assets.templates.backgroundNegative, '不希望场景出现的 tag')),
                 autoAssetSpriteTemplateField: field('bridge.autoIllustration.assets.templates.sprite', '人物正向提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.sprite', auto.assets.templates.sprite, '必须包含 {tags}')),
@@ -221371,6 +221759,7 @@ function createSettingsRenderer({ normalizeUnifiedSettings, options, rerenderSet
                         + `<div class="igs-settings-sub" data-image-feature="backfill"${hiddenAttr(!auto.interludeEnabled && !auto.nsfwEnabled)}>${imageFields.autoBackfillField}</div>`,
                     nsfw: imageFields.autoNsfwField
                         + `<div class="igs-settings-sub" data-image-feature="nsfw"${imageFields.autoNsfwHidden}>${grid(imageFields.autoNsfwCountField)}</div>`,
+                    waitCg: grid(imageFields.autoWaitCgSizeField, kindModel('waitCg', '过场等待CG 模型')),
                     inpaint: sourceMode === 'nai' || sourceMode === 'dbgen'
                         ? imageFields.directorEmotionField + grid(imageFields.consistencyStrengthField, imageFields.consistencyModelField) : '',
                 },
@@ -223427,9 +223816,9 @@ const FORM_VIEW = [
 ];
 // [卡片标题, 画师串分类, slots 键]
 const GROUPS = [['角色', ['sprite', 'wardrobe', 'expression', 'avatar', 'creature'], 'character'],
-    ['场景与物品', ['background', 'item'], 'scene'], ['CG', ['cg', 'nsfwCg'], 'cg']];
-// 该分类入口之前先放的生成开关（NSFW 开关紧贴自己的入口行）。
-const SLOT_BEFORE = { nsfwCg: 'nsfw' };
+    ['场景与物品', ['background', 'item'], 'scene'], ['CG', ['cg', 'nsfwCg', 'waitCg'], 'cg']];
+// 该分类入口之前先放的生成开关或独立尺寸/模型设置（NSFW 开关与过场等待CG 尺寸/模型紧贴自己的画师串入口行）。
+const SLOT_BEFORE = { nsfwCg: 'nsfw', waitCg: 'waitCg' };
 const LABEL = new Map(PROMPT_KINDS);
 
 function builtinBlock(items) {
@@ -245171,6 +245560,9 @@ const { getWaitStageGamePack, listWaitStageGameIds, startWaitStageGamePack, subs
 const { ORIGINAL_READER_ICONS } = require("src/visual/igs-ui/reader-icons.js");
 const QUOTE_MAX = 34;
 const TURN_LOOKBACK = 6;
+const WAIT_CG_ICONS = Object.freeze({
+    star: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+});
 
 // 回放池：最近几楼的 AI 正文里角色说过的话（去标签、截断、去重）。
 function collectWaitStageLines(turns, options = {}) {
@@ -245370,6 +245762,10 @@ function createWaitStageRuntime(options = {}) {
     const onDismiss = typeof options.onDismiss === 'function' ? options.onDismiss : () => {};
     // 全屏等待层盖住了工具栏的退出键：右上角另放一个，生成照常在酒馆里跑。
     const onClose = typeof options.onClose === 'function' ? options.onClose : null;
+    const onCgRedraw = typeof options.onCgRedraw === 'function' ? options.onCgRedraw : null;
+    const onCgToggleFavorite = typeof options.onCgToggleFavorite === 'function' ? options.onCgToggleFavorite : null;
+    const onCgRemove = typeof options.onCgRemove === 'function' ? options.onCgRemove : null;
+    const onCgAbort = typeof options.onCgAbort === 'function' ? options.onCgAbort : () => {};
     const loadImage = typeof options.loadImage === 'function' ? options.loadImage : (url) => String(url || '');
     const releaseImages = typeof options.releaseImages === 'function' ? options.releaseImages : () => {};
     const timers = options.timers || globalThis;
@@ -245399,6 +245795,24 @@ function createWaitStageRuntime(options = {}) {
     // 从工具栏主动打开的「小游戏」：没有在等的回复，返回就是收起这一层。
     let play = false;
     let dotsBox = null;
+    // 过场等待CG 运行状态：零解释文字，仅在开启且有图或生图中时展示。
+    let cgItems = [];
+    let cgCurrentId = '';
+    let cgBusy = false;
+    let cgHoldNew = false;
+    let cgPure = false;
+    let cgShowGames = false;
+    let cgCardBox = null;
+    let cgCardImg = null;
+    let cgCardBusy = null;
+    let cgCardBar = null;
+    let cgCardFavBtn = null;
+    let cgCardSaveBtn = null;
+    let cgCardDelBtn = null;
+    let cgPureToolBtn = null;
+    let cgSwitchBtn = null;
+    let cgRedrawBtn = null;
+    let cgGamesToggleBtn = null;
 
     function clearTimer() {
         if (timer != null) timers.clearTimeout(timer);
@@ -245473,8 +245887,99 @@ function createWaitStageRuntime(options = {}) {
         }
     }
 
+    function activeCgItem() {
+        if (!cgItems.length) return null;
+        return cgItems.find((item) => item && item.id === cgCurrentId) || cgItems[0] || null;
+    }
+
+    function isWaitCgShown() {
+        return Boolean(root && !minimal && !play && settings.cgEnabled && phase === 'wait' && !game && (activeCgItem() || cgBusy));
+    }
+
+    function downloadWaitCg(item) {
+        if (!doc || !item || !item.dataUrl) return;
+        try {
+            const link = doc.createElement('a');
+            link.href = item.dataUrl;
+            link.download = `${item.id || 'igs-wait-cg'}.png`;
+            if (doc.body && typeof doc.body.appendChild === 'function') {
+                doc.body.appendChild(link);
+                link.click();
+                if (typeof link.remove === 'function') link.remove();
+            } else if (typeof link.click === 'function') {
+                link.click();
+            }
+        } catch (error) {
+            // 下载失败不影响等待层。
+        }
+    }
+
+    function switchWaitCg() {
+        if (cgItems.length < 2) return;
+        const currentIndex = cgItems.findIndex((item) => item && item.id === cgCurrentId);
+        const nextItem = cgItems[(currentIndex + 1 + cgItems.length) % cgItems.length];
+        if (!nextItem) return;
+        cgCurrentId = nextItem.id;
+        renderWaitCg();
+    }
+
+    function renderWaitCg() {
+        if (!root) return;
+        const item = activeCgItem();
+        const active = isWaitCgShown();
+        root.classList.toggle('has-cg', active);
+        root.classList.toggle('is-pure', active && cgPure);
+
+        if (cgCardBox) {
+            cgCardBox.hidden = !active;
+            cgCardBox.classList.toggle('is-empty', !item);
+        }
+        if (cgCardImg) {
+            if (active && item && item.dataUrl) {
+                if (cgCardImg.getAttribute('src') !== item.dataUrl) cgCardImg.setAttribute('src', item.dataUrl);
+                cgCardImg.hidden = false;
+            } else {
+                cgCardImg.hidden = true;
+            }
+        }
+        if (cgCardBusy) cgCardBusy.classList.toggle('is-on', active && cgBusy);
+        if (cgCardBar) cgCardBar.hidden = !active || !item;
+
+        const fav = Boolean(item && item.favorite);
+        if (cgCardFavBtn) {
+            cgCardFavBtn.classList.toggle('is-fav', fav);
+            cgCardFavBtn.title = fav ? '取消收藏' : '收藏';
+            cgCardFavBtn.setAttribute('aria-pressed', fav ? 'true' : 'false');
+        }
+        if (cgPureToolBtn) cgPureToolBtn.hidden = !active;
+
+        const showCgActions = Boolean(root && !minimal && !play && settings.cgEnabled && phase === 'wait' && !game);
+        if (cgSwitchBtn) cgSwitchBtn.hidden = !showCgActions || cgItems.length < 2;
+        if (cgRedrawBtn) {
+            cgRedrawBtn.hidden = !showCgActions || !onCgRedraw;
+            cgRedrawBtn.disabled = cgBusy;
+            cgRedrawBtn.textContent = cgBusy ? '绘图中…' : '再画一张';
+        }
+        const hasGames = Boolean(gamesRow && gamesRow.children.length > 0 && settings.games);
+        if (cgGamesToggleBtn) {
+            cgGamesToggleBtn.hidden = !active || !hasGames;
+            cgGamesToggleBtn.classList.toggle('is-on', cgShowGames);
+        }
+        if (gamesRow && active) {
+            gamesRow.hidden = Boolean(game) || phase !== 'wait' || !cgShowGames;
+        }
+        if (dotsBox && !play) {
+            dotsBox.hidden = Boolean(replyReady && active);
+        }
+        if (actions && phase === 'wait' && !game) {
+            const hasVisibleAction = Array.from(actions.children).some((node) => !node.hidden);
+            actions.hidden = !hasVisibleAction;
+        }
+    }
+
     function closeRoot() {
         clearTimer();
+        onCgAbort();
         releaseImages();
         if (root && root.parentNode && typeof root.parentNode.removeChild === 'function') {
             root.parentNode.removeChild(root);
@@ -245498,6 +246003,23 @@ function createWaitStageRuntime(options = {}) {
         phase = 'wait';
         play = false;
         dotsBox = null;
+        cgItems = [];
+        cgCurrentId = '';
+        cgBusy = false;
+        cgHoldNew = false;
+        cgPure = false;
+        cgShowGames = false;
+        cgCardBox = null;
+        cgCardImg = null;
+        cgCardBusy = null;
+        cgCardBar = null;
+        cgCardFavBtn = null;
+        cgCardSaveBtn = null;
+        cgCardDelBtn = null;
+        cgPureToolBtn = null;
+        cgSwitchBtn = null;
+        cgRedrawBtn = null;
+        cgGamesToggleBtn = null;
     }
 
     // 玩着的时候开始等回复：层留着、牌局不断，只把它变回等待过场。
@@ -245519,8 +246041,10 @@ function createWaitStageRuntime(options = {}) {
     function showNextFloorAction() {
         if (!nextButton || !actions) return;
         nextButton.hidden = false;
+        nextButton.classList.add('is-on');
         if (backButton) backButton.hidden = true;
         actions.hidden = false;
+        renderWaitCg();
         notifyHost();
     }
 
@@ -245542,12 +246066,16 @@ function createWaitStageRuntime(options = {}) {
             nextButton.disabled = false;
             nextButton.textContent = '加载下一楼';
         }
-        const note = status === 'failed'
-            ? '下一楼 · CG 生成失败'
-            : status === 'done'
-                ? '下一楼 · CG 已生成'
-                : '下一楼已就绪，点「加载下一楼」继续阅读';
-        setNote(note);
+        if (isWaitCgShown()) {
+            setNote('');
+        } else {
+            const note = status === 'failed'
+                ? '下一楼 · CG 生成失败'
+                : status === 'done'
+                    ? '下一楼 · CG 已生成'
+                    : '下一楼已就绪，点「加载下一楼」继续阅读';
+            setNote(note);
+        }
         showNextFloorAction();
     }
 
@@ -245583,6 +246111,7 @@ function createWaitStageRuntime(options = {}) {
         gameState = null;
         syncGameAttr();
         renderGames();
+        renderWaitCg();
         scheduleLine();
     }
 
@@ -245656,6 +246185,7 @@ function createWaitStageRuntime(options = {}) {
         board.hidden = false;
         if (gamesRow) gamesRow.hidden = true;
         syncGameAttr();
+        renderWaitCg();
         if (typeof pack.ensureStyle === 'function') pack.ensureStyle(doc);
         try {
             const own = gameState;
@@ -245682,10 +246212,11 @@ function createWaitStageRuntime(options = {}) {
         }
         if (!list.length) {
             gamesRow.hidden = true;
+            renderWaitCg();
             return;
         }
         if (typeof pack.ensureStyle === 'function') pack.ensureStyle(doc);
-        gamesRow.hidden = Boolean(game) || phase !== 'wait';
+        gamesRow.hidden = Boolean(game) || phase !== 'wait' || (isWaitCgShown() && !cgShowGames);
         list.forEach((id, index) => {
             const button = doc.createElement('button');
             button.type = 'button';
@@ -245698,12 +246229,31 @@ function createWaitStageRuntime(options = {}) {
             button.addEventListener('click', () => openGame(id));
             gamesRow.appendChild(button);
         });
+        renderWaitCg();
     }
 
     const offGamePack = subscribeWaitStageGamePack(() => {
         if (!root || phase !== 'wait' || game) return;
         renderGames();
     });
+
+    function setWaitCgState(patch = {}) {
+        if (!root) return;
+        if (typeof patch.aspectRatio === 'string' && patch.aspectRatio && cgCardBox && cgCardBox.style && typeof cgCardBox.style.setProperty === 'function') {
+            cgCardBox.style.setProperty('--igs-ws-cg-ratio', patch.aspectRatio);
+        }
+        if (Array.isArray(patch.items)) {
+            cgItems = patch.items.filter((item) => item && item.id && item.dataUrl);
+            if (!cgItems.some((item) => item.id === cgCurrentId)) {
+                cgCurrentId = cgItems[0] ? cgItems[0].id : '';
+            }
+        }
+        if (typeof patch.currentId === 'string') cgCurrentId = patch.currentId;
+        if (typeof patch.busy === 'boolean') cgBusy = patch.busy;
+        if (patch.isNew === true && activeCgItem()) cgHoldNew = true;
+        if (patch.isNew === false) cgHoldNew = false;
+        renderWaitCg();
+    }
 
     return {
         syncSettings(value) {
@@ -245714,7 +246264,10 @@ function createWaitStageRuntime(options = {}) {
                 closeGame();
                 if (replyReady && !imageHold) showNextFloorAction();
             } else if (phase === 'wait' && !game) renderGames();
+            renderWaitCg();
         },
+        setWaitCgState,
+        isHoldingForWaitCg: () => Boolean(root && !minimal && !play && settings.cgEnabled && cgHoldNew && activeCgItem()),
         dispose() {
             closeRoot();
             offGamePack();
@@ -245738,10 +246291,59 @@ function createWaitStageRuntime(options = {}) {
             root.setAttribute('data-igs-waitstage-phase', phase);
             root.setAttribute('role', play ? 'dialog' : 'status');
             root.setAttribute('aria-live', 'polite');
+            const openedRoot = root;
+
             body = mountNode(doc, 'igs-ws-body');
             dotsBox = mountNode(doc, 'igs-ws-dots', '<span class="igs-embedded-loading-dot"></span><span class="igs-embedded-loading-dot"></span><span class="igs-embedded-loading-dot"></span>');
             dotsBox.hidden = play;
             body.appendChild(dotsBox);
+
+            // 卡片模式纯图容器（零解释文字，仅右下角收藏/保存/删除三个轻图标）
+            cgCardBox = mountNode(doc, 'igs-ws-cg-card');
+            cgCardBox.hidden = true;
+            cgCardImg = doc.createElement('img');
+            cgCardImg.alt = '';
+            cgCardImg.hidden = true;
+            cgCardBusy = mountNode(doc, 'igs-ws-cg-busy', '<span class="igs-ws-cg-spinner"></span>');
+            cgCardBar = mountNode(doc, 'igs-ws-cg-card-bar');
+            cgCardBar.hidden = true;
+            const makeCardIconBtn = (attr, label, icon, handler) => {
+                const btn = doc.createElement('button');
+                btn.type = 'button';
+                btn.className = 'igs-ws-chip';
+                btn.innerHTML = `<span aria-hidden="true">${icon}</span>`;
+                btn.title = label;
+                btn.setAttribute('aria-label', label);
+                btn.setAttribute(attr, '1');
+                btn.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    if (root === openedRoot) handler();
+                });
+                return btn;
+            };
+            const triggerFav = () => {
+                const item = activeCgItem();
+                if (item && onCgToggleFavorite) onCgToggleFavorite(item);
+            };
+            const triggerSave = () => {
+                const item = activeCgItem();
+                if (item) downloadWaitCg(item);
+            };
+            const triggerDel = () => {
+                const item = activeCgItem();
+                if (item && onCgRemove) onCgRemove(item);
+            };
+            cgCardFavBtn = makeCardIconBtn('data-igs-waitcg-fav', '收藏', WAIT_CG_ICONS.star, triggerFav);
+            cgCardSaveBtn = makeCardIconBtn('data-igs-waitcg-save', '保存原图', ORIGINAL_READER_ICONS.save, triggerSave);
+            cgCardDelBtn = makeCardIconBtn('data-igs-waitcg-del', '删除', ORIGINAL_READER_ICONS.clearCg, triggerDel);
+            cgCardBar.appendChild(cgCardFavBtn);
+            cgCardBar.appendChild(cgCardSaveBtn);
+            cgCardBar.appendChild(cgCardDelBtn);
+            cgCardBox.appendChild(cgCardImg);
+            cgCardBox.appendChild(cgCardBusy);
+            cgCardBox.appendChild(cgCardBar);
+            body.appendChild(cgCardBox);
+
             lineBox = mountNode(doc, 'igs-ws-line');
             lineBox.hidden = minimal;
             noteBox = mountNode(doc, 'igs-ws-note igs-ws-state');
@@ -245756,12 +246358,37 @@ function createWaitStageRuntime(options = {}) {
             }
             actions = mountNode(doc, 'igs-ws-actions');
             actions.hidden = !play;
+
+            // 过场等待CG 底部原生小胶囊文字按钮
+            const makeActionChip = (attr, text, extraClass, handler) => {
+                const btn = doc.createElement('button');
+                btn.type = 'button';
+                btn.className = extraClass ? `igs-ws-chip ${extraClass}` : 'igs-ws-chip';
+                btn.textContent = text;
+                btn.hidden = true;
+                btn.setAttribute(attr, '1');
+                btn.addEventListener('click', () => {
+                    if (root === openedRoot) handler();
+                });
+                return btn;
+            };
+            cgSwitchBtn = makeActionChip('data-igs-waitcg-switch', '换一张', '', () => switchWaitCg());
+            cgRedrawBtn = makeActionChip('data-igs-waitcg-redraw', '再画一张', '', () => {
+                if (onCgRedraw && !cgBusy) onCgRedraw();
+            });
+            cgGamesToggleBtn = makeActionChip('data-igs-waitcg-games', '小游戏', '', () => {
+                cgShowGames = !cgShowGames;
+                renderWaitCg();
+            });
+            actions.appendChild(cgSwitchBtn);
+            actions.appendChild(cgRedrawBtn);
+            actions.appendChild(cgGamesToggleBtn);
+
             backButton = doc.createElement('button');
             backButton.type = 'button';
             backButton.className = 'igs-ws-chip';
             backButton.textContent = play ? '返回阅读' : '返回当前楼';
             backButton.setAttribute('data-igs-waitstage-back', '1');
-            const openedRoot = root;
             backButton.addEventListener('click', () => {
                 if (root !== openedRoot) return;
                 if (play) closeRoot();
@@ -245780,6 +246407,26 @@ function createWaitStageRuntime(options = {}) {
             const tools = mountNode(doc, 'igs-ws-tools');
             tools.setAttribute('aria-label', '等待页菜单');
             tools.setAttribute('role', 'group');
+            const makeToolButton = (action, label, icon, callback) => {
+                const button = doc.createElement('button');
+                button.type = 'button';
+                button.className = 'igs-ws-chip';
+                button.innerHTML = `<span aria-hidden="true">${icon}</span>`;
+                button.title = label;
+                button.setAttribute('aria-label', label);
+                button.setAttribute(`data-igs-waitstage-${action}`, '1');
+                button.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    if (root === openedRoot) callback(openedRoot);
+                });
+                return button;
+            };
+            cgPureToolBtn = makeToolButton('pure', '纯看图', ORIGINAL_READER_ICONS.hide, () => {
+                cgPure = !cgPure;
+                renderWaitCg();
+            });
+            cgPureToolBtn.hidden = true;
+            tools.appendChild(cgPureToolBtn);
             const closeCallback = onClose
                 ? () => {
                     if (play) closeRoot();
@@ -245792,18 +246439,7 @@ function createWaitStageRuntime(options = {}) {
                 ['close', '关闭', ORIGINAL_READER_ICONS.close, closeCallback],
             ]) {
                 if (typeof callback !== 'function') continue;
-                const button = doc.createElement('button');
-                button.type = 'button';
-                button.className = 'igs-ws-chip';
-                button.innerHTML = `<span aria-hidden="true">${icon}</span>`;
-                button.title = label;
-                button.setAttribute('aria-label', label);
-                button.setAttribute(`data-igs-waitstage-${action}`, '1');
-                button.addEventListener('click', (event) => {
-                    event.stopPropagation();
-                    if (root === openedRoot) callback(openedRoot);
-                });
-                tools.appendChild(button);
+                tools.appendChild(makeToolButton(action, label, icon, callback));
             }
             if (tools.children.length) root.appendChild(tools);
             root.appendChild(body);
@@ -245812,6 +246448,7 @@ function createWaitStageRuntime(options = {}) {
             renderLine();
             if (minimal) setNote('正在等待回复…');
             renderGames();
+            renderWaitCg();
             scheduleLine();
             return root;
         },
@@ -245835,12 +246472,15 @@ function createWaitStageRuntime(options = {}) {
                 renderGames();
             }
         },
-        // 正在玩就不切楼。正文写好后先等这一楼的 CG：还在画就只提示「CG 生成中」，
-        // 画成、没画成或确定不画，才亮「下一楼」。没传生图状态时按已经稳定处理。
+        // 正在玩小游戏或刚画完新过场图时不自动切楼；仅轮播旧图时回复到达直接进下一楼。
         replyArrived(detail) {
             if (phase === 'error') return false;
             if (replyReady) return false;
-            if (!root || !game) return true;
+            const holdNewCg = Boolean(root && !minimal && !play && settings.cgEnabled && cgHoldNew && activeCgItem());
+            if (!root || (!game && !holdNewCg)) {
+                onCgAbort();
+                return true;
+            }
             replyReady = true;
             const known = detail && detail.status;
             if (known && known.status) {
@@ -245860,14 +246500,22 @@ function createWaitStageRuntime(options = {}) {
             const failure = WAIT_STAGE_FAILURES[kind] || WAIT_STAGE_FAILURES.failed;
             phase = 'error';
             clearTimer();
+            onCgAbort();
+            cgBusy = false;
+            cgHoldNew = false;
+            cgPure = false;
             game = null;
             gameState = null;
             syncGameAttr();
-            root.classList.remove('is-exit');
+            root.classList.remove('is-exit', 'has-cg', 'is-pure');
             root.classList.add('is-error');
             root.setAttribute('data-igs-waitstage-phase', phase);
             root.setAttribute('data-igs-waitstage-error', kind);
             root.setAttribute('role', 'alert');
+            if (cgCardBox) cgCardBox.hidden = true;
+            for (const btn of [cgPureToolBtn, cgSwitchBtn, cgRedrawBtn, cgGamesToggleBtn]) {
+                if (btn) btn.hidden = true;
+            }
             if (gamesRow) gamesRow.hidden = true;
             if (board) board.hidden = true;
             replyReady = false;
@@ -245915,6 +246563,759 @@ __igsDefine(exports, "collectWaitStageCast", () => collectWaitStageCast);
 __igsDefine(exports, "buildWaitStageModel", () => buildWaitStageModel);
 __igsDefine(exports, "createWaitStageRuntime", () => createWaitStageRuntime);
 __igsDefine(exports, "WAIT_STAGE_FACE_MOODS", () => WAIT_STAGE_FACE_MOODS);
+});
+__igsRegister("src/media/wait-cg-store.js", function(module, exports, require) {
+// 过场等待CG 本卡番外图集存储（IndexedDB igs-wait-cg）。
+// 按角色卡 scopeKey 分开存，收藏图免于上限轮替删除；无 indexedDB 时退回内存存储。
+const { createIdbConnection } = require("src/media/idb-connection.js");
+const DB_NAME = 'igs-wait-cg';
+const DB_VERSION = 1;
+const STORE = 'items';
+const CARD_INDEX = 'by_card';
+function normalizeWaitCgCardKey(cardKey) {
+    const key = String(cardKey || '').trim();
+    return key || 'global';
+}
+function normalizeWaitCgRecord(value) {
+    const src = value && typeof value === 'object' ? value : {};
+    const id = String(src.id || '').trim();
+    const dataUrl = String(src.dataUrl || '').trim();
+    if (!id || !dataUrl) return null;
+    const createdAt = Number(src.createdAt);
+    return {
+        id,
+        cardKey: normalizeWaitCgCardKey(src.cardKey),
+        dataUrl,
+        favorite: src.favorite === true,
+        worldview: String(src.worldview || 'modern').trim() || 'modern',
+        createdAt: Number.isFinite(createdAt) && createdAt > 0 ? Math.round(createdAt) : Date.now(),
+    };
+}
+
+// 超过上限时只清理未收藏且最早生成的记录，收藏图始终保留。
+function selectWaitCgEvictions(records, maxCount) {
+    const limit = Math.round(Number(maxCount) || 0);
+    if (limit <= 0) return [];
+    const list = Array.isArray(records) ? records : [];
+    const overflow = list.length - limit;
+    if (overflow <= 0) return [];
+    return list
+        .filter((item) => item && !item.favorite)
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+        .slice(0, overflow)
+        .map((item) => item.id);
+}
+
+function sortNewestFirst(records) {
+    return (Array.isArray(records) ? records : [])
+        .slice()
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+function createMemoryWaitCgStore() {
+    const items = new Map();
+    return {
+        async listByCard(cardKey) {
+            const key = normalizeWaitCgCardKey(cardKey);
+            const matched = [];
+            for (const item of items.values()) {
+                if (item.cardKey === key) matched.push({ ...item });
+            }
+            return sortNewestFirst(matched);
+        },
+        async get(id) {
+            const item = items.get(String(id || ''));
+            return item ? { ...item } : null;
+        },
+        async add(value, options = {}) {
+            const record = normalizeWaitCgRecord(value);
+            if (!record) return { ok: false, reason: 'invalid-record' };
+            items.set(record.id, record);
+            const existing = await this.listByCard(record.cardKey);
+            const evicted = selectWaitCgEvictions(existing, options.maxCount);
+            for (const id of evicted) items.delete(id);
+            return { ok: true, record: { ...record }, evicted };
+        },
+        async setFavorite(id, favorite) {
+            const key = String(id || '');
+            const existing = items.get(key);
+            if (!existing) return { ok: false, reason: 'not-found' };
+            const updated = { ...existing, favorite: favorite === true };
+            items.set(key, updated);
+            return { ok: true, record: { ...updated } };
+        },
+        async remove(id) {
+            items.delete(String(id || ''));
+            return { ok: true };
+        },
+    };
+}
+function createIndexedDbWaitCgStore(globalObject = globalThis) {
+    const idb = globalObject && globalObject.indexedDB;
+    if (!idb) return createMemoryWaitCgStore();
+    const conn = createIdbConnection(idb, DB_NAME, DB_VERSION, (db) => {
+        if (!db.objectStoreNames.contains(STORE)) {
+            const store = db.createObjectStore(STORE, { keyPath: 'id' });
+            store.createIndex(CARD_INDEX, 'cardKey', { unique: false });
+        }
+    });
+    const run = (mode, fn) => conn.transact(STORE, mode, (tx) => fn(tx.objectStore(STORE)));
+    return {
+        async listByCard(cardKey) {
+            const key = normalizeWaitCgCardKey(cardKey);
+            const rows = (await run('readonly', (store) => store.index(CARD_INDEX).getAll(key))) || [];
+            return sortNewestFirst(rows);
+        },
+        async get(id) {
+            return (await run('readonly', (store) => store.get(String(id || '')))) || null;
+        },
+        async add(value, options = {}) {
+            const record = normalizeWaitCgRecord(value);
+            if (!record) return { ok: false, reason: 'invalid-record' };
+            await run('readwrite', (store) => store.put(record));
+            const existing = await this.listByCard(record.cardKey);
+            const evicted = selectWaitCgEvictions(existing, options.maxCount);
+            if (evicted.length) {
+                await run('readwrite', (store) => {
+                    for (const id of evicted) store.delete(id);
+                });
+            }
+            return { ok: true, record, evicted };
+        },
+        async setFavorite(id, favorite) {
+            const existing = await this.get(id);
+            if (!existing) return { ok: false, reason: 'not-found' };
+            const updated = { ...existing, favorite: favorite === true };
+            await run('readwrite', (store) => store.put(updated));
+            return { ok: true, record: updated };
+        },
+        async remove(id) {
+            await run('readwrite', (store) => store.delete(String(id || '')));
+            return { ok: true };
+        },
+    };
+}
+
+__igsDefine(exports, "normalizeWaitCgCardKey", () => normalizeWaitCgCardKey);
+__igsDefine(exports, "normalizeWaitCgRecord", () => normalizeWaitCgRecord);
+__igsDefine(exports, "selectWaitCgEvictions", () => selectWaitCgEvictions);
+__igsDefine(exports, "createMemoryWaitCgStore", () => createMemoryWaitCgStore);
+__igsDefine(exports, "createIndexedDbWaitCgStore", () => createIndexedDbWaitCgStore);
+});
+__igsRegister("src/generated-images/illustration/wait-cg-service.js", function(module, exports, require) {
+// 过场等待CG 服务：按当前角色卡的世界观与已建档角色，在等待回复期间生成轻松可爱的安全向番外图。
+// 正文生图（立绘/背景/剧情CG/物品）优先：有正文生图进行时自动让路；支持内置词库与备用模型现编双模式。
+const { resolveWorldview } = require("src/scene/worldview.js");
+const { normalizeCharacterDna, readCharacterDnaView, hasLegacyCharacterIdentity } = require("src/scene/character-dna.js");
+const { normalizeAutoIllustrationSettings } = require("src/generated-images/illustration/auto-illustration-settings.js");
+const { normalizeWaitCgCardKey } = require("src/media/wait-cg-store.js");
+const { WAIT_CG_SCENES, pickWaitCgScene } = require("src/generated-images/illustration/wait-cg-scenes.js");
+__igsDefine(exports, "WAIT_CG_SCENES", () => WAIT_CG_SCENES);
+__igsDefine(exports, "pickWaitCgScene", () => pickWaitCgScene);
+const CJK_RE = /[㐀-鿿]/;
+const PLACEHOLDER_RE = /<<\s*(?:dna|outfit)/i;
+const SAFE_POSITIVE_ANCHOR = 'cute, lighthearted, wholesome, slice of life, warm cozy lighting, soft colors, safe';
+const SAFE_NEGATIVE_ANCHOR = 'nsfw, nude, explicit, sexual, gore, blood, horror, violent, scary, grotesque, dark gritty, text, watermark';
+const WAIT_CG_SIZE = '1216x832';
+
+const WORLDVIEW_LABELS = Object.freeze({
+    modern: '现代日常',
+    ancient: '古代日常',
+    fantasy: '西幻冒险日常',
+    magic: '魔法学院日常',
+    scifi: '科幻星际日常',
+    apocalypse: '末日温馨日常',
+    taisho: '大正复古日常',
+    horror: '幕后轻松日常',
+});
+
+function cleanSubject(text) {
+    const raw = String(text || '').trim();
+    if (!raw || CJK_RE.test(raw) || PLACEHOLDER_RE.test(raw)) return '';
+    return raw.replace(/\s+/g, ' ').replace(/,\s*$/, '');
+}
+
+function readCharacterVisual(dna) {
+    if (!dna || typeof dna !== 'object') return null;
+    if (dna.version === 2) {
+        for (const view of ['half_body', 'full_body', 'portrait']) {
+            const res = readCharacterDnaView(dna, view, { personality: false });
+            if (res && res.ok) {
+                const subject = cleanSubject(res.value.subject);
+                if (subject) return { subject, negative: cleanSubject(res.value.negative) };
+            }
+        }
+    }
+    if (hasLegacyCharacterIdentity(dna)) {
+        const d = normalizeCharacterDna(dna);
+        const subject = cleanSubject([d.triggerWords, d.identity].map((s) => String(s || '').trim()).filter(Boolean).join(', '));
+        if (subject) return { subject, negative: cleanSubject(d.negative) };
+    }
+    const fallback = cleanSubject(dna.defaultAppearance);
+    if (fallback) return { subject: fallback, negative: cleanSubject(dna.negative) };
+    return null;
+}
+
+function matchDnaKey(dnaMap, aliases, target) {
+    const raw = String(target || '').trim();
+    if (!raw) return '';
+    if (Object.prototype.hasOwnProperty.call(dnaMap, raw)) return raw;
+    const lower = raw.toLowerCase();
+    const keys = Object.keys(dnaMap);
+    const direct = keys.find((key) => key.toLowerCase() === lower);
+    if (direct) return direct;
+    const aliasMap = aliases && typeof aliases === 'object' ? aliases : {};
+    for (const [canonical, list] of Object.entries(aliasMap)) {
+        if (!Array.isArray(list)) continue;
+        if (list.some((alias) => String(alias || '').trim().toLowerCase() === lower)) {
+            if (Object.prototype.hasOwnProperty.call(dnaMap, canonical)) return canonical;
+            const ci = keys.find((key) => key.toLowerCase() === canonical.toLowerCase());
+            if (ci) return ci;
+        }
+    }
+    return '';
+}
+
+function resolveUserCandidate(dnaMap, sceneAssets, userName) {
+    const aliases = sceneAssets && sceneAssets.characterAliases;
+    const configured = String((sceneAssets && sceneAssets.userCharacter) || '').trim();
+    const candidates = [configured, String(userName || '').trim(), 'user', 'User', '主角', '我'].filter(Boolean);
+    for (const target of candidates) {
+        const key = matchDnaKey(dnaMap, aliases, target);
+        if (!key) continue;
+        const visual = readCharacterVisual(dnaMap[key]);
+        if (visual) return { name: key, isUser: true, fromUserSetting: Boolean(configured && target === configured), ...visual };
+    }
+    return null;
+}
+
+function pickRandom(list, random) {
+    if (!list.length) return null;
+    return list[Math.floor(random() * list.length)];
+}
+function pickWaitCgCast({ sceneAssets, presentNames = [], userName = '', castMode = 'auto', random = Math.random } = {}) {
+    const dnaMap = sceneAssets && sceneAssets.characterDna && typeof sceneAssets.characterDna === 'object'
+        ? sceneAssets.characterDna
+        : {};
+    const aliases = sceneAssets && sceneAssets.characterAliases;
+    const user = resolveUserCandidate(dnaMap, sceneAssets, userName);
+    const allChars = [];
+    for (const [name, dna] of Object.entries(dnaMap)) {
+        if (user && name === user.name) continue;
+        const visual = readCharacterVisual(dna);
+        if (visual) allChars.push({ name, isUser: false, ...visual });
+    }
+    const presentSet = new Set(
+        (Array.isArray(presentNames) ? presentNames : [])
+            .map((n) => matchDnaKey(dnaMap, aliases, n) || String(n || '').trim())
+            .filter(Boolean)
+    );
+    const presentChars = allChars.filter((item) => presentSet.has(item.name));
+    const otherChars = allChars.filter((item) => !presentSet.has(item.name));
+    const pool = presentChars.length ? presentChars : otherChars;
+
+    if (castMode === 'solo') {
+        const first = pickRandom(pool, random) || user;
+        return first ? [first] : [];
+    }
+    if (castMode === 'pair') {
+        if (user && pool.length) return [user, pickRandom(pool, random)];
+        if (pool.length >= 2) {
+            const copy = pool.slice();
+            const a = copy.splice(Math.floor(random() * copy.length), 1)[0];
+            const b = pickRandom(copy, random);
+            return [a, b];
+        }
+        if (pool.length === 1) return [pool[0]];
+        return user ? [user] : [];
+    }
+    // auto：随机 1～2 人；只要角色页面设置了 User 立绘（主角），始终优先包含该主角角色
+    const wantTwo = random() < 0.65;
+    if (user) {
+        if (wantTwo && pool.length) return [user, pickRandom(pool, random)];
+        return [user];
+    }
+    if (wantTwo && pool.length >= 2) {
+        const copy = pool.slice();
+        const a = copy.splice(Math.floor(random() * copy.length), 1)[0];
+        const b = pickRandom(copy, random);
+        return [a, b];
+    }
+    return pool.length ? [pickRandom(pool, random)] : [];
+}
+function shouldGenerateWaitCg({ frequency = 2, waitCount = 1, galleryCount = 0, maxCount = 12, force = false } = {}) {
+    if (force) return true;
+    const freq = Math.round(Number(frequency) || 0);
+    if (freq <= 0) return false;
+    if (galleryCount <= 0) return true;
+    const limit = Math.round(Number(maxCount) || 0);
+    if (limit > 0 && galleryCount >= limit) return false;
+    const count = Math.max(1, Math.round(Number(waitCount) || 1));
+    return (count - 1) % freq === 0;
+}
+function normalizeWaitCgSize(value) {
+    const raw = String(value || '').trim().replace(/[×*X]/g, 'x').replace(/\s+/g, '');
+    const m = raw.match(/^(\d{2,4})x(\d{2,4})$/);
+    if (!m) return WAIT_CG_SIZE;
+    const w = Math.max(256, Math.min(2048, Number(m[1])));
+    const h = Math.max(256, Math.min(2048, Number(m[2])));
+    return `${w}x${h}`;
+}
+function buildWaitCgPromptSpec({ worldview = 'modern', cast = [], sceneTags = '', size = '' } = {}) {
+    const resolvedSize = normalizeWaitCgSize(size);
+    const actors = Array.isArray(cast) ? cast.slice(0, 2) : [];
+    const countTag = actors.length >= 2 ? '2 characters, cozy interaction' : (actors.length === 1 ? '1 character, solo' : 'cute mascot animals, no humans');
+    const baseScene = [SAFE_POSITIVE_ANCHOR, countTag, String(sceneTags || '').trim()].filter(Boolean).join(', ');
+    const chars = actors.map((actor, index) => {
+        const x = actors.length >= 2 ? (index === 0 ? 0.34 : 0.66) : 0.5;
+        return {
+            tags: [actor.subject, 'happy relaxed expression, cute casual pose'].filter(Boolean).join(', '),
+            uc: [SAFE_NEGATIVE_ANCHOR, actor.negative].filter(Boolean).join(', '),
+            x,
+            y: 0.54,
+        };
+    });
+    const caption = {
+        v4_prompt: {
+            caption: {
+                base_caption: baseScene,
+                char_captions: chars.map((c) => ({
+                    char_caption: c.tags,
+                    centers: [{ x: c.x, y: c.y }],
+                })),
+            },
+            use_coords: true,
+            use_order: true,
+        },
+        v4_negative_prompt: {
+            caption: {
+                base_caption: SAFE_NEGATIVE_ANCHOR,
+                char_captions: chars.map((c) => ({
+                    char_caption: c.uc,
+                    centers: [{ x: c.x, y: c.y }],
+                })),
+            },
+            legacy_uc: false,
+        },
+    };
+    const slot = {
+        scene: baseScene,
+        sceneUc: SAFE_NEGATIVE_ANCHOR,
+        chars,
+        transparent: false,
+    };
+    return { slot, caption, size: resolvedSize, worldview };
+}
+
+function sanitizeLlmSceneTags(raw) {
+    const text = String(raw || '')
+        .replace(/```[\s\S]*?```/g, (m) => m.replace(/```[^\n]*\n?|```/g, ''))
+        .replace(/[\r\n]+/g, ', ')
+        .replace(/^["'`\s]+|["'`\s]+$/g, '')
+        .trim();
+    if (!text || text.length < 8 || CJK_RE.test(text) || PLACEHOLDER_RE.test(text)) return '';
+    return text.slice(0, 260);
+}
+function createWaitCgService(deps = {}) {
+    const store = deps.store;
+    const getBackend = typeof deps.getBackend === 'function' ? deps.getBackend : () => deps.imageBackend || null;
+    const getUnifiedSettings = typeof deps.getUnifiedSettings === 'function' ? deps.getUnifiedSettings : () => ({});
+    const requestSecondaryText = typeof deps.requestSecondaryText === 'function' ? deps.requestSecondaryText : null;
+    const isStoryBusy = typeof deps.isStoryBusy === 'function' ? deps.isStoryBusy : () => false;
+    const random = typeof deps.random === 'function' ? deps.random : Math.random;
+    const now = typeof deps.now === 'function' ? deps.now : () => Date.now();
+    const newId = typeof deps.newId === 'function'
+        ? deps.newId
+        : () => `wcg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const waitCounters = new Map();
+    const recentSceneIds = [];
+    let activeAbort = null;
+
+    function bumpWaitCount(cardKey) {
+        const key = normalizeWaitCgCardKey(cardKey);
+        const next = (waitCounters.get(key) || 0) + 1;
+        waitCounters.set(key, next);
+        return next;
+    }
+
+    function abortPending() {
+        if (activeAbort) {
+            try { activeAbort.abort(); } catch (_) { /* ignore */ }
+            activeAbort = null;
+        }
+    }
+
+    async function composeSceneTags({ worldview, cast, recentLines, promptMode, llmSettings }) {
+        const castCount = Array.isArray(cast) ? cast.length : 0;
+        const fallback = pickWaitCgScene(worldview, { castCount, recentIds: recentSceneIds, random });
+        recentSceneIds.push(fallback.id);
+        if (recentSceneIds.length > 10) recentSceneIds.shift();
+        if (promptMode !== 'llm' || !requestSecondaryText) return fallback.tags;
+        const hasKey = Boolean(String((llmSettings && llmSettings.apiKey) || '').trim());
+        const hasUrl = Boolean(String((llmSettings && llmSettings.endpoint) || '').trim());
+        if (!hasKey && !hasUrl) return fallback.tags;
+        try {
+            const worldLabel = WORLDVIEW_LABELS[worldview] || '日常';
+            const castNames = cast.map((c) => c.name).filter(Boolean).join('、') || '角色';
+            const snippet = (Array.isArray(recentLines) ? recentLines : [])
+                .slice(0, 3)
+                .map((l) => (l && l.who ? `${l.who}：${l.text}` : (l && l.text) || ''))
+                .filter(Boolean)
+                .join('\n');
+            const interactionHint = castCount >= 2 ? 'a sweet cozy two-character interaction' : 'a cute solo relaxing moment';
+            const system = 'You write a single short English Danbooru-style scene tag line for a cute, wholesome, lighthearted, SFW intermission omake illustration. Keep wording completely gender-neutral and orientation-neutral. No character appearance descriptions, no markdown, no Chinese, no violent or sexual content. Output one comma-separated English tag line only (12-30 words).';
+            const user = `Worldview: ${worldLabel}\nMode: ${interactionHint}\nCharacters: ${castNames}\nRecent dialogue context:\n${snippet || '(casual break)'}\nWrite one cute cozy slice-of-life intermission scene tag line fitting this worldview.`;
+            const reply = await Promise.race([
+                requestSecondaryText({ system, user }, llmSettings),
+                new Promise((resolve) => setTimeout(() => resolve(null), 6500)),
+            ]);
+            const text = typeof reply === 'string' ? reply : (reply && (reply.text || reply.content || reply.value || ''));
+            const cleaned = sanitizeLlmSceneTags(text);
+            return cleaned || fallback.tags;
+        } catch (_) {
+            return fallback.tags;
+        }
+    }
+
+    async function list(cardKey) {
+        if (!store || typeof store.listByCard !== 'function') return [];
+        return store.listByCard(normalizeWaitCgCardKey(cardKey));
+    }
+
+    async function toggleFavorite(id, favorite) {
+        if (!store || typeof store.setFavorite !== 'function') return { ok: false, reason: 'store-missing' };
+        return store.setFavorite(id, favorite);
+    }
+
+    async function remove(id) {
+        if (!store || typeof store.remove !== 'function') return { ok: false, reason: 'store-missing' };
+        return store.remove(id);
+    }
+
+    async function generate(context = {}) {
+        const backend = getBackend();
+        if (!backend) return { ok: false, reason: 'backend-missing' };
+        const force = context.force === true;
+        // 正文生图优先：非手动触发时若正文正在生图，直接让路改走旧图轮播。
+        if (!force && isStoryBusy()) return { ok: false, reason: 'story-image-busy' };
+        const desc = typeof backend.describe === 'function' ? backend.describe() : { mode: 'nai', ready: { ok: true } };
+        if (desc && desc.ready && desc.ready.ok === false) {
+            return { ok: false, reason: 'backend-not-ready', error: desc.ready.error || '' };
+        }
+        abortPending();
+        const controller = new AbortController();
+        activeAbort = controller;
+        const signal = controller.signal;
+        const unified = getUnifiedSettings() || {};
+        const bridge = unified.bridge && typeof unified.bridge === 'object' ? unified.bridge : {};
+        const auto = normalizeAutoIllustrationSettings(bridge.autoIllustration);
+        const sceneAssets = context.sceneAssets || bridge.sceneAssets || {};
+        const worldview = resolveWorldview(sceneAssets);
+        const cast = pickWaitCgCast({
+            sceneAssets,
+            presentNames: context.presentNames || [],
+            userName: context.userName || '',
+            castMode: context.castMode || 'auto',
+            random,
+        });
+        const sceneTags = await composeSceneTags({
+            worldview,
+            cast,
+            recentLines: context.recentLines || [],
+            promptMode: context.promptMode || 'builtin',
+            llmSettings: auto.llm,
+        });
+        if (signal.aborted) return { ok: false, reason: 'aborted' };
+        const spec = buildWaitCgPromptSpec({ worldview, cast, sceneTags, size: context.size || auto.assets.waitCgSize });
+        const meta = {
+            imageKind: 'cg',
+            promptKind: 'waitCg',
+            size: spec.size,
+            signal,
+            shouldStart: () => !signal.aborted && (force || !isStoryBusy()),
+            description: spec.slot.scene,
+        };
+        let result;
+        try {
+            if (desc.mode === 'dbgen' && typeof backend.generateCaption === 'function') {
+                result = await backend.generateCaption({ ...meta, caption: spec.caption });
+            } else if (typeof backend.generate === 'function') {
+                const naiSettings = { ...auto.nai, size: spec.size };
+                result = await backend.generate(spec.slot, naiSettings, meta);
+            } else {
+                result = { ok: false, reason: 'backend-unsupported' };
+            }
+        } catch (error) {
+            result = { ok: false, error: (error && error.message) || String(error) };
+        } finally {
+            if (activeAbort === controller) activeAbort = null;
+        }
+        if (signal.aborted) return { ok: false, reason: 'aborted' };
+        const dataUrl = result && (result.dataUrl || result.url);
+        if (!result || result.ok === false || !dataUrl) {
+            return { ok: false, reason: (result && result.reason) || 'generate-failed', error: (result && result.error) || '' };
+        }
+        const cardKey = normalizeWaitCgCardKey(context.cardKey);
+        const record = {
+            id: newId(),
+            cardKey,
+            dataUrl,
+            favorite: false,
+            worldview,
+            createdAt: now(),
+        };
+        if (store && typeof store.add === 'function') {
+            const saved = await store.add(record, { maxCount: context.maxCount });
+            if (saved && saved.ok && saved.record) {
+                return { ok: true, record: saved.record, evicted: saved.evicted || [] };
+            }
+        }
+        return { ok: true, record, evicted: [] };
+    }
+
+    return {
+        list,
+        generate,
+        toggleFavorite,
+        remove,
+        abortPending,
+        bumpWaitCount,
+        shouldGenerate: shouldGenerateWaitCg,
+    };
+}
+
+__igsDefine(exports, "pickWaitCgCast", () => pickWaitCgCast);
+__igsDefine(exports, "shouldGenerateWaitCg", () => shouldGenerateWaitCg);
+__igsDefine(exports, "normalizeWaitCgSize", () => normalizeWaitCgSize);
+__igsDefine(exports, "buildWaitCgPromptSpec", () => buildWaitCgPromptSpec);
+__igsDefine(exports, "createWaitCgService", () => createWaitCgService);
+});
+__igsRegister("src/generated-images/illustration/wait-cg-scenes.js", function(module, exports, require) {
+// 过场等待CG 按世界观与单/双人区分的轻松可爱番外词库（全员性别/性向中性，安全向 SFW）。
+// mode: 'solo' 仅用于单人卖萌/治愈日常；mode: 'pair' 仅用于双人温馨/甜宠互动。
+// 严禁在词条中写入任何性别或性向限定词，人物性别与外观完全由角色 DNA 决定。
+const WAIT_CG_SCENES = Object.freeze({
+    // 现代：30 条（15 单人 + 15 双人甜宠互动）
+    modern: Object.freeze([
+        // 单人卖萌（15）
+        { id: 'm_s1', mode: 'solo', tags: 'sipping bubble tea with straw, petting a sleepy orange tabby cat on a sunlit cafe table, cozy afternoon' },
+        { id: 'm_s2', mode: 'solo', tags: 'dozing off cheek-on-desk beside a cute sketchbook and warm mug, lazy afternoon break, sunlit window' },
+        { id: 'm_s3', mode: 'solo', tags: 'hugging a giant fluffy plush bear on a soft sofa with fairy lights and snack bowl, relaxed happy smile' },
+        { id: 'm_s4', mode: 'solo', tags: 'eating caramel pudding with a tiny silver spoon by a bright cafe window, cute cream smudge on cheek' },
+        { id: 'm_s5', mode: 'solo', tags: 'blowing shimmering soap bubbles on a sunny apartment balcony with potted plants and breeze, playful grin' },
+        { id: 'm_s6', mode: 'solo', tags: 'sitting cross-legged on a warm wooden floor flipping through comic books surrounded by snacks and pillows' },
+        { id: 'm_s7', mode: 'solo', tags: 'wrapping up like a cozy burrito in a knitted blanket holding a steaming cocoa mug with marshmallows' },
+        { id: 'm_s8', mode: 'solo', tags: 'trying to balance a tiny tangerine on top of head with a proud playful wink, sunlit living room' },
+        { id: 'm_s9', mode: 'solo', tags: 'wearing big fluffy headphones nodding gently to music while doodling cute cats in a notebook at a cafe' },
+        { id: 'm_s10', mode: 'solo', tags: 'holding a warm convenience store paper bag of buns and hot milk tea under glowing evening streetlamps' },
+        { id: 'm_s11', mode: 'solo', tags: 'peeking curiously at a claw machine full of cute round plushies in a bright pastel arcade, sparkling eyes' },
+        { id: 'm_s12', mode: 'solo', tags: 'eating a tall melting strawberry ice cream cone on a park bench under blooming spring trees, cheerful smile' },
+        { id: 'm_s13', mode: 'solo', tags: 'decorating a phone case with tiny colorful stickers and charms at a cozy desk, focused cute pout' },
+        { id: 'm_s14', mode: 'solo', tags: 'taking a cute selfie with a curious fluffy puppy resting paws on knee in a sunlit park' },
+        { id: 'm_s15', mode: 'solo', tags: 'stretching sleepily with messy hair in soft morning sunlight beside a breakfast tray of toast and jam' },
+        // 双人甜甜恋爱互动（15）
+        { id: 'm_p1', mode: 'pair', tags: 'huddling close under one clear umbrella on a gentle rainy evening street, sharing warm taiyaki pastry, soft blush, sweet romantic mood' },
+        { id: 'm_p2', mode: 'pair', tags: 'sharing one long knitted scarf walking shoulder to shoulder on a crisp autumn sidewalk, holding hands warmly, gentle fond smiles' },
+        { id: 'm_p3', mode: 'pair', tags: 'sharing a pair of wired earphones sitting close by a sunlit cafe window, leaning heads together softly, sweet tender atmosphere' },
+        { id: 'm_p4', mode: 'pair', tags: 'feeding each other bite-sized strawberry shortcake with small forks at a cozy dessert cafe, light blush, happy affectionate gaze' },
+        { id: 'm_p5', mode: 'pair', tags: 'sitting side by side on a cozy sofa under a shared throw blanket watching movies, one resting head affectionately on shoulder, warm fairy lights' },
+        { id: 'm_p6', mode: 'pair', tags: 'sharing a single cup of sweet milk tea with two straws at a pastel cafe table, eye contact, shy fond blush' },
+        { id: 'm_p7', mode: 'pair', tags: 'gently wiping a dot of whipped cream off the other cheek with a fingertip at a bakery, surprised cute blush, warm golden sunlight' },
+        { id: 'm_p8', mode: 'pair', tags: 'holding hands across a glowing sunset park bench swinging fingers playfully, warm golden hour lens flare, tender smiles' },
+        { id: 'm_p9', mode: 'pair', tags: 'standing close together in a bright kitchen baking cookies, playful flour smudge on nose, laughing warmly, cozy home light' },
+        { id: 'm_p10', mode: 'pair', tags: 'watching summer evening sparklers together on a quiet balcony, standing shoulder to shoulder, warm golden glow reflecting in eyes' },
+        { id: 'm_p11', mode: 'pair', tags: 'leaning close together inside a cute photo booth making matching peace signs and heart gestures, playful affectionate grins' },
+        { id: 'm_p12', mode: 'pair', tags: 'sitting together at a night Ferris wheel cabin looking out at twinkling city lights, interlocked fingers, soft romantic blush' },
+        { id: 'm_p13', mode: 'pair', tags: 'sharing a warm convenience store oden cup under soft streetlights on a chilly night, blowing steam gently, cozy close distance' },
+        { id: 'm_p14', mode: 'pair', tags: 'lying head-to-head on a sunlit picnic blanket in a blooming park sharing earphones and fresh strawberries, relaxed sweet smiles' },
+        { id: 'm_p15', mode: 'pair', tags: 'gently tucking a stray lock of hair behind the other ear in soft afternoon window light, quiet affectionate gaze, warm cozy room' },
+    ]),
+
+    // 古代：22 条（10 单人 + 12 双人古风甜宠互动）
+    ancient: Object.freeze([
+        // 单人卖萌（10）
+        { id: 'a_s1', mode: 'solo', tags: 'sneaking sweet osmanthus cakes beside a carved wooden tea table, tiny crumbs on cheek, playful guilty grin, sunlit pavilion' },
+        { id: 'a_s2', mode: 'solo', tags: 'hugging a painted round silk fan and napping peacefully on a courtyard veranda step under drifting peach blossoms' },
+        { id: 'a_s3', mode: 'solo', tags: 'holding a small glowing lotus paper lantern beside a tranquil courtyard pond feeding plump koi fish at twilight' },
+        { id: 'a_s4', mode: 'solo', tags: 'petting a curled-up calico cat on a warm courtyard stone bench beside steaming porcelain teacups and bamboo shade' },
+        { id: 'a_s5', mode: 'solo', tags: 'roasting sweet potatoes over a small clay brazier surrounded by golden autumn courtyard leaves, happy cozy smile' },
+        { id: 'a_s6', mode: 'solo', tags: 'holding a shiny stick of candied hawthorn tanghulu strolling cheerfully through a warm bustling lantern market' },
+        { id: 'a_s7', mode: 'solo', tags: 'practicing brush calligraphy at a sunlit wooden desk with a tiny dab of ink playfully smudged on cheek, amused expression' },
+        { id: 'a_s8', mode: 'solo', tags: 'resting chin on hands by a carved wooden window sill watching gentle spring rain fall onto courtyard banana leaves' },
+        { id: 'a_s9', mode: 'solo', tags: 'folding cute little paper boats beside a clear garden stream under weeping willow branches, soft afternoon breeze' },
+        { id: 'a_s10', mode: 'solo', tags: 'tasting freshly brewed sweet plum wine from a tiny porcelain cup under blooming pear tree petals, rosy happy cheeks' },
+        // 双人古风甜甜恋爱互动（12）
+        { id: 'a_p1', mode: 'pair', tags: 'walking closely side by side under one painted oil-paper umbrella along a stone bridge in gentle spring drizzle, holding hands softly, sweet blush' },
+        { id: 'a_p2', mode: 'pair', tags: 'releasing a warm glowing sky lantern together on a peaceful riverfront at lantern festival night, standing close, tender loving gaze' },
+        { id: 'a_p3', mode: 'pair', tags: 'gently tucking a fresh peach blossom behind the other ear beneath blooming courtyard trees, shy warm blush, drifting petals' },
+        { id: 'a_p4', mode: 'pair', tags: 'sharing a stick of sweet candied hawthorn tanghulu strolling through a glowing night lantern fair, laughing close together' },
+        { id: 'a_p5', mode: 'pair', tags: 'sitting side by side on a wooden pavilion bench playing go chess, one playfully stealing a stone while the other smiles fondly' },
+        { id: 'a_p6', mode: 'pair', tags: 'tying a lucky red silk ribbon gently around the other wrist under a blooming old wish tree, warm golden light, affectionate eyes' },
+        { id: 'a_p7', mode: 'pair', tags: 'sharing a warm plate of osmanthus pastries and fragrant tea by a moonlit courtyard veranda, leaning close, tender sweet smiles' },
+        { id: 'a_p8', mode: 'pair', tags: 'playfully untangling tangled paper kite strings together in a breezy willow garden, fingers brushing, cheerful warm blush' },
+        { id: 'a_p9', mode: 'pair', tags: 'sitting close in a drifting wooden boat on a lotus pond at sunset, floating small river lanterns together, serene romantic atmosphere' },
+        { id: 'a_p10', mode: 'pair', tags: 'gently draping a warm embroidered cloak over the other shoulders on a snowy courtyard corridor, soft caring smiles, falling snow' },
+        { id: 'a_p11', mode: 'pair', tags: 'sitting together by a warm indoor brazier roasting chestnuts and sharing peeled warm nuts, leaning shoulder to shoulder, cozy glow' },
+        { id: 'a_p12', mode: 'pair', tags: 'guiding each other hand gently while painting a small cute rabbit with ink brush on rice paper, standing close, fond smiles' },
+    ]),
+
+    // 西幻：20 条（10 单人 + 10 双人互动）
+    fantasy: Object.freeze([
+        { id: 'f_s1', mode: 'solo', tags: 'napping peacefully while hugging a squishy translucent blue water slime beside a gentle campsite fire' },
+        { id: 'f_s2', mode: 'solo', tags: 'sitting at a cozy wooden adventurer guild table while a tiny fluffy owl messenger pecks playfully at hair' },
+        { id: 'f_s3', mode: 'solo', tags: 'drinking warm frothy honey milk from a heavy wooden mug near a crackling cozy tavern fireplace' },
+        { id: 'f_s4', mode: 'solo', tags: 'feeding fresh sweet berries to a tiny round baby dragon perched happily on a sunny meadow picnic cloth' },
+        { id: 'f_s5', mode: 'solo', tags: 'counting shiny golden coins and cute sparkling gems on a rustic inn table with delighted sparkling eyes' },
+        { id: 'f_s6', mode: 'solo', tags: 'roasting a giant fluffy marshmallow on a twig over a tiny campfire under twinkling starry night skies' },
+        { id: 'f_s7', mode: 'solo', tags: 'dozing off against a mossy ancient tree trunk surrounded by friendly glowing forest fireflies and tiny rabbits' },
+        { id: 'f_s8', mode: 'solo', tags: 'baking fresh golden bread rolls in a sunny medieval village bakery with cute flour dust on cheeks' },
+        { id: 'f_s9', mode: 'solo', tags: 'browsing colorful glowing potion bottles lined up on a cozy sunlit alchemist market stall, curious smile' },
+        { id: 'f_s10', mode: 'solo', tags: 'weaving a bright wildflower crown sitting on a grassy hill overlooking a peaceful storybook castle valley' },
+        { id: 'f_p1', mode: 'pair', tags: 'sitting close beside a crackling campfire roasting big fluffy marshmallows on wooden sticks together under starry skies, warm smiles' },
+        { id: 'f_p2', mode: 'pair', tags: 'leaning close over a parchment adventure map at a sunny tavern table using cookies and biscuits as route markers, cheerful banter' },
+        { id: 'f_p3', mode: 'pair', tags: 'sharing a warm picnic basket in a blooming fantasy meadow while tiny blue slimes bounce cheerfully nearby, relaxed affectionate mood' },
+        { id: 'f_p4', mode: 'pair', tags: 'clinking big wooden mugs of sweet honey apple cider together by a cozy glowing inn hearth, happy laughing expressions' },
+        { id: 'f_p5', mode: 'pair', tags: 'placing a freshly woven wildflower crown gently on the other head in a sunlit enchanted glade, soft shy blush' },
+        { id: 'f_p6', mode: 'pair', tags: 'sharing one warm travel cloak sitting together on a wooden wagon watching sunset over rolling green hills, leaning close' },
+        { id: 'f_p7', mode: 'pair', tags: 'feeding sweet pastries together to a tiny fluffy griffin chick at a peaceful town square fountain, warm joyful smiles' },
+        { id: 'f_p8', mode: 'pair', tags: 'strolling hand in hand through a colorful medieval lantern harvest festival holding sweet glazed fruit skewers, festive warm glow' },
+        { id: 'f_p9', mode: 'pair', tags: 'leaning shoulder to shoulder on a quiet stone castle balcony watching glowing shooting stars cross the night sky, tender gaze' },
+        { id: 'f_p10', mode: 'pair', tags: 'taking a cozy break on a soft mossy log sharing warm stew bowls and crusty bread in a sunlit forest clearing' },
+    ]),
+
+    // 魔法：20 条（10 单人 + 10 双人互动）
+    magic: Object.freeze([
+        { id: 'mg_s1', mode: 'solo', tags: 'brewing a cheerful potion in a small cauldron overflowing with harmless floating rainbow soap bubbles, cozy magic classroom' },
+        { id: 'mg_s2', mode: 'solo', tags: 'lounging lazily on a floating miniature broomstick hovering gently between tall enchanted library bookshelves' },
+        { id: 'mg_s3', mode: 'solo', tags: 'sharing glowing star-shaped sugar candies with a tiny fluffy winged magical familiar creature, warm candlelight' },
+        { id: 'mg_s4', mode: 'solo', tags: 'waving a wooden wand to draw a goofy glowing doodle cat in midair golden sparkles, amused proud expression' },
+        { id: 'mg_s5', mode: 'solo', tags: 'reaching playfully for floating teacups and butter cookies hovering gently around a cozy academy study desk' },
+        { id: 'mg_s6', mode: 'solo', tags: 'watering sparkling miniature potted flowers in a sunlit glass conservatory with cute smiling magical sprouts' },
+        { id: 'mg_s7', mode: 'solo', tags: 'napping peacefully on a stack of oversized leather spellbooks while tiny glowing paper cranes flutter nearby' },
+        { id: 'mg_s8', mode: 'solo', tags: 'holding a warm glowing crystal snowglobe showing a tiny floating winter village, enchanted soft wonder' },
+        { id: 'mg_s9', mode: 'solo', tags: 'wearing a slightly oversized pointed wizard hat slipping gently over eyes while giggling in a sunlit dormitory' },
+        { id: 'mg_s10', mode: 'solo', tags: 'stirring a mug of self-heating spiced cocoa with a cinnamon stick as tiny glowing star sparkles rise from the cup' },
+        { id: 'mg_p1', mode: 'pair', tags: 'brewing a sweet sparkling potion together as cute pastel bubbles float around both faces, playful surprised laughs, warm candlelight' },
+        { id: 'mg_p2', mode: 'pair', tags: 'sitting close together on one floating magic carpet drifting gently above starry academy towers, holding hands, dreamy romantic glow' },
+        { id: 'mg_p3', mode: 'pair', tags: 'sharing one big thick spellbook at a quiet sunlit library nook, leaning heads close together, soft affectionate smiles' },
+        { id: 'mg_p4', mode: 'pair', tags: 'drawing little glowing sparkle hearts and doodle stars in midair with wooden wands together in a cozy courtyard at dusk' },
+        { id: 'mg_p5', mode: 'pair', tags: 'sharing a floating tray of warm tea and sugar biscuits inside a cozy common room by a magical crackling fireplace' },
+        { id: 'mg_p6', mode: 'pair', tags: 'wrapping a warm charmed scarf gently around the other neck in a snowy magic academy courtyard, tiny glowing snowflakes' },
+        { id: 'mg_p7', mode: 'pair', tags: 'riding side by side on floating broomsticks high over sunset clouds laughing cheerfully and reaching out to touch fingertips' },
+        { id: 'mg_p8', mode: 'pair', tags: 'playing a lighthearted tabletop wizard chess match in a sunlit conservatory, sneaking floating candies to each other' },
+        { id: 'mg_p9', mode: 'pair', tags: 'watching glowing floating lantern butterflies rise together in an enchanted nocturnal botanical garden, tender warm blush' },
+        { id: 'mg_p10', mode: 'pair', tags: 'making tiny glowing origami owls dance together above a wooden study table, shoulder to shoulder, gentle fond smiles' },
+    ]),
+
+    // 科幻：20 条（10 单人 + 10 双人互动）
+    scifi: Object.freeze([
+        { id: 's_s1', mode: 'solo', tags: 'floating cheerfully in a bright zero-gravity lounge chasing drifting strawberry jelly cubes, starry panoramic viewport' },
+        { id: 's_s2', mode: 'solo', tags: 'leaning by a huge starship observation window watching colorful nebula alongside a cute small round helper robot' },
+        { id: 's_s3', mode: 'solo', tags: 'wearing glowing cat-ear holographic headphones munching matcha snack bars in front of a cozy pastel console' },
+        { id: 's_s4', mode: 'solo', tags: 'picking colorful sparkling soda cans from a futuristic glowing vending machine in a bright clean corridor' },
+        { id: 's_s5', mode: 'solo', tags: 'petting a cute sleek white robotic kitten curled up on a warm charging cushion beside a starry window' },
+        { id: 's_s6', mode: 'solo', tags: 'napping peacefully inside a plush glowing lounge pod with floating holographic fish swimming gently overhead' },
+        { id: 's_s7', mode: 'solo', tags: 'doodling cute pixel stickers onto a translucent floating holographic tablet in a bright space station cafe' },
+        { id: 's_s8', mode: 'solo', tags: 'tending to tiny glowing hydroponic strawberry plants inside a sunlit glass orbital garden, cheerful smile' },
+        { id: 's_s9', mode: 'solo', tags: 'holding a steaming self-warming space ramen cup watching tiny cargo drones zip peacefully outside the viewport' },
+        { id: 's_s10', mode: 'solo', tags: 'playing a cozy retro handheld game sitting on a cushioned window ledge under gentle neon twilight stars' },
+        { id: 's_p1', mode: 'pair', tags: 'floating hand in hand inside a sunlit zero-gravity observation lounge chasing glowing floating fruit droplets together, joyful laughs' },
+        { id: 's_p2', mode: 'pair', tags: 'building a tiny glowing toy block castle together on a holographic tabletop display in a cozy spaceship lounge, playful smiles' },
+        { id: 's_p3', mode: 'pair', tags: 'sitting shoulder to shoulder on a cushioned panoramic viewport bench watching colorful swirling nebulae, sharing warm cocoa mugs' },
+        { id: 's_p4', mode: 'pair', tags: 'sharing a glowing holographic music projector floating softly between them in a peaceful dim cabin, leaning heads together' },
+        { id: 's_p5', mode: 'pair', tags: 'tasting colorful neon ice cream parfaits together at a bright futuristic skywalk cafe overlooking flying lights, sweet blush' },
+        { id: 's_p6', mode: 'pair', tags: 'playing a cooperative arcade rhythm game side by side in a vibrant pastel cyber lounge, laughing warmly' },
+        { id: 's_p7', mode: 'pair', tags: 'petting a friendly round hover-bot together in a bright orbital botanical dome full of glowing flowers, cozy smiles' },
+        { id: 's_p8', mode: 'pair', tags: 'leaning close over a glowing star map choosing their next vacation planet with cute holographic sticker pins' },
+        { id: 's_p9', mode: 'pair', tags: 'sharing one warm soft cabin blanket watching a peaceful planetary sunrise through curved starship glass, gentle fond gaze' },
+        { id: 's_p10', mode: 'pair', tags: 'taking a cute holographic selfie together wearing playful AR animal ears on a bright futuristic transit deck' },
+    ]),
+
+    // 末日：20 条（10 单人 + 10 双人互动）
+    apocalypse: Object.freeze([
+        { id: 'ap_s1', mode: 'solo', tags: 'sitting inside a cozy makeshift blanket fort in an old sunlit bookstore sipping warm cocoa under warm string lights' },
+        { id: 'ap_s2', mode: 'solo', tags: 'toasting fluffy marshmallows over a tidy tin-can camp stove on a peaceful golden sunset rooftop' },
+        { id: 'ap_s3', mode: 'solo', tags: 'sharing dried fish treats with a friendly stray orange kitten beside cheerful colorful chalk doodles on a brick wall' },
+        { id: 'ap_s4', mode: 'solo', tags: 'decorating an old portable radio with cute colorful stickers while listening to gentle music in afternoon sunbeams' },
+        { id: 'ap_s5', mode: 'solo', tags: 'watering tiny green sprouts in painted tin cans inside a bright peaceful rooftop greenhouse, proud gentle smile' },
+        { id: 'ap_s6', mode: 'solo', tags: 'napping peacefully in a sunny hammock strung between flowering rooftop vines with a floppy sun hat' },
+        { id: 'ap_s7', mode: 'solo', tags: 'finding an intact vintage box of fruit hard candies in an overgrown corner shop, delighted sparkling eyes' },
+        { id: 'ap_s8', mode: 'solo', tags: 'sketching cute wildflowers into a weathered pocket notebook sitting on an old ivy-covered bus roof in warm sunshine' },
+        { id: 'ap_s9', mode: 'solo', tags: 'eating a warm canned peach cup with a wooden spoon sitting by a sunlit safe-house window, cozy relaxed mood' },
+        { id: 'ap_s10', mode: 'solo', tags: 'hanging colorful handmade paper wind chimes along a breezy sunlit balcony overlooking green overgrown rooftops' },
+        { id: 'ap_p1', mode: 'pair', tags: 'huddled warmly inside a cozy string-lit blanket tent sharing tin mugs of hot cocoa and biscuits, soft affectionate smiles' },
+        { id: 'ap_p2', mode: 'pair', tags: 'sitting side by side on a peaceful sunset rooftop ledge sharing one pair of old cassette headphones, warm golden sky' },
+        { id: 'ap_p3', mode: 'pair', tags: 'cooking a hearty steaming camp pot together over a cozy portable stove, feeding each other a taste test, happy laughs' },
+        { id: 'ap_p4', mode: 'pair', tags: 'painting cheerful colorful murals and cute doodles together on a sunlit safe-house brick wall, playful paint smudges on cheeks' },
+        { id: 'ap_p5', mode: 'pair', tags: 'sharing one big warm patched blanket stargazing from a quiet rooftop mattress under a crystal-clear starry sky, holding hands' },
+        { id: 'ap_p6', mode: 'pair', tags: 'tending a little sunny rooftop tomato garden together and cheering over a bright red ripe tomato, joyful warm smiles' },
+        { id: 'ap_p7', mode: 'pair', tags: 'browsing an overgrown quiet sunlit library together sitting on cushions sharing picture books and snacks' },
+        { id: 'ap_p8', mode: 'pair', tags: 'playing a lighthearted board game by warm lantern light on an old wooden crate table with stray cats sleeping nearby' },
+        { id: 'ap_p9', mode: 'pair', tags: 'sharing a freshly picked basket of sweet wild berries on an ivy-covered hillside picnic cloth in warm afternoon breeze' },
+        { id: 'ap_p10', mode: 'pair', tags: 'gently patching a cute star-shaped cloth patch onto the other jacket sleeve by warm lamp light, close cozy atmosphere' },
+    ]),
+
+    // 大正：20 条（10 单人 + 10 双人互动）
+    taisho: Object.freeze([
+        { id: 't_s1', mode: 'solo', tags: 'enjoying fluffy strawberry cream pancakes and glowing emerald cream soda in a warm retro stained-glass tea parlor' },
+        { id: 't_s2', mode: 'solo', tags: 'strolling cheerfully under a patterned paper umbrella holding a shiny red candied apple at a warm evening lantern fair' },
+        { id: 't_s3', mode: 'solo', tags: 'sitting on a sunlit wooden engawa porch petting a sleepy calico cat beside cool glass marble soda bottles' },
+        { id: 't_s4', mode: 'solo', tags: 'napping cheek-on-desk over neat fountain-pen manuscript paper beside a warm brass desk lamp and porcelain teacup' },
+        { id: 't_s5', mode: 'solo', tags: 'pouring colorful glittering konpeito star candies from a small glass jar onto palm in warm afternoon window light' },
+        { id: 't_s6', mode: 'solo', tags: 'listening happily to a vintage brass gramophone playing soft records in a cozy sunlit parlor with lace curtains' },
+        { id: 't_s7', mode: 'solo', tags: 'eating a warm crispy melon bread strolling past charming vintage brick bakeries and blooming wisteria trellises' },
+        { id: 't_s8', mode: 'solo', tags: 'feeding friendly white pigeons at a sunny retro park fountain holding a paper bag of crumbs, cheerful gentle smile' },
+        { id: 't_s9', mode: 'solo', tags: 'admiring delicate hand-painted glass wind chimes fluttering gently under sunny summer eaves, relaxed happy expression' },
+        { id: 't_s10', mode: 'solo', tags: 'dipping a tiny brass spoon into a tall retro fruit parfait topped with a bright cherry at a cozy cafe booth' },
+        { id: 't_p1', mode: 'pair', tags: 'sharing a tall retro fruit parfait and cream soda across a stained-glass cafe booth, leaning close, sweet shy blush' },
+        { id: 't_p2', mode: 'pair', tags: 'strolling hand in hand down a warm gas-lamp retro street at twilight sharing warm roasted sweet potatoes, fond smiles' },
+        { id: 't_p3', mode: 'pair', tags: 'sitting shoulder to shoulder on a sunlit wooden engawa veranda sharing chilled watermelon slices under ringing wind chimes' },
+        { id: 't_p4', mode: 'pair', tags: 'walking closely under one vintage paper umbrella past blooming hydrangeas in soft spring rain, gentle romantic mood' },
+        { id: 't_p5', mode: 'pair', tags: 'scooping playful goldfish together at a glowing warm festival stall laughing happily side by side, warm lantern bokeh' },
+        { id: 't_p6', mode: 'pair', tags: 'sitting together inside a cozy wooden vintage tram car looking out at sunset cherry blossoms, leaning head softly on shoulder' },
+        { id: 't_p7', mode: 'pair', tags: 'sharing colorful konpeito star candies from a small paper pouch on a sunny park bench under wisteria blossoms' },
+        { id: 't_p8', mode: 'pair', tags: 'reading a cozy illustrated magazine together beside a warm retro brass gramophone and steaming tea set, gentle smiles' },
+        { id: 't_p9', mode: 'pair', tags: 'sharing warm castella sponge cake slices at a sunlit western-style parlor table, playfully wiping crumbs, affectionate gaze' },
+        { id: 't_p10', mode: 'pair', tags: 'watching soft evening fireworks together from a quiet wooden riverside bridge holding hands warmly, glowing reflections' },
+    ]),
+
+    // 恐怖（轻松幕后反差向，始终安全治愈）：20 条（10 单人 + 10 双人互动）
+    horror: Object.freeze([
+        { id: 'h_s1', mode: 'solo', tags: 'wrapped in a fluffy warm blanket under a soft amber bedside lamp sipping warm milk and eating butter cookies' },
+        { id: 'h_s2', mode: 'solo', tags: 'playing a friendly board game with a tiny cute smiling plush ghost doll in a bright cozy lounge' },
+        { id: 'h_s3', mode: 'solo', tags: 'cuddling a chubby sleepy black cat on a sunlit windowsill with steaming hot cocoa and warm biscuits' },
+        { id: 'h_s4', mode: 'solo', tags: 'relaxing backstage in a bright cozy studio green room sipping iced juice on a comfy couch, lighthearted break' },
+        { id: 'h_s5', mode: 'solo', tags: 'making silly cute shadow puppets like bunnies and birds with a warm flashlight against a cozy bedroom wall' },
+        { id: 'h_s6', mode: 'solo', tags: 'eating a cute ghost-shaped frosted sugar cookie and warm pumpkin latte at a bright sunlit bakery table' },
+        { id: 'h_s7', mode: 'solo', tags: 'hugging a glowing warm moon-shaped nightlight pillow dozing happily in a bright cozy pastel room' },
+        { id: 'h_s8', mode: 'solo', tags: 'putting tiny cute flower stickers onto a friendly smiling toy skeleton figurine backstage, amused cheerful grin' },
+        { id: 'h_s9', mode: 'solo', tags: 'unwrapping a big handful of colorful Halloween fruit candies on a cozy sunlit living room rug, happy smile' },
+        { id: 'h_s10', mode: 'solo', tags: 'taking a sunny afternoon coffee break on a folding director chair petting a fluffy white dog, relaxed cheerful mood' },
+        { id: 'h_p1', mode: 'pair', tags: 'huddled together under a fluffy blanket fort surrounded by warm fairy lights eating popcorn and laughing over cute plushies' },
+        { id: 'h_p2', mode: 'pair', tags: 'relaxing side by side in a bright cozy backstage lounge sharing iced milk tea and snacks during break time, warm smiles' },
+        { id: 'h_p3', mode: 'pair', tags: 'decorating cute smiling ghost-shaped cupcakes with colorful icing together in a bright warm kitchen, playful laughter' },
+        { id: 'h_p4', mode: 'pair', tags: 'sitting shoulder to shoulder on a cozy couch petting two sleepy black cats under soft golden lamplight, peaceful tender mood' },
+        { id: 'h_p5', mode: 'pair', tags: 'playing a cheerful cooperative video game together with snacks and plush pillows in a brightly lit living room' },
+        { id: 'h_p6', mode: 'pair', tags: 'sharing warm spiced apple cider mugs sitting by a bright sunny window while cute friendly ghost plushies sit on the shelf' },
+        { id: 'h_p7', mode: 'pair', tags: 'taking a funny cheerful backstage selfie together holding cute smiling pumpkin lanterns, warm bright studio lights' },
+        { id: 'h_p8', mode: 'pair', tags: 'sharing a big bowl of caramel candies and warm biscuits under a starry nightlight projector in a cozy bedroom, gentle blush' },
+        { id: 'h_p9', mode: 'pair', tags: 'playing a lighthearted card game on a warm wooden floor with a tiny smiling plush bat perched between them, laughing warmly' },
+        { id: 'h_p10', mode: 'pair', tags: 'walking cheerfully out of a movie theater into warm afternoon sunshine holding hands and sharing a box of sweet popcorn' },
+    ]),
+});
+function pickWaitCgScene(worldview = 'modern', { castCount = 1, recentIds = [], random = Math.random } = {}) {
+    const all = WAIT_CG_SCENES[worldview] || WAIT_CG_SCENES.modern;
+    const desiredMode = Number(castCount) >= 2 ? 'pair' : 'solo';
+    const byMode = all.filter((item) => item.mode === desiredMode);
+    const pool = byMode.length ? byMode : all;
+    const recent = new Set(Array.isArray(recentIds) ? recentIds : []);
+    const fresh = pool.filter((item) => !recent.has(item.id));
+    const list = fresh.length ? fresh : pool;
+    return list[Math.floor(random() * list.length)] || pool[0];
+}
+
+__igsDefine(exports, "pickWaitCgScene", () => pickWaitCgScene);
+__igsDefine(exports, "WAIT_CG_SCENES", () => WAIT_CG_SCENES);
 });
 __igsRegister("src/visual/igs-ui/embedded-reader-runtime.js", function(module, exports, require) {
 // 楼层内嵌模式的纯函数边界：只决定宿主 DOM 定位、即时样式与载入态，
@@ -259249,9 +260650,9 @@ __igsRegister("src/generated-images/generation-activity.js", function(module, ex
 const IMAGE_ACTIVITY_EVENT = 'igs:image-activity';
 
 const KIND_OF = {
-    generate: (args) => (args[2] && args[2].imageKind) || 'cg',
-    generateCaption: (args) => (args[0] && args[0].imageKind) || 'cg',
-    generateDbgenCaption: (args) => (args[0] && args[0].imageKind) || 'cg',
+    generate: (args) => (args[2] && (args[2].promptKind === 'waitCg' ? 'waitCg' : args[2].imageKind)) || 'cg',
+    generateCaption: (args) => (args[0] && (args[0].promptKind === 'waitCg' ? 'waitCg' : args[0].imageKind)) || 'cg',
+    generateDbgenCaption: (args) => (args[0] && (args[0].promptKind === 'waitCg' ? 'waitCg' : args[0].imageKind)) || 'cg',
     generateForReader: () => 'cg',
     testForReader: () => 'cg',
     edit: () => 'edit',
@@ -277988,7 +279389,7 @@ function imageTaskConfig(bridge = {}) {
     delete autoIllustration.nai.artistLibraryArchived;
     return { imageApi: {
         mode: normalizeImageSourceMode(api.mode),
-        ...Object.fromEntries(['cgModel', 'spriteModel', 'backgroundModel', 'itemModel']
+        ...Object.fromEntries(['cgModel', 'spriteModel', 'backgroundModel', 'itemModel', 'waitCgModel']
             .map(key => [key, String(api[key] || '').trim()])),
         dbgenSpriteTransparent: api.dbgenSpriteTransparent !== false,
         naiSpriteTransparent: api.naiSpriteTransparent !== false,
