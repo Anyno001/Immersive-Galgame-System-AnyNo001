@@ -12,6 +12,8 @@ import { captureOutfitScope, prepareCgOutfitCandidates } from '../scene/outfit-i
 import { loadStoryOutfitCandidates, saveStoryOutfitCandidates } from '../scene/outfit-review-store.js';
 import { withTavernGeneratedAssetFiles } from '../media/tavern-generated-assets.js';
 import { withTavernIllustrationFiles } from '../media/tavern-illustrations.js';
+import { createTavernImageFiles } from '../media/tavern-image-files.js';
+import { dataUrlBlob, isImagePath } from '../media/image-identity.js';
 import { readReferenceImageUrl } from '../media/reference-image-reader.js';
 import { localImageCacheFor } from '../media/tavern-image-cache.js';
 import { createPresetRegistry } from '../presets/preset-registry.js';
@@ -229,6 +231,7 @@ export function bootstrapIGS(options = {}) {
         hostAdapter,
         imageGenerator: options.imageGenerator || ((request, opts) =>
             imageBackend.generateForReader(request, readerImageOptions(opts))),
+        readOriginalImage: (context) => resolveOriginalReaderImage(context),
         providers: options.imageProviders,
         fetch: options.fetch,
     });
@@ -441,6 +444,110 @@ export function bootstrapIGS(options = {}) {
         cgIndexStore,
         getReaderSettings: () => (getUnifiedSettingsSnapshot() || {}).readerSettings || {},
     });
+    // 阅读器「保存图片」绕过 WebP 压缩预览缓存，直接读取磁盘文件或存储记录里的原件 Blob。
+    async function resolveOriginalReaderImage(context = {}) {
+        const url = String(context.url || context.currentUrl || '').trim();
+        if (!url) return null;
+        const blobFromRaw = async (raw) => {
+            const value = String(raw || '').trim();
+            if (!value) return null;
+            if (isImagePath(value)) {
+                return createTavernImageFiles(globalObject, 'igs-media').readBlob(value, { signal: context.signal });
+            }
+            if (/^data:image\//i.test(value)) {
+                return dataUrlBlob(value, {
+                    Blob: globalObject.Blob || globalThis.Blob,
+                    atob: globalObject.atob || globalThis.atob,
+                });
+            }
+            return null;
+        };
+        const readCgOriginal = async (slotKey) => {
+            if (!slotKey) return null;
+            if (typeof itemCg?.cgGallery?.readOriginalBlob === 'function') {
+                const got = await itemCg.cgGallery.readOriginalBlob({ kind: 'cg', key: slotKey }).catch(() => null);
+                if (got?.ok && got.blob) return { ok: true, blob: got.blob };
+            }
+            if (typeof illustrationStore?.getSlotRecord === 'function') {
+                const rec = await illustrationStore.getSlotRecord(slotKey).catch(() => null);
+                if (rec && rec.status === 'done' && rec.dataUrl) {
+                    const blob = await blobFromRaw(rec.dataUrl).catch(() => null);
+                    if (blob) return { ok: true, blob };
+                }
+            }
+            return null;
+        };
+        const readAssetOriginal = async (assetId) => {
+            if (!assetId) return null;
+            let rec = null;
+            if (typeof generatedAssetStore?.getImageRecord === 'function') {
+                rec = await generatedAssetStore.getImageRecord(assetId).catch(() => null);
+            } else if (typeof assetGenerationService?.readStoredImageRecord === 'function') {
+                rec = await assetGenerationService.readStoredImageRecord(assetId).catch(() => null);
+            } else if (typeof generatedAssetStore?.getImage === 'function') {
+                rec = await generatedAssetStore.getImage(assetId, { original: true }).catch(() => null);
+            }
+            const blob = rec?.dataUrl ? await blobFromRaw(rec.dataUrl).catch(() => null) : null;
+            return blob ? { ok: true, blob } : null;
+        };
+        const readPhotoOriginal = async (photoId) => {
+            if (!photoId || typeof itemCg?.cgGallery?.readOriginalBlob !== 'function') return null;
+            const got = await itemCg.cgGallery.readOriginalBlob({ kind: 'photo', photoId }).catch(() => null);
+            return got?.ok && got.blob ? { ok: true, blob: got.blob } : null;
+        };
+
+        const slotNum = Number(context.illustrationSlot);
+        if (Number.isInteger(slotNum) && slotNum >= 1 && (!context.illustrationUrl || url === context.illustrationUrl)) {
+            const msgId = Number(context.messageId ?? context.message?.id);
+            if (Number.isInteger(msgId) && msgId >= 0) {
+                const floorInfo = typeof illustrationMessageHost?.readFloor === 'function'
+                    ? illustrationMessageHost.readFloor(msgId) || {}
+                    : {};
+                const chatId = String(context.chatId || floorInfo.chatId || illustrationMessageHost?.getChatId?.() || '').trim();
+                const swipeId = context.swipeId != null ? Number(context.swipeId) : Number(floorInfo.swipeId || 0);
+                if (chatId && Number.isInteger(swipeId) && swipeId >= 0) {
+                    const got = await readCgOriginal(`${chatId}|${msgId}|${swipeId}|${slotNum}`);
+                    if (got) return got;
+                }
+            }
+        }
+
+        const sourceUrl = String(context.backgroundSourceUrl || '').trim();
+        if (sourceUrl && isGeneratedAssetUrl(sourceUrl) && (!context.backgroundImage || url === context.backgroundImage)) {
+            const got = await readAssetOriginal(generatedAssetIdOf(sourceUrl));
+            if (got) return got;
+        }
+        if (isGeneratedAssetUrl(url)) {
+            const got = await readAssetOriginal(generatedAssetIdOf(url));
+            if (got) return got;
+        }
+
+        const cache = media?.cache || mediaCache;
+        const keys = typeof cache?.sourceIds === 'function'
+            ? cache.sourceIds(url)
+            : (typeof cache?.sourceId === 'function' ? [cache.sourceId(url)].filter(Boolean) : []);
+        const ordered = [
+            ...keys.filter((key) => isImagePath(key)),
+            ...keys.filter((key) => !isImagePath(key)),
+        ];
+        for (const key of ordered) {
+            if (isImagePath(key)) {
+                const blob = await blobFromRaw(key).catch(() => null);
+                if (blob) return { ok: true, blob };
+            } else if (key.startsWith('cg:')) {
+                const got = await readCgOriginal(key.slice(3));
+                if (got) return got;
+            } else if (key.startsWith('asset:') || key.startsWith('thumb:asset:')) {
+                const got = await readAssetOriginal(key.replace(/^(?:thumb:)?asset:/, ''));
+                if (got) return got;
+            } else if (key.startsWith('photo|') || key.startsWith('photo:')) {
+                const got = await readPhotoOriginal(key.replace(/^photo[|:]/, ''));
+                if (got) return got;
+            }
+        }
+        return null;
+    }
+
     const state = {
         status: 'booting',
         config: mergeInitialConfig(options.config, legacyIgs),

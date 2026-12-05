@@ -5005,12 +5005,23 @@ ${row.key}`;
             current,
             resolveBridgeConfigSnapshot({ mode: current.mode }),
         );
+        const content = current.snapshot && current.snapshot.content || {};
+        const identity = current.illustrationIdentity || null;
+        const targetUrl = String(content.illustrationUrl || context.currentUrl || '').trim();
         const saveImage = typeof options.saveImage === 'function'
             ? options.saveImage
             : async () => ({ ok: false, reason: 'missing-save-handler' });
         const result = await saveImage({
             ...context,
-            url: context.currentUrl,
+            url: targetUrl,
+            chatId: String(identity && identity.chatId || ''),
+            ...(identity && identity.swipeId != null ? { swipeId: Number(identity.swipeId) } : {}),
+            illustrationActive: Boolean(content.illustrationActive),
+            illustrationSlot: content.illustrationSlot ?? null,
+            illustrationUrl: String(content.illustrationUrl || ''),
+            backgroundImage: String(content.backgroundImage || ''),
+            backgroundSourceUrl: String(content.backgroundSourceUrl || ''),
+            backgroundMatch: content.backgroundMatch ? cloneData(content.backgroundMatch) : null,
         });
         writeToast(resolveReaderActionToast(result, {
             success: '已开始保存图片',
@@ -5558,6 +5569,7 @@ ${row.key}`;
         const eventCgUrl = eventCg ? String(resolveGenerated(eventCg.url) || '') : '';
         // 标记只定位 CG；没有可显示图片时保留正常舞台，读回后再切入 CG。
         const cgWaiting = Boolean(illustrationHit) && !illustrationUrl && !boundMarkerUrl;
+        let backgroundSourceUrl = '';
         if (illustrationUrl) {
             finalBackgroundImage = illustrationUrl;
             spriteImage = null;
@@ -5568,6 +5580,7 @@ ${row.key}`;
             backgroundMatch = { source: 'bound-slot' };
         } else if (eventCgUrl) {
             finalBackgroundImage = eventCgUrl;
+            backgroundSourceUrl = String(eventCg.url || '');
             spriteImage = null;
             backgroundMatch = { source: 'event-cg' };
         } else if (slotBoundUrl) {
@@ -5579,6 +5592,7 @@ ${row.key}`;
                 const bgHit = floorAssets.background(sceneStateForBg);
                 backgroundMatch = { source: bgHit.source, quality: bgHit.quality || '' };
                 finalBackgroundImage = resolveGenerated(bgHit.url);
+                backgroundSourceUrl = finalBackgroundImage ? String(bgHit.url || '') : '';
                 finalBackgroundTimed = Boolean(finalBackgroundImage) && bgHit.timed === true;
                 // 本楼写了新场景但图还没生成：先暂用上一楼场景的背景顶替，免得整屏空白；
                 // 本楼场景图一生成就按上面的正常路径覆盖，不需要额外撤销。
@@ -5588,6 +5602,7 @@ ${row.key}`;
                     const inheritedUrl = resolveGenerated(inheritedHit.url);
                     if (inheritedUrl) {
                         finalBackgroundImage = inheritedUrl;
+                        backgroundSourceUrl = String(inheritedHit.url || '');
                         finalBackgroundTimed = false;
                         backgroundMatch = { source: 'inherited', quality: inheritedHit.quality || '' };
                     }
@@ -5858,6 +5873,7 @@ ${row.key}`;
                 currentIndex: normalizedIndex,
                 progress: buildProgressText(normalizedIndex, segments.length, displayImageState),
                 backgroundImage: finalBackgroundImage,
+                backgroundSourceUrl,
                 backgroundTimed: finalBackgroundTimed,
                 sceneBackdrop,
                 spriteImage,

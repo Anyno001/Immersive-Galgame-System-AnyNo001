@@ -326,6 +326,7 @@ export function createLocalImageCache(globalObject = globalThis, options = {}) {
         // 内存条目转 dataUrl（缩略图、导出等需要 dataUrl 的调用方按需用）。
         async dataUrl(path) { const entry = memory.get(aliases.get(normalizeImagePath(path))); return entry ? blobDataUrl(entry.data, globalObject, { signal: readController?.signal }).catch(() => '') : ''; }, remember, forget, auxiliary, token: path => token(normalizeImagePath(path)),
         sourceId: url => { const identity = urlOwners.get(url); const matches = [...aliases].filter(([, id]) => id === identity).map(([key]) => key); return matches.find(key => key.startsWith('thumb:asset:')) || matches.find(key => key.startsWith('asset:')) || matches[0] || ''; },
+        sourceIds: url => { const identity = urlOwners.get(url); return identity ? [...aliases].filter(([, id]) => id === identity).map(([key]) => key) : []; },
         async drop(path) { if (destroyed) return; const key = normalizeImagePath(path); forget(key); channel?.postMessage({ type: 'drop', key }); await enqueue(async () => { if (!destroyed) { await store?.delete(key); (await metadata()).delete(key); } }); },
         async dropPrefix(prefix) {
             if (destroyed) return;
