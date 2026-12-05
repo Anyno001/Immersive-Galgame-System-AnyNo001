@@ -127,10 +127,11 @@ function cut(value, max) {
 }
 
 // 解析社区标签体（不含 [igs-fx: 与 ]）。不是社区标签返回 undefined，是但写坏了返回 null。
-// 内容栏比其他演出标签长，所以不走通用 60 字截断。
+// 内容栏比其他演出标签长，所以不走通用 60 字截断；兼容全角竖线「｜」与全角连字符。
 export function parseFeedBody(body) {
-    const parts = String(body || '').split('|');
-    const head = String(parts[0] || '').trim().toLowerCase();
+    const raw = String(body || '');
+    const parts = raw.split(/[|｜]/);
+    const head = String(parts[0] || '').trim().toLowerCase().replace(/[－—]/g, '-');
     if (head === 'app-end') return { kind: 'app', end: true, args: [] };
     if (head === 'app') {
         const platform = resolveFeedPlatform(parts[1]);
@@ -192,7 +193,17 @@ export function foldFeedDirectives(directives, offset = Infinity, nextOffset = o
         if (d.kind === 'app') feed = d.end ? null : { platform: d.args[0], owner: d.args[1] || '', posts: [] };
         else if (feed) absorbFeedTag(feed.posts, d, d.offset);
     }
-    if (feed || !(nextOffset > offset)) return feed;
+    if (feed) {
+        if (nextOffset > offset) {
+            for (const d of list) {
+                if (d.offset <= offset) continue;
+                if (d.offset >= nextOffset || d.kind === 'app') break;
+                absorbFeedTag(feed.posts, d, d.offset);
+            }
+        }
+        return feed;
+    }
+    if (!(nextOffset > offset)) return null;
     const open = list.find((d) => d.kind === 'app' && !d.end && d.offset > offset && d.offset < nextOffset);
     if (!open) return null;
     feed = { platform: open.args[0], owner: open.args[1] || '', posts: [] };
@@ -204,12 +215,13 @@ export function foldFeedDirectives(directives, offset = Infinity, nextOffset = o
     return feed.posts.length ? feed : null;
 }
 
-const FEED_TAG_RE = /\[igs-fx:([^\]}\n]*)(?:[\]}]|$)/gm;
+const FEED_TAG_RE = /[\[［【]\s*igs\s*-?\s*fx\s*[:：]([^\]］】}\n]*)(?:[\]］】}]|$)/gim;
+const FEED_TAG_HEAD_RE = /[\[［【]\s*igs\s*-?\s*fx\s*[:：]/i;
 
 // 目录用：从一楼原文收出全部帖子 [{ platform, author, text, extra, replies, offset }]（不限条数）。
 export function collectFeedPosts(source) {
     const text = String(source || '');
-    if (!text.includes('[igs-fx:')) return [];
+    if (!FEED_TAG_HEAD_RE.test(text)) return [];
     const out = [];
     let platform = '';
     let owner = '';

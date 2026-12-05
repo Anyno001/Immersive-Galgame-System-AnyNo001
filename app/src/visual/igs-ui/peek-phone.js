@@ -93,7 +93,7 @@ export const PEEK_BUILDERS = {
         if (when && TIME_RE.test(when)) copy.appendChild(el(doc, 'span', 'igs-feed-term-time', when));
         return plain(doc, id, post, [icon(doc, 'clock', 'igs-feed-icon igs-feed-term-clock'), copy, icon(doc, 'close', 'igs-feed-icon igs-feed-term-x')]);
     },
-    // 备忘录 / 草稿箱：黄色便签；附加是标题，含「草稿」的标未发送。
+    // 备忘录 / 草稿箱：黄色便签；附加是标题，含「草稿」的标未发送；展开按钮默认隐藏，仅实际超出 2 行时由测量显示。
     memo(doc, id, post) {
         const extra = String(post.extra || '');
         const draft = extra.includes('草稿');
@@ -103,7 +103,13 @@ export const PEEK_BUILDERS = {
             if (title) head.appendChild(el(doc, 'span', 'igs-feed-memo-title', title));
             if (draft) head.appendChild(el(doc, 'span', 'igs-feed-draft', '未发送'));
         }
-        const built = plain(doc, id, post, [head, el(doc, 'div', 'igs-feed-memo-text', post.text)]);
+        const more = el(doc, 'button', 'igs-feed-more-btn', '展开全文');
+        more.type = 'button';
+        more.hidden = true;
+        more.setAttribute('data-expand', '1');
+        more.setAttribute('data-auto-more', '1');
+        more.setAttribute('data-more-label', '展开全文');
+        const built = plain(doc, id, post, [head, el(doc, 'div', 'igs-feed-memo-text', post.text), more]);
         if (draft) built.node.setAttribute('data-draft', '1');
         return built;
     },
@@ -126,7 +132,14 @@ export const PEEK_BUILDERS = {
         const unread = feedStableCount(kit.seedOf(post, 'unread'), 0, 9);
         if (!pinned && unread >= 1 && unread <= 3) face.appendChild(el(doc, 'i', 'igs-feed-unread', String(unread)));
         const copy = el(doc, 'div', 'igs-feed-chat-copy');
-        copy.append(el(doc, 'span', 'igs-feed-name', post.author), el(doc, 'span', 'igs-feed-chat-last', post.text));
+        const replyList = Array.isArray(post.replies) ? post.replies : [];
+        const tail = replyList.length ? replyList[replyList.length - 1] : null;
+        const tailAuthor = tail ? String(tail.author || '').trim() : '';
+        const preview = tail
+            ? (tailAuthor && tailAuthor !== String(post.author || '').trim() ? `${tailAuthor}：${tail.text}` : tail.text)
+            : post.text;
+        row.setAttribute('data-first-msg', post.text || '');
+        copy.append(el(doc, 'span', 'igs-feed-name', post.author), el(doc, 'span', 'igs-feed-chat-last', preview));
         const side = el(doc, 'div', 'igs-feed-chat-side');
         side.appendChild(el(doc, 'span', 'igs-feed-chat-time', time || `${kit.minutesAgo(post)}分钟前`));
         if (pinned) side.appendChild(icon(doc, 'pin', 'igs-feed-icon igs-feed-chat-pin'));

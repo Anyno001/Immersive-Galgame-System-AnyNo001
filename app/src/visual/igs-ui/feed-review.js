@@ -77,9 +77,9 @@ function showSeg(state, index) {
     }
 }
 
-function openOverlay(state) {
+function openOverlay(state, targetPlatform = '') {
     const segs = segmentsOf(state.info);
-    if (state.overlay || !segs.length) return;
+    if (state.overlay || !segs.length) return false;
     // 通知栏开着就先关掉，两个面板不同时盖在舞台上。
     claimPanel(state.front, state.closer);
     const { doc } = state;
@@ -119,7 +119,14 @@ function openOverlay(state) {
     const stage = typeof ctx.getStage === 'function' ? ctx.getStage() : null;
     overlay.style.setProperty('--igs-review-top', `${topOf(stage)}px`);
     state.front.appendChild(overlay);
-    showSeg(state, segs.length - 1);
+    let pick = segs.length - 1;
+    if (targetPlatform) {
+        for (let i = segs.length - 1; i >= 0; i -= 1) {
+            if (segs[i].platform === targetPlatform) { pick = i; break; }
+        }
+    }
+    showSeg(state, pick);
+    return true;
 }
 
 function buildEntry(state) {
@@ -170,6 +177,25 @@ export function syncFeedReview(front, info, ctx) {
 export function isFeedEntryShown(front) {
     const state = reviews.get(front);
     return Boolean(state && !state.els.entry.hidden);
+}
+
+// 供通知中心联动：判断指定平台是否可回看，或直接打开回看并切到该平台。
+export function canOpenFeedReview(front, platformId = '') {
+    const state = front && reviews.get(front);
+    if (!state || state.els.entry.hidden) return false;
+    const segs = segmentsOf(state.info);
+    if (!segs.length) return false;
+    return !platformId || segs.some((s) => s.platform === platformId);
+}
+
+export function openFeedReview(front, platformId = '') {
+    const state = front && reviews.get(front);
+    if (!state || state.els.entry.hidden) return false;
+    const segs = segmentsOf(state.info);
+    if (!segs.length) return false;
+    if (platformId && !segs.some((s) => s.platform === platformId)) return false;
+    if (state.overlay) closeOverlay(state);
+    return openOverlay(state, platformId);
 }
 
 export function stopFeedReview(front) {

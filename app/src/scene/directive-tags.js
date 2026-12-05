@@ -72,7 +72,7 @@ export const IGS_DIRECTIVE_CLOSE_SOURCE = `\\[\\s*igs-(?:${NAMES})\\s*:[^\\]\\n]
 // combat 是否生效由 scene/combat-directives.js 判定，显示上一律剥离，同样以行尾收口。
 // check（正文 d20 判定）由 scene/check-rolls.js 复算，标签本身剥离，结果以阅读器徽记显示；流式输出时尚未写到 "]"，与 fx 同样收口。
 const SCENE_INLINE_RE = /\[igs-scene:[^\]]*\]/g;
-const FX_INLINE_RE = /\[igs-fx:[^\]}\n]*(?:[\]}]|$)/gm;
+const FX_INLINE_RE = /[\[［【]\s*igs\s*-?\s*fx\s*[:：][^\]］】}\n]*(?:[\]］】}]|$)/gim;
 const COMBAT_INLINE_RE = /\[igs-(?:combat|challenge):[^\]\n]*(?:\]|$)/gm;
 // 正文末尾的战斗块 <igs-combat> … </igs-combat>：包裹标签本身任何出口都不显示（块内各行是 [igs-combat:…]，照上一条剥掉）。
 // 流式中途只写出 "<igs-com" 这类残片时同样剥掉。
