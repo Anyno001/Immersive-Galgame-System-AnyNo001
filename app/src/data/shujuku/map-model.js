@@ -6,6 +6,7 @@ const PLACE_FIELDS = ['row_id', '上级地点ID', '地点名称', 'x', 'y', '场
 const PLACE_SHEET_UID = 'sheet_chang_jing_di_dian_biao';
 const mapFields = table => table.uid === PLACE_SHEET_UID || table.name === '场景地点表'
     ? { fields: PLACE_FIELDS, place: true } : { fields: LEGACY_FIELDS, place: false };
+const SCENE_LAYOUT_FIELD = '场景布局';
 const BASEMAP_FIELDS = ['地图底图', '底图'];
 const DATA_URL_MAX_CHARS = 12_000_000; // 约 8 MiB 二进制对应的 base64 长度上限
 const value = (row, index) => index < 0 ? '' : String(row[index] ?? '').trim();
@@ -55,6 +56,7 @@ function buildMapTable(table) {
     const rows = Array.isArray(table.rows) ? table.rows : [];
     const { fields, place } = mapFields(table);
     const indices = Object.fromEntries(fields.map(key => [key, columns.indexOf(key)]));
+    const sceneLayoutIndex = columns.indexOf(SCENE_LAYOUT_FIELD);
     const missingColumns = fields.filter(key => indices[key] < 0);
     const diagnostics = missingColumns.map(key => `缺少列：${key}`);
     const [idKey, parentKey, nameKey, , , descriptionKey] = fields;
@@ -79,6 +81,7 @@ function buildMapTable(table) {
             id: `${table.uid}:${rowId || `row-${index + 1}`}`,
             rowId, parentRowId, parentId: null, name, x, y,
             description: value(row, indices[descriptionKey]), characters,
+            ...(sceneLayoutIndex >= 0 ? { sceneLayout: row[sceneLayoutIndex] } : {}),
             order: place ? 0 : Number(value(row, indices['排序'])) || 0, rowIndex: index, issues,
         };
     });

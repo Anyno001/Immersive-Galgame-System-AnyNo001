@@ -1,4 +1,5 @@
 import { IGS_UI_EDGE_NIGHT, IGS_UI_ELEVATION, IGS_UI_NIGHT_RGB, IGS_UI_THICKNESS, igsUiSurface } from '../../styles/ui-material.js';
+import { SCENE_MAP_STYLE_TEXT } from './scene-map-style.js';
 
 export const MAP_PANEL_STYLE_TEXT = `
 #igs-status-hud .igs-hud-toggle{z-index:0;}
@@ -170,4 +171,5 @@ export const MAP_PANEL_STYLE_TEXT = `
 #igs-map-panel.igs-rp-narrow .igs-map-detail.is-passive.has-levels{display:flex;left:50%;right:auto;bottom:14px;width:auto;max-width:calc(100% - 20px);padding:4px 10px 4px 4px;border-radius:var(--igs-rp-radius-m);transform:translateX(-50%);}
 #igs-map-panel.igs-rp-narrow .igs-map-detail.is-passive .igs-map-levels{margin:0;}
 #igs-map-panel.igs-rp-narrow .igs-map-detail.is-passive>:not(.igs-map-levels){display:none;}
+${SCENE_MAP_STYLE_TEXT}
 `;

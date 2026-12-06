@@ -8,7 +8,9 @@ import { getMapChildren, hasInvalidBasemap, locateMapScene, mapAncestors, readMa
 import { normalizeMapTime, resolveMapTimeBasemap } from '../../data/shujuku/map-time.js';
 import { applyTransparentGlassMaterial } from '../../styles/glass-material.js';
 import { lookupSceneAssetUrls } from '../../scene/scene-directives.js';
+import { normalizeWorldview, resolveWorldview } from '../../scene/worldview.js';
 import { RECORD_ICONS } from './record-icons.js';
+import { createSceneMapPage } from './scene-map-page.js';
 import { recordPageHeadHtml, watchRecordPageLayout } from './record-page-shell.js';
 import { setStagePauseReason } from './stage-pause.js';
 import { MAP_FALLBACK_WORLD, autoPlaceMapPoints, centerMapCamera, clampMapCamera, fitMapCamera, mapPinWorldPoint, mapScreenToWorld, panMapCamera, zoomMapCamera } from './map-viewport.js';
@@ -50,12 +52,15 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
     let sceneName = '';
     let sceneTime = '';
     let sceneWeather = '';
+    let sceneWorldview = '';
+    let liveSceneContext = null;
     let weatherFxSettings = null;
     let weatherLayer = null;
     let sceneAssets = null;
     let message = '';
     let sourceOpen = false;
     let editPins = false;
+    let scenePage = null;
     let pageOverlay = null;
     let unwatchLayout = null;
     // 视口状态：世界尺寸（底图自然像素或中性平面）、相机与底图加载令牌。
@@ -72,6 +77,7 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
     let generator = null;
     let pendingKey = '';
     let generation = { status: 'none', key: '', theme: '', scale: '', palette: '' };
+    const resolveRuntime = () => (typeof options.sceneMapRuntime === 'function' ? options.sceneMapRuntime() : options.sceneMapRuntime || null);
     const getChatId = () => { try { return String(options.getChatId?.() || ''); } catch (_) { return ''; } };
     const storage = () => { try { return (global || globalThis).localStorage || null; } catch (_) { return null; } };
     // 底图来源：'auto'（生成）、'builtin:<款式>' 或 'custom'（上传/网址）；旧值 'demo' 视为第一款自带底图。
@@ -175,7 +181,7 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
         render();
     }
 
-    function open(overlay, settings, scene = '', time = '', weather = '') {
+    function open(overlay, settings, scene = '', time = '', weather = '', sceneContext = null) {
         if (root) return { ok: true, reason: 'already-open' };
         if (!overlay || !doc?.createElement) return { ok: false, reason: 'missing-map-container' };
         message = '';
@@ -186,18 +192,25 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
         sceneName = String(scene || '').trim();
         sceneTime = String(time || '').trim();
         sceneWeather = String(weather || '').trim();
+        liveSceneContext = sceneContext && typeof sceneContext === 'object' ? sceneContext : null;
         weatherFxSettings = settings?.weatherFx || null;
         weatherLayer = doc.createElement('div');
         weatherLayer.className = 'igs-map-weather';
         weatherLayer.setAttribute('aria-hidden', 'true');
         sceneAssets = settings?._sceneAssets || settings?.sceneAssets || null;
+        sceneWorldview = settings?._worldview
+            ? normalizeWorldview(settings._worldview)
+            : sceneAssets ? resolveWorldview(sceneAssets) : '';
         pageOverlay = overlay;
         currentId = null;
+        // 默认保留大地图为主入口，近景地图通过顶栏「近景地图」按钮、详情卡「查看近景」或设置项显式进入
+        const preferredView = settings?.defaultView || resolveRuntime()?.getStatus?.()?.defaultView || 'places';
+        const startInScene = preferredView === 'scene';
         root = doc.createElement('div');
         root.id = 'igs-map-panel';
         root.setAttribute('role', 'dialog');
         root.setAttribute('aria-modal', 'true');
-        root.setAttribute('aria-label', '地点地图');
+        root.setAttribute('aria-label', startInScene ? '近景地图' : '地点地图');
         root.setAttribute('data-map-time', normalizeMapTime(timeBucket(sceneTime)) || 'night');
         root.addEventListener('click', onClick);
         container.appendChild(root);
@@ -205,6 +218,10 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
         setStagePauseReason(overlay, 'panel:map', true);
         unwatchLayout = watchRecordPageLayout(root, doc);
         applyTransparentGlassMaterial(root, settings?.glassOpacity, { backdropFilter: settings?.glassBackdropFilter });
+        if (startInScene) {
+            scenePage = createSceneMapPage(doc, { avatarFor: options.avatarFor, getChatId, sceneMapRuntime: options.sceneMapRuntime });
+            root.replaceChildren(scenePage.element);
+        }
         client = createShujukuClient((global || globalThis).AutoCardUpdaterAPI || null);
         try { client.registerCallback(callback); } catch (error) { /* Optional subscription must not block browsing. */ }
         reload();
@@ -226,6 +243,8 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
         tableReadController?.abort(); tableReadController = null;
         customIntent += 1; cacheGeneration += 1; ownedLeases.releaseAll(); ownedLoading.clear();
         if (!root) return { ok: true, reason: 'not-open' };
+        scenePage?.close();
+        scenePage = null;
         basemapToken++;
         basemapUrl = '';
         basemapState = 'none';
@@ -244,6 +263,7 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
         setStagePauseReason(pageOverlay, 'panel:map', false);
         pageOverlay = null;
         sceneAssets = null;
+        liveSceneContext = null;
         try { client?.unregisterCallback(callback); } catch (error) { /* Host may already be gone. */ }
         client = null;
         camera = null;
@@ -263,6 +283,26 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
         const action = control.getAttribute('data-map-act');
         const id = control.getAttribute('data-map-id');
         if (action === 'close') return close();
+        if (action === 'scene-view') {
+            scenePage = createSceneMapPage(doc, { avatarFor: options.avatarFor, getChatId, sceneMapRuntime: options.sceneMapRuntime });
+            root.setAttribute('aria-label', '近景地图');
+            sourceOpen = false;
+            editPins = false;
+            if (weatherLayer) cancelWeatherFx(weatherLayer);
+            root.replaceChildren(scenePage.element);
+            render();
+            root.querySelector('[data-map-act="places-view"]')?.focus();
+            return;
+        }
+        if (action === 'places-view' && scenePage) {
+            scenePage.close();
+            scenePage = null;
+            camera = null;
+            root.setAttribute('aria-label', '地点地图');
+            render();
+            root.querySelector('[data-map-act="scene-view"]')?.focus();
+            return;
+        }
         if (action === 'toggle-source') { sourceOpen = !sourceOpen; if (patchUiOverlay()) return; render(); return; }
         if (action === 'toggle-edit-pins') {
             editPins = !editPins;
@@ -585,11 +625,12 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
         const enterable = detailLocation && children.includes(detailLocation) && getMapChildren(table, detailLocation.id).length;
         const childButton = enterable
             ? `<button class="igs-map-card-secondary" type="button" data-map-act="enter" data-map-id="${escapeHtml(detailLocation.id)}">查看子地点</button>` : '';
+        const nearButton = '<button class="igs-map-card-secondary" type="button" data-map-act="scene-view">查看近景</button>';
         const travelButton = place && place.name && place.rowId && !place.issues.includes('地点ID重复')
             ? '<button class="igs-map-card-travel" type="button" data-map-act="travel">前往</button><small class="igs-map-card-note">将地点填入草稿，不会自动发送</small>' : '';
         const dismiss = place ? `<button type="button" class="igs-map-card-close" data-map-act="deselect" aria-label="收起详情">${CLOSE_ICON}</button>` : '';
         const card = detailLocation ? `<section class="igs-map-card">${dismiss}<p class="igs-map-card-kicker">${detailKicker}</p><h3>${escapeHtml(detailLocation.name || '未命名地点')}</h3>` +
-            `<p class="igs-map-card-description">${escapeHtml(detailLocation.description || '暂无地点说明')}</p>${detailAuto ? '<p class="igs-map-card-note igs-map-card-auto">表格未记录坐标，已按地形自动落位</p>' : ''}${peopleHtml}<div class="igs-map-card-actions">${childButton}${travelButton}</div></section>` : '';
+            `<p class="igs-map-card-description">${escapeHtml(detailLocation.description || '暂无地点说明')}</p>${detailAuto ? '<p class="igs-map-card-note igs-map-card-auto">表格未记录坐标，已按地形自动落位</p>' : ''}${peopleHtml}<div class="igs-map-card-actions">${nearButton}${childButton}${travelButton}</div></section>` : '';
         const levels = levelsHtml(table);
         const diagHtml = diagnostics.length ? `<details><summary>地图数据提示（${diagnostics.length}）</summary><ul>${diagnostics.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></details>` : '';
         return {
@@ -647,6 +688,29 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
 
     function render() {
         if (!root) return;
+        if (scenePage) {
+            const table = activeTable();
+            const siblings = table ? getMapChildren(table, parentId) : [];
+            const loc = selected() || locateMapScene(model, sceneName).location?.location || (table?.locations.find(item => item.id === currentId)) || null;
+            const parentLoc = loc?.parentId && table ? table.locations.find(item => item.id === loc.parentId) : null;
+            const regionCrumb = loc ? [table?.name && !/^(?:场景)?地点表$|^地图表?$/.test(table.name) ? table.name : '', parentLoc?.name || ''].filter(Boolean).join(' · ') : '';
+            const sceneHostMessage = (message === '当前场景未在地图中定位' || message === '正在恢复地图读取') ? '' : message;
+            scenePage.setContext({
+                location: loc,
+                currentId,
+                siblings,
+                regionCrumb,
+                hasPlacesMap: true,
+                sceneName,
+                liveScene: liveSceneContext,
+                worldview: sceneWorldview,
+                time: sceneTime,
+                weather: sceneWeather,
+                weatherFx: weatherFxSettings,
+                hostMessage: sceneHostMessage,
+            });
+            return;
+        }
         ownedLeases.begin();
         renderCount++;
         const table = activeTable();
@@ -757,7 +821,8 @@ export function createMapPanelController(doc, global, fillDraft, options = {}) {
         const tools = `<div class="igs-map-tools">${tool('zoom-out', '缩小', RECORD_ICONS.zoomOut, ' class="igs-map-zoom"')}${tool('zoom-in', '放大', RECORD_ICONS.zoomIn, ' class="igs-map-zoom"')}` +
             tool('reset-view', '归位', RECORD_ICONS.locate) +
             (markers.length ? tool('toggle-edit-pins', '调整地点位置', RECORD_ICONS.pen, ` aria-pressed="${editPins ? 'true' : 'false'}"`) : '') +
-            (sourceHtml ? tool('toggle-source', '底图与画风', RECORD_ICONS.layers, ` aria-expanded="${sourceOpen ? 'true' : 'false'}"`) : '') + '</div>';
+            (sourceHtml ? tool('toggle-source', '底图与画风', RECORD_ICONS.layers, ` aria-expanded="${sourceOpen ? 'true' : 'false'}"`) : '') +
+            `<button type="button" class="igs-map-scene-entry" data-map-act="scene-view" title="查看当前所在地的近景平面图">${RECORD_ICONS.compass}<span>近景地图</span></button></div>`;
 
         root.innerHTML = `<div class="igs-rp-page igs-map-window">${recordPageHeadHtml('地点地图', { closeAttr: 'data-map-act', backAriaLabel: '关闭地图', trailing: tools })}` +
             (sourceHtml ? `<div class="igs-map-source-menu"${sourceOpen ? '' : ' hidden'}>${sourceHtml}</div>` : '') +
