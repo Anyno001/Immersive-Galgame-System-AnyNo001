@@ -53,6 +53,7 @@ import { createStatsRuntime } from './stats-runtime.js';
 import { normalizeStatusHudSettings, resolveStatusAvatar, resolveStatusHudPicks } from '../data/shujuku/status-hud-model.js';
 import { createWorldRoles } from '../scene/stats/stat-world-roles.js';
 import { createOriginRuntime, originLegacyActive } from './origin-runtime.js';
+import { createWorldAtlasRuntime } from './world-atlas-runtime.js';
 import { createModelProfilesStore } from '../storage/model-profiles-file.js';
 import { describeLlmReady } from '../generated-images/illustration/caption-writer.js';
 import { statsFxOf, statsNoticeLines } from '../scene/stats/stat-fx.js';
@@ -784,6 +785,7 @@ export function bootstrapIGS(options = {}) {
         : null;
     app.igsUi = options.igsUi || createIgsReaderHost({
         global: globalObject,
+        worldAtlasRuntime: () => app.worldAtlasRuntime || null,
         // statsRuntime 在阅读器之后创建，这里按需读取。
         statsLookup: () => (app.statsRuntime && typeof app.statsRuntime.metricsLookup === 'function' ? app.statsRuntime.metricsLookup() : null),
         statsCocSkill: (skill) => (app.statsRuntime && typeof app.statsRuntime.cocSkillOf === 'function' ? app.statsRuntime.cocSkillOf(skill) : null),
@@ -1550,6 +1552,16 @@ export function bootstrapIGS(options = {}) {
         readRuleset: () => { const st = ((getUnifiedSettingsSnapshot() || {}).bridge || {}).stats; return st && st.enabled && st.ruleset === 'dnd5e' ? 'dnd5e' : 'coc7'; },
     });
     app.originRuntime = originRuntime;
+    const worldAtlasRuntime = createWorldAtlasRuntime({
+        global: globalObject,
+        messageHost: illustrationMessageHost,
+        storage: storageLike,
+        readWorldview: () => {
+            const snap = getUnifiedSettingsSnapshot();
+            return snap?.reader?._worldview || snap?.bridge?.worldview || '';
+        },
+    });
+    app.worldAtlasRuntime = worldAtlasRuntime;
     const runSystemsCheck = () => {
         if (state.destroyed || !startupReady) return;
         // 各子系统按各自启用状态独立运行，不设全系统屏障，也不自动清除显式失败态；建表延迟到实际数据写入前按需执行。
@@ -2199,6 +2211,7 @@ export function bootstrapIGS(options = {}) {
         close(() => statsModelRoute.dispose());
         close(() => state.originSettingsOff?.());
         close(() => app.originRuntime?.destroy());
+        close(() => app.worldAtlasRuntime?.destroy());
         close(() => chatStore.dispose());
         close(() => imageTaskRuntime.dispose());
         close(() => promptInjector.clear());

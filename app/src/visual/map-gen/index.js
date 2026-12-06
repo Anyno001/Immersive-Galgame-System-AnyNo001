@@ -6,11 +6,14 @@ import { generateCitySteps } from './city.js';
 import { generateInteriorSteps, renderInteriorSteps } from './interior.js';
 import { renderCitySteps, renderLightSteps } from './render-canvas.js';
 import { MAP_DEFAULT_VARIANT, resolveTimePalette } from './themes.js';
+import { ATLAS_CANVAS_HEIGHT, ATLAS_CANVAS_WIDTH, buildGrowingAtlasState, resolveAtlasWorldview } from './world-atlas-field.js';
+import { renderWorldAtlasSteps } from './world-atlas-canvas.js';
 import { recoverOperation } from '../../storage/automatic-recovery.js';
 
 // 升级生成算法或画风时加一，旧缓存与旧种子序列随之失效。
-export const MAP_GEN_VERSION = 4;
+export const MAP_GEN_VERSION = 8;
 export const MAP_GEN_WORLD = Object.freeze({ width: 1600, height: 900 });
+export { ATLAS_CANVAS_WIDTH, ATLAS_CANVAS_HEIGHT };
 
 const round4 = value => Math.round(Number(value) * 10000) / 10000;
 
@@ -39,6 +42,64 @@ export function buildMapGenInput(options = {}) {
     return {
         kind, key: `${kind}:${seed}:${signature}:${theme}:${palette}:${scale}:${width}x${height}`,
         seed, scale, theme, palette, width, height, points,
+    };
+}
+
+// 随探索生长的手绘水彩大地图输入构造器：同步产出防落水世界坐标、渐进画幅与朱砂行迹几何
+export function buildAtlasGenInput(options = {}) {
+    const width = ATLAS_CANVAS_WIDTH;
+    const height = ATLAS_CANVAS_HEIGHT;
+    const rawPoints = (options.points || []).map((point, index) => ({
+        id: String(point.id ?? index),
+        name: String(point.name ?? ''),
+        description: String(point.description ?? ''),
+        x: Number.isFinite(point.x) ? round4(point.x) : null,
+        y: Number.isFinite(point.y) ? round4(point.y) : null,
+        auto: Boolean(point.auto),
+        manual: Boolean(point.manual),
+        rumor: Boolean(point.rumor),
+        dir: point.dir || '',
+        span: point.span || '',
+        distance: point.distance || '',
+        from: point.from || '',
+    }));
+    const scale = resolveMapScale(options.parentName, rawPoints.map(p => p.name));
+    const worldview = resolveAtlasWorldview({
+        worldview: options.worldview || '',
+        texts: options.themeTexts || rawPoints.flatMap(p => [p.name, p.description]),
+    });
+    const seed = hashString([MAP_GEN_VERSION, 'atlas', options.chatId, options.tableUid, options.parentId, options.salt || 0].map(part => String(part ?? '')).join('\u0001'));
+    const atlas = buildGrowingAtlasState({
+        seed,
+        worldview,
+        points: rawPoints,
+        savedCoords: options.savedCoords || {},
+        visitedKeys: options.visitedKeys || [],
+        walkSequence: options.walkSequence || [],
+        freshKey: options.freshKey || '',
+        currentKey: options.currentKey || '',
+        expandAll: Boolean(options.expandAll),
+    });
+    const weather = String(options.weather || '');
+    const time = String(options.time || '');
+    const weatherTag = /雪|冰|霜|严冬|暴雪|snow|blizzard/i.test(weather) ? 'snow' : 'normal';
+    const sig = hashString([
+        atlas.nodes.map(n => `${n.pKey}@${n.wx},${n.wy}:${n.visited ? 1 : 0}`).join(';'),
+        atlas.walkedEdges.map(e => `${e.fromKey}>${e.toKey}`).join(','),
+        options.expandAll ? 'all' : 'grow',
+        weatherTag,
+    ].join('|'));
+    return {
+        kind: 'atlas',
+        key: `atlas:${seed}:${sig}:${worldview}:${scale}:${width}x${height}`,
+        seed,
+        scale,
+        worldview,
+        weather,
+        time,
+        width,
+        height,
+        atlas,
     };
 }
 
@@ -110,6 +171,25 @@ export function createMapBasemapGenerator(options = {}) {
         return media.token(key) === stamp && !disposed ? media.peek(key) : '';
     };
 
+    function* atlasJob(input) {
+        const canvas = createCanvas(Math.round(input.width * renderScale), Math.round(input.height * renderScale));
+        const ctx = canvas?.getContext?.('2d');
+        if (!ctx) throw new Error('canvas-unavailable');
+        const atlasLights = yield* renderWorldAtlasSteps(ctx, input.atlas, {
+            scale: renderScale,
+            worldview: input.worldview,
+            weather: input.weather,
+            time: input.time,
+            createCanvas,
+        });
+        const lights = createCanvas(input.width, input.height);
+        const lctx = lights?.getContext?.('2d');
+        if (lctx && Array.isArray(atlasLights) && atlasLights.length) {
+            renderLightSteps(lctx, atlasLights, input.width, input.height, { createCanvas });
+        }
+        return { canvas, lights: lctx ? lights : null };
+    }
+
     function* cityJob(input) {
         const scene = yield* generateCitySteps(input);
         const canvas = createCanvas(Math.round(input.width * renderScale), Math.round(input.height * renderScale));
@@ -166,8 +246,14 @@ export function createMapBasemapGenerator(options = {}) {
         const currentGeneration = generation;
         const imageKey = `map:${input.key}:base`, lightsKey = `map:${input.key}:lights`;
         const imageStamp = media.token(imageKey), lightsStamp = media.token(lightsKey);
-        const job = input.kind === 'lights' ? lightsJob(input) : input.kind === 'interior' ? interiorJob(input) : cityJob(input);
-        entry.promise = recoverOperation(() => drive(job, () => entry.cancelled || currentGeneration !== generation)
+        const runJob = () => (input.kind === 'lights'
+            ? lightsJob(input)
+            : input.kind === 'atlas'
+                ? atlasJob(input)
+                : input.kind === 'interior'
+                    ? interiorJob(input)
+                    : cityJob(input));
+        entry.promise = recoverOperation(() => drive(runJob(), () => entry.cancelled || currentGeneration !== generation)
             .then(async ({ canvas, lights, resolvedPoints }) => {
                 if (entry.cancelled || currentGeneration !== generation) throw new Error('disposed');
                 entry.resourceKeys = [canvas && imageKey, lights && lightsKey].filter(Boolean);
