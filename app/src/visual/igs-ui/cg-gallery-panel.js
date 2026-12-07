@@ -173,9 +173,27 @@ export function createCgGalleryPanel(doc, options = {}) {
         }).then((result) => {
             if (viewerEl !== target) return;
             const src = result && result.ok ? safeItemImageUrl(result.dataUrl) : '';
-            target.innerHTML = src
-                ? viewerHtml(entry, src, '')
-                : viewerHtml(entry, safeItemImageUrl(view.tileOf(entry.key).url), result?.reason === 'missing' ? '这张图片已删除' : `图片加载失败：${result?.error || cgReasonText(result?.reason) || '读取失败'}`);
+            if (!src) {
+                target.innerHTML = viewerHtml(entry, safeItemImageUrl(view.tileOf(entry.key).url), result?.reason === 'missing' ? '这张图片已删除' : `图片加载失败：${result?.error || cgReasonText(result?.reason) || '读取失败'}`);
+                return;
+            }
+            const up = options.upscaler && typeof options.upscaler.request === 'function'
+                ? options.upscaler.request({
+                    kind: 'cg',
+                    source: `cg:${entry.key}`,
+                    assetUrl: src,
+                    settings: typeof options.getUpscaleSettings === 'function' ? options.getUpscaleSettings() : null,
+                    context: typeof options.getUpscaleContext === 'function' ? options.getUpscaleContext() : {},
+                    onReady: (upscaledUrl) => {
+                        if (viewerEl !== target || signal.aborted) return;
+                        const safeUp = safeItemImageUrl(upscaledUrl);
+                        const img = safeUp && target.querySelector?.('img');
+                        if (img) img.setAttribute('src', safeUp);
+                    },
+                })
+                : null;
+            const displaySrc = (up && up.url && safeItemImageUrl(up.url)) || src;
+            target.innerHTML = viewerHtml(entry, displaySrc, '');
         });
     }
 

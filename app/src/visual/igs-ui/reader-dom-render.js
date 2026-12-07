@@ -1470,6 +1470,7 @@ function applyAlignStyleImpl(element, align) {
 // 同时记住是哪一个素材地址画上去的，避免 CG 还没解码时把上一张场景背景留在画面上。
 const backgroundImageKeys = new WeakMap();
 const backgroundImageSources = new WeakMap();
+const backgroundUpscaleStates = new WeakMap();
 
 // 内嵌框比图再高一截：楼层里读起来更舒展，背景按 cover 铺满，只多裁左右一点。
 export const EMBEDDED_FRAME_TALLER = 1.15;
@@ -1705,7 +1706,7 @@ export function applyReaderSnapshotToDom(root, snapshot, current, ctx = {}) {
     if (root.className !== rootClassName) root.className = rootClassName;
     root.setAttribute('data-igs-igs-ui', 'true');
     // 粒子模块在本轮渲染里读取档位，必须先于天气、日常演出写入。
-    applyRenderQualityToDom(root, snapshot.readerSettings && snapshot.readerSettings.performance && snapshot.readerSettings.performance.quality);
+    const appliedRenderQuality = applyRenderQualityToDom(root, snapshot.readerSettings && snapshot.readerSettings.performance && snapshot.readerSettings.performance.quality);
     const stageMotion = root.querySelector('#igs-stage-motion') || root;
     let typewriterTextType = '';
     let typewriterRenderKey = '';
@@ -1759,12 +1760,38 @@ export function applyReaderSnapshotToDom(root, snapshot, current, ctx = {}) {
 
     let deferCgFocus = false;
     if (bg && backgroundAssetUrl) {
+        const prevUpscale = backgroundUpscaleStates.get(bg);
+        const upscaleToken = (prevUpscale?.token || 0) + 1;
+        const upscaleState = { token: upscaleToken, source: backgroundSource, committed: false, activeUrl: backgroundAssetUrl };
+        backgroundUpscaleStates.set(bg, upscaleState);
+        const upscaleSettings = snapshot.readerSettings && snapshot.readerSettings.performance && snapshot.readerSettings.performance.upscale;
+        const upscaleResult = ctx.upscaler && typeof ctx.upscaler.request === 'function'
+            ? ctx.upscaler.request({
+                kind: cgActive ? 'cg' : 'background',
+                source: backgroundSource,
+                assetUrl: backgroundAssetUrl,
+                settings: upscaleSettings,
+                context: { readerMode: snapshot.mode, renderQuality: appliedRenderQuality },
+                onReady: (upscaledUrl) => {
+                    const live = backgroundUpscaleStates.get(bg);
+                    if (!live || live.token !== upscaleToken || bg.isConnected === false) return;
+                    live.activeUrl = upscaledUrl;
+                    if (live.committed) {
+                        writeBackgroundImage(bg, upscaledUrl, backgroundSource);
+                    }
+                },
+            })
+            : null;
+        if (upscaleResult && upscaleResult.url) {
+            upscaleState.activeUrl = upscaleResult.url;
+        }
+        const displayBgUrl = upscaleState.activeUrl;
         const cgImageChanged = cgActive && backgroundImageSources.get(bg) !== backgroundSource;
         if (cgImageChanged) {
-            const url = backgroundAssetUrl;
             const source = backgroundSource;
-            const deferred = revealCgImage(root, snapshot, bg, url, source, () => {
-                writeBackgroundImage(bg, url, source);
+            const deferred = revealCgImage(root, snapshot, bg, displayBgUrl, source, () => {
+                if (backgroundUpscaleStates.get(bg) === upscaleState) upscaleState.committed = true;
+                writeBackgroundImage(bg, upscaleState.activeUrl, source);
                 bg.setAttribute('data-igs-has-image', '1');
                 removeImageLoadingSpinner(bg);
                 removeImageEmptyPlaceholder(bg);
@@ -1776,10 +1803,13 @@ export function applyReaderSnapshotToDom(root, snapshot, current, ctx = {}) {
                     removeImageLoadingSpinner(bg);
                     removeImageEmptyPlaceholder(bg);
                 }
+            } else {
+                upscaleState.committed = true;
             }
         } else {
             cancelCgReveal(bg);
-            writeBackgroundImage(bg, backgroundAssetUrl, backgroundSource);
+            upscaleState.committed = true;
+            writeBackgroundImage(bg, displayBgUrl, backgroundSource);
             bg.setAttribute('data-igs-has-image', '1');
             removeImageLoadingSpinner(bg);
             removeImageEmptyPlaceholder(bg);
@@ -1789,6 +1819,8 @@ export function applyReaderSnapshotToDom(root, snapshot, current, ctx = {}) {
     } else if (bg && cgActive && backgroundImageKeys.get(bg)) {
         // 下一张 CG 还没有可画的地址：留着当前这张，不要先清成空白再补上。
     } else if (bg) {
+        const prevUpscale = backgroundUpscaleStates.get(bg);
+        if (prevUpscale) backgroundUpscaleStates.set(bg, { token: prevUpscale.token + 1, source: '', committed: false, activeUrl: '' });
         cancelCgReveal(bg);
         writeBackgroundImage(bg, '', backgroundSource);
         bg.removeAttribute('data-igs-has-image');

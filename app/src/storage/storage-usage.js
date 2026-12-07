@@ -52,5 +52,8 @@ export function describeMediaUsage(stats) {
     const registry = cache.auxiliary || {}, auxiliary = registry.owners || [];
     const metadata = auxiliary.map(row => `${row.purpose} ${row.count || 0}${row.maxEntries ? `/${row.maxEntries}` : `（${row.activeScopes || 0}/${row.maxScopes} 组）`} / ${mb(row.estimatedBytes)}（上限 ${mb(row.maxBytes)}）${row.error ? '，加载失败' : ''}`).join('、');
     const rejected = registry.rejected ? `；超出容量上限 ${registry.rejected} 次` : '';
-    return `内存图片缓存 ${cache.memoryCount} 张 / ${mb(cache.memoryBytes)}（上限 ${mb(cache.memoryBudget)}）；${disk}；正在加载 ${cache.pending} 张；辅助缓存约 ${mb(registry.estimatedBytes)}（总上限 ${mb(registry.memoryBudget)}，${auxiliary.length} 项）${metadata ? `：${metadata}` : ''}${rejected}；待备份 ${pending} 条${paused ? '（正在自动恢复）' : ''}；待清理旧文件 ${lifecycle.pendingDeletes || 0} 个（仍在使用 ${lifecycle.protectedDeletes || 0}，清理失败 ${lifecycle.failedDeletes || 0}）`;
+    const upscale = stats.upscale && ((stats.upscale.disk?.count || 0) > 0 || (stats.upscale.memory?.count || 0) > 0)
+        ? `；画面超分缓存 磁盘 ${stats.upscale.disk?.count || 0} 张 / ${mb(stats.upscale.disk?.bytes)}（内存 ${stats.upscale.memory?.count || 0} 张 / ${mb(stats.upscale.memory?.bytes)}）`
+        : '';
+    return `内存图片缓存 ${cache.memoryCount} 张 / ${mb(cache.memoryBytes)}（上限 ${mb(cache.memoryBudget)}）；${disk}${upscale}；正在加载 ${cache.pending} 张；辅助缓存约 ${mb(registry.estimatedBytes)}（总上限 ${mb(registry.memoryBudget)}，${auxiliary.length} 项）${metadata ? `：${metadata}` : ''}${rejected}；待备份 ${pending} 条${paused ? '（正在自动恢复）' : ''}；待清理旧文件 ${lifecycle.pendingDeletes || 0} 个（仍在使用 ${lifecycle.protectedDeletes || 0}，清理失败 ${lifecycle.failedDeletes || 0}）`;
 }

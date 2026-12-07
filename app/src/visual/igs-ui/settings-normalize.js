@@ -15,6 +15,8 @@ import { CLASSIC_DIALOG_THEME_DEFAULTS, isClassicDialogSkin, normalizeDialogSkin
 import { getReferenceDialogTypography } from './dialog-theme-typography.js';
 import { normalizeStageShakeSettings } from './stage-shake-runtime.js';
 import { normalizeRenderQualitySetting } from './render-quality.js';
+import { normalizeUpscaleModelId } from '../../media/upscale/onnx-model-catalog.js';
+import { normalizeUpscaleMirror, normalizeUpscaleOutputScale, normalizeUpscaleSettings, normalizeUpscaleTileSize } from '../../media/upscale/upscale-settings.js';
 import { spriteIdentity } from '../../scene/character-outfits.js';
 import { normalizeImageCacheCount } from '../../media/tavern-image-cache.js';
 import { normalizeStatusHudPercent } from '../../data/shujuku/status-hud-model.js';
@@ -33,7 +35,11 @@ export function normalizeSettingsTab(tab) {
 
 export function normalizePerformanceSettings(value) {
     const src = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    return { ...src, quality: normalizeRenderQualitySetting(src.quality) };
+    return {
+        ...src,
+        quality: normalizeRenderQualitySetting(src.quality),
+        upscale: normalizeUpscaleSettings(src.upscale),
+    };
 }
 
 export function normalizeSettingsValue(path, value) {
@@ -55,6 +61,13 @@ export function normalizeSettingsValue(path, value) {
     }
     if (path.startsWith('readerSettings.')) {
         if (path === 'readerSettings.performance.quality') return normalizeRenderQualitySetting(value);
+        if (/^readerSettings\.performance\.upscale\.(enabled|cg|background|pcOnly)$/.test(path)) {
+            return value === true || value === 'true' || value === 1 || value === '1';
+        }
+        if (path === 'readerSettings.performance.upscale.model') return normalizeUpscaleModelId(value);
+        if (path === 'readerSettings.performance.upscale.outputScale') return normalizeUpscaleOutputScale(value);
+        if (path === 'readerSettings.performance.upscale.tileSize') return normalizeUpscaleTileSize(value);
+        if (path === 'readerSettings.performance.upscale.mirror') return normalizeUpscaleMirror(value);
         if (value === null || value === 'null') return null;
         if (path === 'readerSettings.typewriter.mode') return value === 'classic' ? 'classic' : 'soft';
         if (/^readerSettings\.typewriter\.sound\.(volume|dialogueVolume|narrationVolume)$/.test(path)) {

@@ -43,6 +43,7 @@ import { PROTAGONIST } from '../../scene/stats/stat-engine.js';
 import { readStoryNow, resolveDuePromises } from '../../scene/promise-reminder.js';
 import { normalizeItemImageSettings } from '../../generated-images/illustration/item-image-settings.js';
 import { createCgGalleryPanel } from './cg-gallery-panel.js';
+import { formatUpscaleStats } from './upscale-settings-fields.js';
 import { closeItemImageViewer } from './item-image-viewer.js';
 import { createRewindController, REWIND_NOTICE } from './rewind.js';
 import { createReadingProgress, resolvePositionFloor, resolvePositionPage, segmentText, textHash, textHead, READING_METADATA_KEY } from './reading-progress.js';
@@ -1421,6 +1422,9 @@ export function createIgsReaderHost(options = {}) {
         current.autoPlayer?.stop();
         stopTts();
         clearReaderToast(current);
+        current.upscaleProgressOff?.();
+        current.upscaleProgressOff = null;
+        current.dom?.overlay?.querySelector?.('#igs-upscale-pill')?.remove?.();
         cancelTypewriter(current.dom && current.dom.text, { finish: false });
         current.spriteTextWait?.release();
         const stageMotion = current.dom && current.dom.overlay && current.dom.overlay.querySelector
@@ -4468,6 +4472,12 @@ ${row.key}`;
         const panel = createCgGalleryPanel(overlay.ownerDocument, {
             service: options.cgGallery,
             storage: (options.global || globalThis).localStorage,
+            upscaler: options.media?.upscaler || null,
+            getUpscaleSettings: () => current?.snapshot?.readerSettings?.performance?.upscale || null,
+            getUpscaleContext: () => ({
+                readerMode: current?.snapshot?.mode || 'pc',
+                renderQuality: overlay.getAttribute?.('data-igs-quality') === 'low' ? 'low' : 'normal',
+            }),
             getChatId: () => (typeof options.getCurrentChatId === 'function' ? options.getCurrentChatId() : ''),
             confirm: (message) => pageModal.confirm(message),
             onReroll: (entry) => {
@@ -6653,6 +6663,35 @@ ${row.key}`;
         }
         const renderSnapshot = current.logReaderActive ? logRenderSnapshot(logSceneSnapshot(current, snapshot)) : snapshot;
         if (current.dom.overlay) {
+            if (!current.upscaleProgressOff && options.media?.upscaler?.subscribeProgress) {
+                const overlayEl = current.dom.overlay;
+                current.upscaleProgressOff = options.media.upscaler.subscribeProgress((info) => {
+                    if (state.activeReader !== current || !overlayEl || overlayEl.isConnected === false) return;
+                    let pill = overlayEl.querySelector?.('#igs-upscale-pill');
+                    const text = info && info.message ? String(info.message) : '';
+                    if (!text) {
+                        pill?.remove?.();
+                    } else {
+                        if (!pill && overlayEl.ownerDocument?.createElement) {
+                            pill = overlayEl.ownerDocument.createElement('div');
+                            pill.id = 'igs-upscale-pill';
+                            pill.setAttribute('role', 'status');
+                            pill.style.cssText = 'position:absolute;right:14px;top:56px;z-index:45;pointer-events:none;padding:4px 11px;border-radius:999px;font-size:12px;line-height:1.4;background:rgba(14,17,24,.76);color:rgba(255,255,255,.94);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.16);box-shadow:0 4px 14px rgba(0,0,0,.28);max-width:65vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+                            overlayEl.appendChild(pill);
+                        }
+                        if (pill) pill.textContent = text;
+                    }
+                    // 设置面板开着时顺手刷新状态行，无需整页重绘导致滚走；结束后同步切回最新统计/耗时或报错提示。
+                    const statusNode = state.activeSettings?.dom?.root?.querySelector?.('[data-upscale-status]');
+                    if (statusNode) {
+                        if (text) statusNode.textContent = text;
+                        else {
+                            const draftModel = state.activeSettings?.draft?.readerSettings?.performance?.upscale?.model;
+                            statusNode.textContent = formatUpscaleStats(options.media.upscaler.syncStats(), draftModel);
+                        }
+                    }
+                });
+            }
             syncReaderFeatureStyles(current.dom.overlay.ownerDocument, renderSnapshot, current);
             applyReaderSnapshotToDom(current.dom.overlay, renderSnapshot, current, {
             hasActiveSettings: () => Boolean(state.activeSettings),
@@ -6666,6 +6705,7 @@ ${row.key}`;
             isActiveReader: (reader) => state.activeReader === reader,
             closeReader,
             resolveAssetUrl: (url) => resolveReaderAssetUrl(url, current),
+            upscaler: options.media?.upscaler || null,
             // 获得物品演出：只读本聊天物品图本地缓存。
             resolveItemImage: (name) => (options.itemImages && typeof options.itemImages.imageUrlFor === 'function' ? options.itemImages.imageUrlFor(name) : ''),
             chatId: typeof options.getCurrentChatId === 'function' ? options.getCurrentChatId() : '',

@@ -4,10 +4,12 @@ import { mediaFileGcFor, remoteSettingsReferences } from './media-file-gc.js';
 import { flushMediaJournals, stopMediaJournals, mediaJournalDiagnostics } from './media-record-journal.js';
 import { storedImageReferences } from './image-references.js';
 import { startMediaRequests, stopMediaRequests } from './tavern-media-http.js';
+import { createImageUpscaleService } from './image-upscale-service.js';
 
 export function createMediaRuntime(globalObject, { generatedAssetStore } = {}) {
     startMediaRequests(globalObject);
     const cache = localImageCacheFor(globalObject), gc = mediaFileGcFor(globalObject);
+    const upscaler = createImageUpscaleService(globalObject, { mediaCache: cache });
     gc.start();
     const offReferences = gc.register(async () => [...storedImageReferences(globalObject).paths].map(dataUrl => ({ dataUrl })));
     const oldCache = globalObject.indexedDB?.deleteDatabase?.('igs-asset-thumbs');
@@ -21,8 +23,9 @@ export function createMediaRuntime(globalObject, { generatedAssetStore } = {}) {
     }
     return {
         cache,
-        clearCache: options => cache.clear(options),
-        async stats() { return { cache: await cache.stats(), lifecycle: await gc.diagnostics(), records: await mediaJournalDiagnostics(globalObject), origin: await Promise.resolve(globalObject.navigator?.storage?.estimate?.()).catch(() => null) || null }; },
+        upscaler,
+        clearCache: async (options) => { await Promise.all([cache.clear(options), upscaler.clearCache()]); },
+        async stats() { return { cache: await cache.stats(), upscale: await upscaler.stats(), lifecycle: await gc.diagnostics(), records: await mediaJournalDiagnostics(globalObject), origin: await Promise.resolve(globalObject.navigator?.storage?.estimate?.()).catch(() => null) || null }; },
         auditImages: () => generatedAssetStore?.auditImages?.() || Promise.resolve([]),
         auditFiles: paths => gc.audit(paths),
         orphanImages,
@@ -42,7 +45,7 @@ export function createMediaRuntime(globalObject, { generatedAssetStore } = {}) {
             if (destroying) return destroying;
             stopMediaRequests(globalObject);
             offReferences();
-            const settled = Promise.allSettled([stopMediaJournals(globalObject), gc.stop()]).then(results => {
+            const settled = Promise.allSettled([stopMediaJournals(globalObject), gc.stop(), upscaler.destroy()]).then(results => {
                 const failed = results.find(result => result.status === 'rejected');
                 if (failed) throw failed.reason;
             });

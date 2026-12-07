@@ -306,6 +306,7 @@ for (const file of voiceAssets) {
 }
 copyIfChanged(path.join(voiceSourceDir, 'CREDITS.md'), path.join(voiceTargetDir, 'CREDITS.md'));
 fs.copyFileSync(path.join(srcRoot, 'vendor', 'fflate.LICENSE.txt'), path.join(distRoot, 'fflate.LICENSE.txt'));
+fs.copyFileSync(path.join(srcRoot, 'vendor', 'ArtCNN.LICENSE.txt'), path.join(distRoot, 'ArtCNN.LICENSE.txt'));
 // IGS 数值系统适配版表格模板（§8C）：由 scripts/build-stats-template.mjs 生成到 docs/templates/，随发布包放进 dist/templates/ 供设置器下载。
 // 缺文件、坏 JSON、或不是适配版（没有标记）时直接失败，不发布原版模板。
 {

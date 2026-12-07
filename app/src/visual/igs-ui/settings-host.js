@@ -58,6 +58,7 @@ import { handleArtistLibraryAction, setArtistSelection } from './settings-artist
 import { preserveConfiguredArtists } from '../../generated-images/artist-library.js';
 import { pickImagePromptFile } from './settings-image-prompt-io.js';
 import { previewStatusHudAvatarFraming, previewStatusHudPosition } from './status-hud-position-fields.js';
+import { formatUpscaleStats } from './upscale-settings-fields.js';
 import { listSystemVoices, onSystemVoicesChanged } from './tts.js';
 import { BUILD_CUSTOM_OPTION, normalizeBuild, pickSummary, validCustomSkillName } from '../../scene/stats/stat-build.js';
 import { BASE_ATTRIBUTES } from '../../scene/stats/stat-state.js';
@@ -280,6 +281,21 @@ export function createSettingsHost(deps) {
         updateMountedSettings(snapshot);
         if (['source', 'llm', 'origin'].includes(state.activeSettings.asyncState.page)) {
             ensureModelProfilesLoaded(state.activeSettings, { global: options.global || globalThis, onChange: (panel) => { if (state.activeSettings === panel) rerenderSettings(); } });
+        }
+        if (state.activeSettings.asyncState.page === 'perf-stage' && options.media?.upscaler?.stats && !state.activeSettings.asyncState.upscaleStatsLoading) {
+            const panel = state.activeSettings;
+            panel.asyncState.upscaleStatsLoading = true;
+            void Promise.resolve(options.media.upscaler.stats()).then((stats) => {
+                if (state.activeSettings !== panel) return;
+                if (panel.asyncState.upscaleStatus) return;
+                const statusNode = panel.dom?.root?.querySelector?.('[data-upscale-status]');
+                if (statusNode) {
+                    const draftModel = panel.draft?.readerSettings?.performance?.upscale?.model;
+                    statusNode.textContent = formatUpscaleStats(stats, draftModel);
+                }
+            }).catch(() => {}).finally(() => {
+                panel.asyncState.upscaleStatsLoading = false;
+            });
         }
         return {
             ok: true,
@@ -774,6 +790,9 @@ export function createSettingsHost(deps) {
         }
         materializeStatsBuild(draft, path);
         setPath(draft, path, normalizeSettingsValue(path, value));
+        if (path.startsWith('readerSettings.performance.upscale.') && state.activeSettings.asyncState) {
+            state.activeSettings.asyncState.upscaleStatus = '';
+        }
         if (path === 'readerSettings.skinDialogScale') setPath(draft, 'readerSettings.dialogAutoHeight', false);
         // 题材包总开关打开时，该包全部细项一起开（defaultOn 通用包的细项本来就默认开，不再逐个写脏草稿）；关掉时细项原样保留。
         if (value === true && path.startsWith('readerSettings.')) {
@@ -1619,8 +1638,12 @@ export function createSettingsHost(deps) {
                 await Promise.allSettled([options.generatedAssets?.retryMetadata?.(), options.itemImages?.retryMetadata?.()]);
             },
         }).then(result => {
-            if (result?.ok && !result.cancelled && ['image-cache-clear', 'purge-asset-cache'].includes(action))
-                wakeRecoveringOperations(options.global || globalThis, { type: 'storage-capacity-changed' });
+            if (result?.ok && !result.cancelled && ['image-cache-clear', 'purge-asset-cache', 'upscale-cache-clear', 'upscale-models-clear', 'upscale-import-model'].includes(action)) {
+                if (action === 'image-cache-clear' || action === 'purge-asset-cache') {
+                    wakeRecoveringOperations(options.global || globalThis, { type: 'storage-capacity-changed' });
+                }
+                if (state.activeReader) rerenderActiveReader();
+            }
             return result;
         }).finally(() => {
             checkpoint.clear();
