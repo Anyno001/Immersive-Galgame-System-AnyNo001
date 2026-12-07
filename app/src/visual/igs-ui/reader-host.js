@@ -6668,7 +6668,10 @@ ${row.key}`;
                 current.upscaleProgressOff = options.media.upscaler.subscribeProgress((info) => {
                     if (state.activeReader !== current || !overlayEl || overlayEl.isConnected === false) return;
                     let pill = overlayEl.querySelector?.('#igs-upscale-pill');
-                    const text = info && info.message ? String(info.message) : '';
+                    const rawText = info && info.message ? String(info.message) : '';
+                    const text = rawText && info?.background && info?.stage === 'infer'
+                        ? rawText.replace(/^AI 超分中/, '后台预超分')
+                        : rawText;
                     if (!text) {
                         pill?.remove?.();
                     } else {

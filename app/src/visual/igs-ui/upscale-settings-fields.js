@@ -100,6 +100,9 @@ export function renderUpscaleRow(reader, more, stats = null, statusText = '') {
         + checkbox(`${P}.background`, s.background, '背景超分（场景背景）')
         + '</div>'
         + '<div class="igs-settings-row">'
+        + checkbox(`${P}.autoAfterGenerate`, s.autoAfterGenerate, '生图完成后自动后台超分（翻到对应页秒出高清）')
+        + '</div>'
+        + '<div class="igs-settings-row">'
         + checkbox(`${P}.pcOnly`, s.pcOnly, '仅大屏启用（跳过手机与省电模式）')
         + '</div>'
         + '<div class="igs-settings-row">'

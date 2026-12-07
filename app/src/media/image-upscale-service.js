@@ -148,8 +148,9 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
     const inFlight = new Map();
     // 进度监听器（供阅读器角标和设置页实时显示下载/分块进度）
     const progressListeners = new Set();
-    // 串行 GPU 队列（LIFO 优先最近翻到的图）
-    const queue = [];
+    // 串行 GPU 双优先级队列：前台展示（LIFO 优先当前页）始终优先于生图后后台预超分（FIFO 按剧情顺序）。
+    const highQueue = [];
+    const lowQueue = [];
     let running = false;
 
     const runtimeStats = {
@@ -326,28 +327,45 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
     }
 
     function drainQueue() {
-        if (running || destroyed || !queue.length) return;
+        if (running || destroyed) return;
+        const task = highQueue.length ? highQueue.pop() : lowQueue.shift();
+        if (!task) return;
         running = true;
-        const task = queue.pop();
         Promise.resolve().then(() => task.run()).catch(() => {}).finally(() => {
             running = false;
-            if (queue.length && !destroyed) drainQueue();
+            if ((highQueue.length || lowQueue.length) && !destroyed) drainQueue();
             else emitProgress(null);
         });
     }
 
-    function enqueueGpu(work) {
+    function enqueueGpu(work, { priority = 'normal', onTask } = {}) {
         return new Promise((resolve, reject) => {
-            queue.push({
+            const task = {
+                priority: priority === 'low' ? 'low' : 'normal',
                 run: async () => {
                     try { resolve(await work()); }
                     catch (err) { reject(err); }
                 },
                 cancel: () => resolve(''),
-            });
-            while (queue.length > 4) {
-                queue.shift()?.cancel?.();
+            };
+            const target = task.priority === 'low' ? lowQueue : highQueue;
+            const limit = task.priority === 'low' ? 6 : 4;
+            target.push(task);
+            while (target.length > limit) {
+                target.shift()?.cancel?.();
             }
+            onTask?.({
+                promote() {
+                    if (task.priority !== 'low') return;
+                    const idx = lowQueue.indexOf(task);
+                    task.priority = 'normal';
+                    if (idx >= 0) {
+                        lowQueue.splice(idx, 1);
+                        highQueue.push(task);
+                        while (highQueue.length > 4) highQueue.shift()?.cancel?.();
+                    }
+                },
+            });
             drainQueue();
         });
     }
@@ -397,7 +415,7 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
         return { animated: false, img };
     }
 
-    async function runJob({ key, persistent, ownedPath, norm, source, assetUrl, jobEpoch, signal }) {
+    async function runJob({ key, persistent, ownedPath, norm, source, assetUrl, jobEpoch, signal, priority, entry }) {
         // 1. 先查磁盘缓存（命中直接秒出，不触碰 GPU / 不下载模型）
         if (persistent && store) {
             try {
@@ -449,7 +467,7 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
                         signal,
                         onProgress: (info) => {
                             if (destroyed || jobEpoch !== epoch || signal?.aborted) return;
-                            emitProgress({ ...info, source, model: norm.model });
+                            emitProgress({ ...info, source, model: norm.model, background: Boolean(entry?.background) });
                         },
                     });
                     void eng.listDownloadedModels().then((list) => { runtimeStats.downloadedModels = list; }).catch(() => {});
@@ -504,6 +522,13 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
                     img.src = '';
                 }
             }
+        }, {
+            priority,
+            onTask: (handle) => {
+                if (!entry) return;
+                entry.promoteTask = handle.promote;
+                if (!entry.background) handle.promote();
+            },
         });
     }
 
@@ -519,7 +544,7 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
         return peekMemory(key);
     }
 
-    function request({ kind, source, assetUrl, settings, context = {}, onReady } = {}) {
+    function request({ kind, source, assetUrl, settings, context = {}, priority = 'normal', onReady } = {}) {
         if (destroyed) return { url: '', pending: false, status: 'destroyed' };
         const norm = normalizeUpscaleSettings(settings);
         if (!isUpscaleKindEnabled(norm, kind)) return { url: '', pending: false, status: 'disabled' };
@@ -546,6 +571,10 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
 
         const existing = inFlight.get(key);
         if (existing) {
+            if (priority !== 'low') {
+                existing.background = false;
+                existing.promoteTask?.();
+            }
             if (typeof onReady === 'function') existing.waiters.add(onReady);
             return { url: '', pending: true, status: 'pending', promise: existing.promise };
         }
@@ -555,8 +584,14 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
         const waiters = new Set();
         if (typeof onReady === 'function') waiters.add(onReady);
         const jobEpoch = epoch;
-        const entry = { waiters, controller, promise: null };
-        entry.promise = runJob({ key, persistent, ownedPath, norm, source, assetUrl, jobEpoch, signal: controller?.signal })
+        const entry = {
+            waiters,
+            controller,
+            background: priority === 'low',
+            promoteTask: null,
+            promise: null,
+        };
+        entry.promise = runJob({ key, persistent, ownedPath, norm, source, assetUrl, jobEpoch, signal: controller?.signal, priority, entry })
             .then((url) => {
                 if (inFlight.get(key) === entry) inFlight.delete(key);
                 if (url && !destroyed && jobEpoch === epoch) {
@@ -577,7 +612,8 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
 
     async function clearCache() {
         epoch += 1;
-        while (queue.length) queue.shift()?.cancel?.();
+        while (highQueue.length) highQueue.shift()?.cancel?.();
+        while (lowQueue.length) lowQueue.shift()?.cancel?.();
         for (const entry of inFlight.values()) {
             entry.controller?.abort();
             entry.waiters.clear();
@@ -712,7 +748,8 @@ export function createImageUpscaleService(globalObject = globalThis, options = {
         if (destroyed) return;
         destroyed = true;
         epoch += 1;
-        while (queue.length) queue.shift()?.cancel?.();
+        while (highQueue.length) highQueue.shift()?.cancel?.();
+        while (lowQueue.length) lowQueue.shift()?.cancel?.();
         for (const entry of inFlight.values()) {
             entry.controller?.abort();
             entry.waiters.clear();

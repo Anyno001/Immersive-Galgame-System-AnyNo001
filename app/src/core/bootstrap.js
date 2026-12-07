@@ -1,6 +1,8 @@
 import { readSavedChatMetadata } from '../host/saved-chat-metadata.js';
 import { normalizePromptEntries, resolveEntryPlacement } from '../scene/prompt-entries.js';
 import { createMediaRuntime } from '../media/media-runtime.js';
+import { attachAutoUpscaleBridge } from '../media/upscale/auto-upscale-bridge.js';
+import { resolveRenderQuality } from '../visual/igs-ui/render-quality.js';
 import { createPublicApi, attachPublicApi, detachPublicApi } from '../api/public-api.js';
 import { createTavernHelperAdapter, getSillyTavernContext } from '../host/tavern-helper-adapter.js';
 import { sceneAssetsForContext, resolveAssetScope } from '../scene/asset-scope.js';
@@ -1515,10 +1517,25 @@ export function bootstrapIGS(options = {}) {
     const bumpCgRevision = () => { state.cgRevision = (state.cgRevision || 0) + 1; };
     const offIllustRev = events.on(ILLUSTRATION_UPDATED_EVENT, bumpCgRevision);
     const offAssetRev = events.on(GENERATED_ASSET_UPDATED_EVENT, bumpCgRevision);
+    const offAutoUpscale = attachAutoUpscaleBridge({
+        events,
+        upscaler: media.upscaler,
+        mediaCache: media.cache,
+        getIllustrationUrl: (query) => illustrationService.getIllustrationUrl(query),
+        resolveAssetUrl: (ref, opts) => assetGenerationService.resolveUrl(ref, opts),
+        getUpscaleSettings: () => ((getUnifiedSettingsSnapshot() || {}).readerSettings || {}).performance?.upscale,
+        getUpscaleContext: () => ({
+            readerMode: readerModeNow(),
+            renderQuality: resolveRenderQuality(((getUnifiedSettingsSnapshot() || {}).readerSettings || {}).performance?.quality),
+        }),
+        illustrationUpdatedEvent: ILLUSTRATION_UPDATED_EVENT,
+        assetUpdatedEvent: GENERATED_ASSET_UPDATED_EVENT,
+    });
     state.statusBarOff = () => {
         popupToastsOff();
         offIllustRev();
         offAssetRev();
+        offAutoUpscale();
         if (statusBarRetryTimer) {
             try { globalObject.clearTimeout?.(statusBarRetryTimer); } catch (e) { /* */ }
             statusBarRetryTimer = null;

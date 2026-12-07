@@ -61,7 +61,7 @@ export function normalizeSettingsValue(path, value) {
     }
     if (path.startsWith('readerSettings.')) {
         if (path === 'readerSettings.performance.quality') return normalizeRenderQualitySetting(value);
-        if (/^readerSettings\.performance\.upscale\.(enabled|cg|background|pcOnly)$/.test(path)) {
+        if (/^readerSettings\.performance\.upscale\.(enabled|cg|background|autoAfterGenerate|pcOnly)$/.test(path)) {
             return value === true || value === 'true' || value === 1 || value === '1';
         }
         if (path === 'readerSettings.performance.upscale.model') return normalizeUpscaleModelId(value);

@@ -18,6 +18,7 @@ import {
     normalizeUpscaleSettings,
 } from '../src/media/upscale/upscale-settings.js';
 import { createIdbUpscaleCacheStore } from '../src/media/upscale/upscale-cache-store.js';
+import { attachAutoUpscaleBridge } from '../src/media/upscale/auto-upscale-bridge.js';
 import { createImageUpscaleService } from '../src/media/image-upscale-service.js';
 import { normalizePerformanceSettings, normalizeSettingsValue } from '../src/visual/igs-ui/settings-normalize.js';
 import { performanceGroupCounts, renderPerformancePage } from '../src/visual/igs-ui/performance-settings-layout.js';
@@ -128,6 +129,7 @@ test('upscale:settings-and-guards', () => {
         enabled: false,
         cg: true,
         background: true,
+        autoAfterGenerate: true,
         model: 'realesrgan-anime-6b',
         outputScale: '2x',
         tileSize: 'auto',
@@ -640,4 +642,153 @@ test('upscale:onnx-webgpu-first-tile-error-falls-back-to-wasm', async () => {
     assert.deepEqual(createdProviders, ['webgpu', 'wasm']);
     assert.equal(res2.backend, 'wasm');
     await engine.destroy();
+});
+
+test('upscale:priority-queue-preempts-and-promotes-background-jobs', async () => {
+    const env = createFakeImageEnv({ width: 1216, height: 832 });
+    const owned = new Map([
+        ['blob:bg-1', 'user/images/igs-media/bg1.png'],
+        ['blob:bg-2', 'user/images/igs-media/bg2.png'],
+        ['blob:bg-3', 'user/images/igs-media/bg3.png'],
+        ['blob:fg-1', 'user/images/igs-media/fg1.png'],
+    ]);
+    const order = [];
+    const gates = [];
+    const service = createImageUpscaleService(env.globalObject, {
+        mediaCache: { sourceId: (url) => owned.get(url) || '' },
+        store: null,
+        probe: () => ({ supported: true, backend: 'webgl2', reason: 'ok', maxTextureSize: 8192 }),
+        createEngine: () => ({
+            async upscaleImageToBlob(img, { model }) {
+                const tag = img.src;
+                order.push(tag);
+                await new Promise((resolve) => gates.push(resolve));
+                return {
+                    blob: { size: 200000, type: 'image/webp' },
+                    width: img.width * 2,
+                    height: img.height * 2,
+                    sourceWidth: img.width,
+                    sourceHeight: img.height,
+                    model,
+                    elapsedMs: 10,
+                };
+            },
+            releasePool() {},
+            destroy() {},
+        }),
+    });
+
+    const settings = { enabled: true, cg: true, background: true, model: 'c4f32', pcOnly: false };
+    // 先入队 3 个低优先级后台预超分任务（第 1 个立即开始执行，2/3 在 lowQueue 等待）
+    const pBg1 = service.request({ kind: 'cg', source: 'cg:1', assetUrl: 'blob:bg-1', settings, priority: 'low' }).promise;
+    const pBg2 = service.request({ kind: 'cg', source: 'cg:2', assetUrl: 'blob:bg-2', settings, priority: 'low' }).promise;
+    const pBg3 = service.request({ kind: 'cg', source: 'cg:3', assetUrl: 'blob:bg-3', settings, priority: 'low' }).promise;
+    await new Promise((r) => setTimeout(r, 15));
+    assert.deepEqual(order, ['blob:bg-1']);
+
+    // 前台请求一个新图 fg-1，以及玩家刚好翻到了正在 lowQueue 排队的 bg-3 -> 两者都应抢在 bg-2 前面执行，且 bg-3 不重复计算
+    const fgReady = [];
+    const pFg1 = service.request({ kind: 'cg', source: 'cg:fg', assetUrl: 'blob:fg-1', settings, priority: 'normal' }).promise;
+    const pBg3Promoted = service.request({
+        kind: 'cg',
+        source: 'cg:3',
+        assetUrl: 'blob:bg-3',
+        settings,
+        priority: 'normal',
+        onReady: (url) => fgReady.push(url),
+    });
+    assert.equal(pBg3Promoted.status, 'pending');
+
+    while (order.length < 4 || gates.length > 0) {
+        const next = gates.shift();
+        if (next) next();
+        await new Promise((r) => setTimeout(r, 10));
+    }
+    const [u1, u2, u3, uFg] = await Promise.all([pBg1, pBg2, pBg3, pFg1]);
+    assert.ok(u1 && u2 && u3 && uFg);
+    assert.deepEqual(fgReady, [u3]);
+    // highQueue LIFO：最后请求的 bg-3 最先插队，然后是 fg-1，最后才回到 lowQueue 的 bg-2
+    assert.deepEqual(order, ['blob:bg-1', 'blob:bg-3', 'blob:fg-1', 'blob:bg-2']);
+    await service.destroy();
+});
+
+test('upscale:auto-upscale-bridge-triggers-after-cg-and-background-generation', async () => {
+    const handlers = new Map();
+    const events = {
+        on(name, fn) {
+            if (!handlers.has(name)) handlers.set(name, new Set());
+            handlers.get(name).add(fn);
+            return () => handlers.get(name)?.delete(fn);
+        },
+        emit(name, payload) {
+            for (const fn of [...(handlers.get(name) || [])]) fn(payload);
+        },
+    };
+    const requests = [];
+    let settings = { enabled: true, cg: true, background: true, autoAfterGenerate: true, model: 'realesrgan-anime-6b', pcOnly: true };
+    const urls = new Map([
+        ['c1|10|0|1', 'blob:cg-10-1'],
+        ['igs-gen:bg-1', 'blob:bg-1'],
+    ]);
+    let resolveCompressedBg = null;
+    const dispose = attachAutoUpscaleBridge({
+        events,
+        upscaler: { request: (req) => { requests.push(req); return { url: '', pending: true, status: 'queued' }; } },
+        mediaCache: {
+            peek: () => '',
+            load: (key) => {
+                if (key === 'asset:bg-compressed') {
+                    return new Promise((r) => { resolveCompressedBg = r; });
+                }
+                return Promise.resolve('');
+            },
+        },
+        getIllustrationUrl: ({ chatId, messageId, swipeId, slot }) => urls.get(`${chatId}|${messageId}|${swipeId}|${slot}`) || '',
+        resolveAssetUrl: (ref) => urls.get(ref) || '',
+        getUpscaleSettings: () => settings,
+        getUpscaleContext: () => ({ readerMode: 'pc', renderQuality: 'normal' }),
+        illustrationUpdatedEvent: 'igs:illustration-updated',
+        assetUpdatedEvent: 'igs:generated-asset-updated',
+    });
+
+    // 1. 新 CG 生成完成 -> 自动以 low 优先级触发超分
+    events.emit('igs:illustration-updated', { chatId: 'c1', messageId: 10, swipeId: 0, slot: 1, generated: true });
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].kind, 'cg');
+    assert.equal(requests[0].assetUrl, 'blob:cg-10-1');
+    assert.equal(requests[0].priority, 'low');
+
+    // 2. 普通 hydrate / 删除通知（无 generated: true）不重复触发
+    events.emit('igs:illustration-updated', { chatId: 'c1', messageId: 10, swipeId: 0, slot: 1 });
+    assert.equal(requests.length, 1);
+
+    // 3. 新背景生成完成 -> 自动以 low 优先级触发超分
+    events.emit('igs:generated-asset-updated', { reason: 'generated', assetType: 'background', imageId: 'bg-1' });
+    assert.equal(requests.length, 2);
+    assert.equal(requests[1].kind, 'background');
+    assert.equal(requests[1].assetUrl, 'blob:bg-1');
+    assert.equal(requests[1].priority, 'low');
+
+    // 4. 新立绘生成完成 -> 严格跳过，绝不超分立绘
+    events.emit('igs:generated-asset-updated', { reason: 'generated', assetType: 'sprite', imageId: 'sp-1' });
+    assert.equal(requests.length, 2);
+
+    // 5. 开启压缩预览图时背景异步编码完成 -> 等待后自动补触发
+    events.emit('igs:generated-asset-updated', { reason: 'generated', assetType: 'background', imageId: 'bg-compressed' });
+    assert.equal(requests.length, 2);
+    resolveCompressedBg('blob:bg-compressed');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(requests.length, 3);
+    assert.equal(requests[2].assetUrl, 'blob:bg-compressed');
+
+    // 6. 关闭 autoAfterGenerate 或关闭总开关 -> 不再触发
+    settings = { ...settings, autoAfterGenerate: false };
+    events.emit('igs:illustration-updated', { chatId: 'c1', messageId: 10, swipeId: 0, slot: 1, generated: true });
+    assert.equal(requests.length, 3);
+
+    settings = { ...settings, autoAfterGenerate: true, enabled: false };
+    events.emit('igs:generated-asset-updated', { reason: 'generated', assetType: 'background', imageId: 'bg-1' });
+    assert.equal(requests.length, 3);
+
+    dispose();
 });
