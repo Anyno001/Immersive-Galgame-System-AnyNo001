@@ -10,6 +10,7 @@ export const PROMPT_KINDS = Object.freeze([
     ['item', '物品'],
     ['cg', 'CG'],
     ['nsfwCg', 'NSFW CG'],
+    ['waitCg', '过场等待CG'],
     // 非人角色立绘与差分的分区画师串；留空回落到全局。
     ['creature', '非人'],
 ]);

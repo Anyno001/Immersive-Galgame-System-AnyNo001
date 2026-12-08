@@ -15,6 +15,9 @@ import { ORIGINAL_READER_ICONS } from './reader-icons.js';
 
 const QUOTE_MAX = 34;
 const TURN_LOOKBACK = 6;
+const WAIT_CG_ICONS = Object.freeze({
+    star: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+});
 
 // 回放池：最近几楼的 AI 正文里角色说过的话（去标签、截断、去重）。
 export function collectWaitStageLines(turns, options = {}) {
@@ -216,6 +219,10 @@ export function createWaitStageRuntime(options = {}) {
     const onDismiss = typeof options.onDismiss === 'function' ? options.onDismiss : () => {};
     // 全屏等待层盖住了工具栏的退出键：右上角另放一个，生成照常在酒馆里跑。
     const onClose = typeof options.onClose === 'function' ? options.onClose : null;
+    const onCgRedraw = typeof options.onCgRedraw === 'function' ? options.onCgRedraw : null;
+    const onCgToggleFavorite = typeof options.onCgToggleFavorite === 'function' ? options.onCgToggleFavorite : null;
+    const onCgRemove = typeof options.onCgRemove === 'function' ? options.onCgRemove : null;
+    const onCgAbort = typeof options.onCgAbort === 'function' ? options.onCgAbort : () => {};
     const loadImage = typeof options.loadImage === 'function' ? options.loadImage : (url) => String(url || '');
     const releaseImages = typeof options.releaseImages === 'function' ? options.releaseImages : () => {};
     const timers = options.timers || globalThis;
@@ -245,6 +252,24 @@ export function createWaitStageRuntime(options = {}) {
     // 从工具栏主动打开的「小游戏」：没有在等的回复，返回就是收起这一层。
     let play = false;
     let dotsBox = null;
+    // 过场等待CG 运行状态：零解释文字，仅在开启且有图或生图中时展示。
+    let cgItems = [];
+    let cgCurrentId = '';
+    let cgBusy = false;
+    let cgHoldNew = false;
+    let cgPure = false;
+    let cgShowGames = false;
+    let cgCardBox = null;
+    let cgCardImg = null;
+    let cgCardBusy = null;
+    let cgCardBar = null;
+    let cgCardFavBtn = null;
+    let cgCardSaveBtn = null;
+    let cgCardDelBtn = null;
+    let cgPureToolBtn = null;
+    let cgSwitchBtn = null;
+    let cgRedrawBtn = null;
+    let cgGamesToggleBtn = null;
 
     function clearTimer() {
         if (timer != null) timers.clearTimeout(timer);
@@ -319,8 +344,101 @@ export function createWaitStageRuntime(options = {}) {
         }
     }
 
+    function activeCgItem() {
+        if (!cgItems.length) return null;
+        return cgItems.find((item) => item && item.id === cgCurrentId) || cgItems[0] || null;
+    }
+
+    function isWaitCgShown() {
+        return Boolean(root && !minimal && !play && settings.cgEnabled && phase === 'wait' && !game && (activeCgItem() || cgBusy));
+    }
+
+    function downloadWaitCg(item) {
+        if (!doc || !item || !item.dataUrl) return;
+        try {
+            const link = doc.createElement('a');
+            link.href = item.dataUrl;
+            link.download = `${item.id || 'igs-wait-cg'}.png`;
+            if (doc.body && typeof doc.body.appendChild === 'function') {
+                doc.body.appendChild(link);
+                link.click();
+                if (typeof link.remove === 'function') link.remove();
+            } else if (typeof link.click === 'function') {
+                link.click();
+            }
+        } catch (error) {
+            // 下载失败不影响等待层。
+        }
+    }
+
+    function switchWaitCg() {
+        if (cgItems.length < 2) return;
+        const candidates = cgItems.filter((item) => item && item.id && item.id !== cgCurrentId);
+        if (!candidates.length) return;
+        const pickIndex = Math.min(candidates.length - 1, Math.max(0, Math.floor(random() * candidates.length)));
+        const nextItem = candidates[pickIndex];
+        if (!nextItem) return;
+        cgCurrentId = nextItem.id;
+        renderWaitCg();
+    }
+
+    function renderWaitCg() {
+        if (!root) return;
+        const item = activeCgItem();
+        const active = isWaitCgShown();
+        root.classList.toggle('has-cg', active);
+        root.classList.toggle('is-pure', active && cgPure);
+
+        if (cgCardBox) {
+            cgCardBox.hidden = !active;
+            cgCardBox.classList.toggle('is-empty', !item);
+        }
+        if (cgCardImg) {
+            if (active && item && item.dataUrl) {
+                if (cgCardImg.getAttribute('src') !== item.dataUrl) cgCardImg.setAttribute('src', item.dataUrl);
+                cgCardImg.hidden = false;
+            } else {
+                cgCardImg.hidden = true;
+            }
+        }
+        if (cgCardBusy) cgCardBusy.classList.toggle('is-on', active && cgBusy);
+        if (cgCardBar) cgCardBar.hidden = !active || !item;
+
+        const fav = Boolean(item && item.favorite);
+        if (cgCardFavBtn) {
+            cgCardFavBtn.classList.toggle('is-fav', fav);
+            cgCardFavBtn.title = fav ? '取消收藏' : '收藏';
+            cgCardFavBtn.setAttribute('aria-pressed', fav ? 'true' : 'false');
+        }
+        if (cgPureToolBtn) cgPureToolBtn.hidden = !active;
+
+        const showCgActions = Boolean(root && !minimal && !play && settings.cgEnabled && phase === 'wait' && !game);
+        if (cgSwitchBtn) cgSwitchBtn.hidden = !showCgActions || cgItems.length < 2;
+        if (cgRedrawBtn) {
+            cgRedrawBtn.hidden = !showCgActions || !onCgRedraw;
+            cgRedrawBtn.disabled = cgBusy;
+            cgRedrawBtn.textContent = cgBusy ? '绘图中…' : '再画一张';
+        }
+        const hasGames = Boolean(gamesRow && gamesRow.children.length > 0 && settings.games);
+        if (cgGamesToggleBtn) {
+            cgGamesToggleBtn.hidden = !active || !hasGames;
+            cgGamesToggleBtn.classList.toggle('is-on', cgShowGames);
+        }
+        if (gamesRow && active) {
+            gamesRow.hidden = Boolean(game) || phase !== 'wait' || !cgShowGames;
+        }
+        if (dotsBox && !play) {
+            dotsBox.hidden = Boolean(replyReady && active);
+        }
+        if (actions && phase === 'wait' && !game) {
+            const hasVisibleAction = Array.from(actions.children).some((node) => !node.hidden);
+            actions.hidden = !hasVisibleAction;
+        }
+    }
+
     function closeRoot() {
         clearTimer();
+        onCgAbort();
         releaseImages();
         if (root && root.parentNode && typeof root.parentNode.removeChild === 'function') {
             root.parentNode.removeChild(root);
@@ -344,6 +462,23 @@ export function createWaitStageRuntime(options = {}) {
         phase = 'wait';
         play = false;
         dotsBox = null;
+        cgItems = [];
+        cgCurrentId = '';
+        cgBusy = false;
+        cgHoldNew = false;
+        cgPure = false;
+        cgShowGames = false;
+        cgCardBox = null;
+        cgCardImg = null;
+        cgCardBusy = null;
+        cgCardBar = null;
+        cgCardFavBtn = null;
+        cgCardSaveBtn = null;
+        cgCardDelBtn = null;
+        cgPureToolBtn = null;
+        cgSwitchBtn = null;
+        cgRedrawBtn = null;
+        cgGamesToggleBtn = null;
     }
 
     // 玩着的时候开始等回复：层留着、牌局不断，只把它变回等待过场。
@@ -365,8 +500,10 @@ export function createWaitStageRuntime(options = {}) {
     function showNextFloorAction() {
         if (!nextButton || !actions) return;
         nextButton.hidden = false;
+        nextButton.classList.add('is-on');
         if (backButton) backButton.hidden = true;
         actions.hidden = false;
+        renderWaitCg();
         notifyHost();
     }
 
@@ -388,12 +525,16 @@ export function createWaitStageRuntime(options = {}) {
             nextButton.disabled = false;
             nextButton.textContent = '加载下一楼';
         }
-        const note = status === 'failed'
-            ? '下一楼 · CG 生成失败'
-            : status === 'done'
-                ? '下一楼 · CG 已生成'
-                : '下一楼已就绪，点「加载下一楼」继续阅读';
-        setNote(note);
+        if (isWaitCgShown()) {
+            setNote('');
+        } else {
+            const note = status === 'failed'
+                ? '下一楼 · CG 生成失败'
+                : status === 'done'
+                    ? '下一楼 · CG 已生成'
+                    : '下一楼已就绪，点「加载下一楼」继续阅读';
+            setNote(note);
+        }
         showNextFloorAction();
     }
 
@@ -429,6 +570,7 @@ export function createWaitStageRuntime(options = {}) {
         gameState = null;
         syncGameAttr();
         renderGames();
+        renderWaitCg();
         scheduleLine();
     }
 
@@ -502,6 +644,7 @@ export function createWaitStageRuntime(options = {}) {
         board.hidden = false;
         if (gamesRow) gamesRow.hidden = true;
         syncGameAttr();
+        renderWaitCg();
         if (typeof pack.ensureStyle === 'function') pack.ensureStyle(doc);
         try {
             const own = gameState;
@@ -528,10 +671,11 @@ export function createWaitStageRuntime(options = {}) {
         }
         if (!list.length) {
             gamesRow.hidden = true;
+            renderWaitCg();
             return;
         }
         if (typeof pack.ensureStyle === 'function') pack.ensureStyle(doc);
-        gamesRow.hidden = Boolean(game) || phase !== 'wait';
+        gamesRow.hidden = Boolean(game) || phase !== 'wait' || (isWaitCgShown() && !cgShowGames);
         list.forEach((id, index) => {
             const button = doc.createElement('button');
             button.type = 'button';
@@ -544,12 +688,31 @@ export function createWaitStageRuntime(options = {}) {
             button.addEventListener('click', () => openGame(id));
             gamesRow.appendChild(button);
         });
+        renderWaitCg();
     }
 
     const offGamePack = subscribeWaitStageGamePack(() => {
         if (!root || phase !== 'wait' || game) return;
         renderGames();
     });
+
+    function setWaitCgState(patch = {}) {
+        if (!root) return;
+        if (typeof patch.aspectRatio === 'string' && patch.aspectRatio && cgCardBox && cgCardBox.style && typeof cgCardBox.style.setProperty === 'function') {
+            cgCardBox.style.setProperty('--igs-ws-cg-ratio', patch.aspectRatio);
+        }
+        if (Array.isArray(patch.items)) {
+            cgItems = patch.items.filter((item) => item && item.id && item.dataUrl);
+            if (!cgItems.some((item) => item.id === cgCurrentId)) {
+                cgCurrentId = cgItems[0] ? cgItems[0].id : '';
+            }
+        }
+        if (typeof patch.currentId === 'string') cgCurrentId = patch.currentId;
+        if (typeof patch.busy === 'boolean') cgBusy = patch.busy;
+        if (patch.isNew === true && activeCgItem()) cgHoldNew = true;
+        if (patch.isNew === false) cgHoldNew = false;
+        renderWaitCg();
+    }
 
     return {
         syncSettings(value) {
@@ -560,7 +723,10 @@ export function createWaitStageRuntime(options = {}) {
                 closeGame();
                 if (replyReady && !imageHold) showNextFloorAction();
             } else if (phase === 'wait' && !game) renderGames();
+            renderWaitCg();
         },
+        setWaitCgState,
+        isHoldingForWaitCg: () => Boolean(root && !minimal && !play && settings.cgEnabled && cgHoldNew && activeCgItem()),
         dispose() {
             closeRoot();
             offGamePack();
@@ -584,10 +750,59 @@ export function createWaitStageRuntime(options = {}) {
             root.setAttribute('data-igs-waitstage-phase', phase);
             root.setAttribute('role', play ? 'dialog' : 'status');
             root.setAttribute('aria-live', 'polite');
+            const openedRoot = root;
+
             body = mountNode(doc, 'igs-ws-body');
             dotsBox = mountNode(doc, 'igs-ws-dots', '<span class="igs-embedded-loading-dot"></span><span class="igs-embedded-loading-dot"></span><span class="igs-embedded-loading-dot"></span>');
             dotsBox.hidden = play;
             body.appendChild(dotsBox);
+
+            // 卡片模式纯图容器（零解释文字，仅右下角收藏/保存/删除三个轻图标）
+            cgCardBox = mountNode(doc, 'igs-ws-cg-card');
+            cgCardBox.hidden = true;
+            cgCardImg = doc.createElement('img');
+            cgCardImg.alt = '';
+            cgCardImg.hidden = true;
+            cgCardBusy = mountNode(doc, 'igs-ws-cg-busy', '<span class="igs-ws-cg-spinner"></span>');
+            cgCardBar = mountNode(doc, 'igs-ws-cg-card-bar');
+            cgCardBar.hidden = true;
+            const makeCardIconBtn = (attr, label, icon, handler) => {
+                const btn = doc.createElement('button');
+                btn.type = 'button';
+                btn.className = 'igs-ws-chip';
+                btn.innerHTML = `<span aria-hidden="true">${icon}</span>`;
+                btn.title = label;
+                btn.setAttribute('aria-label', label);
+                btn.setAttribute(attr, '1');
+                btn.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    if (root === openedRoot) handler();
+                });
+                return btn;
+            };
+            const triggerFav = () => {
+                const item = activeCgItem();
+                if (item && onCgToggleFavorite) onCgToggleFavorite(item);
+            };
+            const triggerSave = () => {
+                const item = activeCgItem();
+                if (item) downloadWaitCg(item);
+            };
+            const triggerDel = () => {
+                const item = activeCgItem();
+                if (item && onCgRemove) onCgRemove(item);
+            };
+            cgCardFavBtn = makeCardIconBtn('data-igs-waitcg-fav', '收藏', WAIT_CG_ICONS.star, triggerFav);
+            cgCardSaveBtn = makeCardIconBtn('data-igs-waitcg-save', '保存原图', ORIGINAL_READER_ICONS.save, triggerSave);
+            cgCardDelBtn = makeCardIconBtn('data-igs-waitcg-del', '删除', ORIGINAL_READER_ICONS.clearCg, triggerDel);
+            cgCardBar.appendChild(cgCardFavBtn);
+            cgCardBar.appendChild(cgCardSaveBtn);
+            cgCardBar.appendChild(cgCardDelBtn);
+            cgCardBox.appendChild(cgCardImg);
+            cgCardBox.appendChild(cgCardBusy);
+            cgCardBox.appendChild(cgCardBar);
+            body.appendChild(cgCardBox);
+
             lineBox = mountNode(doc, 'igs-ws-line');
             lineBox.hidden = minimal;
             noteBox = mountNode(doc, 'igs-ws-note igs-ws-state');
@@ -602,12 +817,37 @@ export function createWaitStageRuntime(options = {}) {
             }
             actions = mountNode(doc, 'igs-ws-actions');
             actions.hidden = !play;
+
+            // 过场等待CG 底部原生小胶囊文字按钮
+            const makeActionChip = (attr, text, extraClass, handler) => {
+                const btn = doc.createElement('button');
+                btn.type = 'button';
+                btn.className = extraClass ? `igs-ws-chip ${extraClass}` : 'igs-ws-chip';
+                btn.textContent = text;
+                btn.hidden = true;
+                btn.setAttribute(attr, '1');
+                btn.addEventListener('click', () => {
+                    if (root === openedRoot) handler();
+                });
+                return btn;
+            };
+            cgSwitchBtn = makeActionChip('data-igs-waitcg-switch', '换一张', '', () => switchWaitCg());
+            cgRedrawBtn = makeActionChip('data-igs-waitcg-redraw', '再画一张', '', () => {
+                if (onCgRedraw && !cgBusy) onCgRedraw();
+            });
+            cgGamesToggleBtn = makeActionChip('data-igs-waitcg-games', '小游戏', '', () => {
+                cgShowGames = !cgShowGames;
+                renderWaitCg();
+            });
+            actions.appendChild(cgSwitchBtn);
+            actions.appendChild(cgRedrawBtn);
+            actions.appendChild(cgGamesToggleBtn);
+
             backButton = doc.createElement('button');
             backButton.type = 'button';
             backButton.className = 'igs-ws-chip';
             backButton.textContent = play ? '返回阅读' : '返回当前楼';
             backButton.setAttribute('data-igs-waitstage-back', '1');
-            const openedRoot = root;
             backButton.addEventListener('click', () => {
                 if (root !== openedRoot) return;
                 if (play) closeRoot();
@@ -626,6 +866,26 @@ export function createWaitStageRuntime(options = {}) {
             const tools = mountNode(doc, 'igs-ws-tools');
             tools.setAttribute('aria-label', '等待页菜单');
             tools.setAttribute('role', 'group');
+            const makeToolButton = (action, label, icon, callback) => {
+                const button = doc.createElement('button');
+                button.type = 'button';
+                button.className = 'igs-ws-chip';
+                button.innerHTML = `<span aria-hidden="true">${icon}</span>`;
+                button.title = label;
+                button.setAttribute('aria-label', label);
+                button.setAttribute(`data-igs-waitstage-${action}`, '1');
+                button.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    if (root === openedRoot) callback(openedRoot);
+                });
+                return button;
+            };
+            cgPureToolBtn = makeToolButton('pure', '纯看图', ORIGINAL_READER_ICONS.hide, () => {
+                cgPure = !cgPure;
+                renderWaitCg();
+            });
+            cgPureToolBtn.hidden = true;
+            tools.appendChild(cgPureToolBtn);
             const closeCallback = onClose
                 ? () => {
                     if (play) closeRoot();
@@ -638,18 +898,7 @@ export function createWaitStageRuntime(options = {}) {
                 ['close', '关闭', ORIGINAL_READER_ICONS.close, closeCallback],
             ]) {
                 if (typeof callback !== 'function') continue;
-                const button = doc.createElement('button');
-                button.type = 'button';
-                button.className = 'igs-ws-chip';
-                button.innerHTML = `<span aria-hidden="true">${icon}</span>`;
-                button.title = label;
-                button.setAttribute('aria-label', label);
-                button.setAttribute(`data-igs-waitstage-${action}`, '1');
-                button.addEventListener('click', (event) => {
-                    event.stopPropagation();
-                    if (root === openedRoot) callback(openedRoot);
-                });
-                tools.appendChild(button);
+                tools.appendChild(makeToolButton(action, label, icon, callback));
             }
             if (tools.children.length) root.appendChild(tools);
             root.appendChild(body);
@@ -658,6 +907,7 @@ export function createWaitStageRuntime(options = {}) {
             renderLine();
             if (minimal) setNote('正在等待回复…');
             renderGames();
+            renderWaitCg();
             scheduleLine();
             return root;
         },
@@ -681,12 +931,15 @@ export function createWaitStageRuntime(options = {}) {
                 renderGames();
             }
         },
-        // 正在玩就不切楼。正文写好后先等这一楼的 CG：还在画就只提示「CG 生成中」，
-        // 画成、没画成或确定不画，才亮「下一楼」。没传生图状态时按已经稳定处理。
+        // 正在玩小游戏或刚画完新过场图时不自动切楼；仅轮播旧图时回复到达直接进下一楼。
         replyArrived(detail) {
             if (phase === 'error') return false;
             if (replyReady) return false;
-            if (!root || !game) return true;
+            const holdNewCg = Boolean(root && !minimal && !play && settings.cgEnabled && cgHoldNew && activeCgItem());
+            if (!root || (!game && !holdNewCg)) {
+                onCgAbort();
+                return true;
+            }
             replyReady = true;
             const known = detail && detail.status;
             if (known && known.status) {
@@ -706,14 +959,22 @@ export function createWaitStageRuntime(options = {}) {
             const failure = WAIT_STAGE_FAILURES[kind] || WAIT_STAGE_FAILURES.failed;
             phase = 'error';
             clearTimer();
+            onCgAbort();
+            cgBusy = false;
+            cgHoldNew = false;
+            cgPure = false;
             game = null;
             gameState = null;
             syncGameAttr();
-            root.classList.remove('is-exit');
+            root.classList.remove('is-exit', 'has-cg', 'is-pure');
             root.classList.add('is-error');
             root.setAttribute('data-igs-waitstage-phase', phase);
             root.setAttribute('data-igs-waitstage-error', kind);
             root.setAttribute('role', 'alert');
+            if (cgCardBox) cgCardBox.hidden = true;
+            for (const btn of [cgPureToolBtn, cgSwitchBtn, cgRedrawBtn, cgGamesToggleBtn]) {
+                if (btn) btn.hidden = true;
+            }
             if (gamesRow) gamesRow.hidden = true;
             if (board) board.hidden = true;
             replyReady = false;

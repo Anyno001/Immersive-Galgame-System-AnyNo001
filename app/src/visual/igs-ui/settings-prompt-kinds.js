@@ -45,9 +45,9 @@ const FORM_VIEW = [
 ];
 // [卡片标题, 画师串分类, slots 键]
 const GROUPS = [['角色', ['sprite', 'wardrobe', 'expression', 'avatar', 'creature'], 'character'],
-    ['场景与物品', ['background', 'item'], 'scene'], ['CG', ['cg', 'nsfwCg'], 'cg']];
-// 该分类入口之前先放的生成开关（NSFW 开关紧贴自己的入口行）。
-const SLOT_BEFORE = { nsfwCg: 'nsfw' };
+    ['场景与物品', ['background', 'item'], 'scene'], ['CG', ['cg', 'nsfwCg', 'waitCg'], 'cg']];
+// 该分类入口之前先放的生成开关或独立尺寸/模型设置（NSFW 开关与过场等待CG 尺寸/模型紧贴自己的画师串入口行）。
+const SLOT_BEFORE = { nsfwCg: 'nsfw', waitCg: 'waitCg' };
 const LABEL = new Map(PROMPT_KINDS);
 
 function builtinBlock(items) {

@@ -71,7 +71,17 @@ function renderTextFields(textFx, clickWait, waitStage, more) {
     const wait = featureRow(more, 'wait-stage', `${P}.waitStage.enabled`, waitStage.enabled, '等待过场', '等待回复时轮播角色台词', grid(
         checkbox(`${P}.waitStage.voice`, waitStage.voice, '回放角色台词时带一声语气音'))
         + field(`${P}.waitStage.lineSeconds`, '每句停留', segmentedInput(`${P}.waitStage.lineSeconds`, String(waitStage.lineSeconds), [['4', '4秒'], ['6', '6秒'], ['8', '8秒'], ['12', '12秒']], '每句停留')))
-        + featureRow(more, 'wait-games', `${P}.waitStage.games`, waitStage.games, '小游戏');
+        + featureRow(more, 'wait-games', `${P}.waitStage.games`, waitStage.games, '小游戏')
+        + featureRow(more, 'wait-cg', `${P}.waitStage.cgEnabled`, waitStage.cgEnabled, '过场等待CG', '等待回复时展示轻松可爱番外图',
+            field(`${P}.waitStage.cgPromptMode`, '写词方式', segmentedInput(`${P}.waitStage.cgPromptMode`, waitStage.cgPromptMode, [['builtin', '内置世界观词库'], ['llm', '备用模型现编']], '写词方式'))
+            + field(`${P}.waitStage.cgFrequency`, '生成频率', segmentedInput(`${P}.waitStage.cgFrequency`, String(waitStage.cgFrequency), [['1', '每轮'], ['2', '每2轮'], ['5', '每5轮'], ['0', '仅手动']], '生成频率'))
+            + field(`${P}.waitStage.cgMaxCount`, '本卡图集上限', segmentedInput(`${P}.waitStage.cgMaxCount`, String(waitStage.cgMaxCount), [['8', '8张'], ['12', '12张'], ['20', '20张'], ['0', '不限']], '本卡图集上限'))
+            + field(`${P}.waitStage.cgCastMode`, '出镜角色', selectInput(`${P}.waitStage.cgCastMode`, waitStage.cgCastMode, [
+                ['auto', '随机 1～2 人（优先 user + 当前在场）'],
+                ['pair', '双人互动（user + 当前在场）'],
+                ['solo', '单人（当前在场角色）'],
+            ]))
+            + '<button type="button" class="igs-settings-action" data-action="open-wait-cg-gallery">在 CG 库中查看与管理本卡过场图</button>');
     return { textFx: tfx, clickWaitMark, waitStage: wait };
 }
 

@@ -81,6 +81,8 @@ const EXTRA_ENTRIES = Object.freeze([
     { id: 'creature-battle-fx', label: '非人演出', group: 'special', open: [], path: 'readerSettings.battleFx.creature', aliases: ['怪物演出', '威吓', '群怪', '收服', '狂暴', '战斗'] },
     { id: 'creature-framing', label: '非人角色取景与情绪档', aliases: ['半身', '全身', '半人形', '取景', '情绪档', '四档', '差分'], page: 'chars' },
     { id: 'creature-artist', label: '非人画师串', aliases: ['怪物画师', '分区画师', '画师'], page: 'kinds', open: ['perf-prompt-kind-creature'] },
+    { id: 'wait-cg-artist', label: '过场等待CG画师串 / 模型 / 尺寸', aliases: ['等待过场画师', '过场等待CG模型', '过场等待CG尺寸', '过场模型', '过场尺寸', '番外画师', '过场画师', '分区画师', '画师'], page: 'kinds', open: ['prompt-group-cg', 'perf-prompt-kind-waitCg'] },
+    { id: 'wait-cg', label: '过场等待CG', aliases: ['等待过场图', '番外图', '过场图', '等待CG', '加载壁纸'], group: 'text', open: ['perf-wait-cg'], path: 'readerSettings.waitStage.cgEnabled' },
     { id: 'creature-prompt-rule', label: '非人写词规则', aliases: ['怪物写词', '写词规则', '姿态差分', '提示词预设'], page: 'img-prompt', open: ['image-prompt-editor'] },
     { id: 'sprite-scale', label: '立绘缩放与高度', aliases: ['立绘太大', '立绘太小', '缩放', '高度', '人物大小'], page: 'chars', open: ['sprite-display'] },
     { id: 'panel-glass', label: '面板透明度', aliases: ['面板玻璃', '玻璃', '玻璃浓度', '毛玻璃', '半透明', '透明度'], page: 'style', open: ['dialog-glass'], path: 'readerSettings.glassOpacity' },

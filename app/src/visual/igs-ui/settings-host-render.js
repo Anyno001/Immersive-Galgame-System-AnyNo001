@@ -24,7 +24,7 @@ import { isGeneratedAssetUrl, normalizeGeneratedLibrary } from '../../scene/asse
 import { createOutfitResolver, isBuiltinNudeOutfit } from '../../scene/character-outfits.js';
 import { readVisibleDefaultOutfit, pickOutfitSprite } from '../../scene/character-appearance.js';
 import { renderEventCgList } from './settings-event-cg.js';
-import { CHARACTER_ADD_MENU, renderDnaCandidateBar, renderDnaOnlyCharacterList, kindModelPicker, checkbox, colorInput, field, renderCharacterAssetList, renderMoodGroupList, renderMoodReviewList, renderPinnedButtons, renderShortcutSettings, renderSceneAssetList, renderGeneratedAssetPane, countGeneratedWaiting, renderStageShakeSettings, renderChatShowSettings, renderSystemRoleSettings, renderSystemRoleAdvanced, renderWeatherFxSettings, renderCustomFontManager, renderTemplate, rangeInput, secretInput, segmentedInput, selectInput, textInput, textareaInput, numberInput, hiddenAttr, modelPicker, tableMultiSelect } from './settings-fields.js';
+import { CHARACTER_ADD_MENU, renderDnaCandidateBar, renderDnaOnlyCharacterList, kindModelPicker, sizePresetPicker, checkbox, colorInput, field, renderCharacterAssetList, renderMoodGroupList, renderMoodReviewList, renderPinnedButtons, renderShortcutSettings, renderSceneAssetList, renderGeneratedAssetPane, countGeneratedWaiting, renderStageShakeSettings, renderChatShowSettings, renderSystemRoleSettings, renderSystemRoleAdvanced, renderWeatherFxSettings, renderCustomFontManager, renderTemplate, rangeInput, secretInput, segmentedInput, selectInput, textInput, textareaInput, numberInput, hiddenAttr, modelPicker, tableMultiSelect } from './settings-fields.js';
 import { NSFW_COUNT_MAX, CONSISTENCY_MODEL_OPTIONS, normalizeAutoIllustrationSettings } from '../../generated-images/illustration/auto-illustration-settings.js';
 import { describeLlmReady } from '../../generated-images/illustration/caption-writer.js';
 import { normalizeImageSourceMode, mergeLegacyNaiSettings } from '../../generated-images/image-backend.js';
@@ -448,7 +448,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             const medium = isNaiMediumModel(effectiveNai.model);
             const directMedium = isNaiMediumModel(auto.nai.model);
             const hasEffortModel = directMedium || [auto.nai.model, auto.consistencyModel,
-                ...['cgModel', 'spriteModel', 'backgroundModel', 'itemModel'].map(key => imageApi[key])].some(supportsNaiEffort);
+                ...['cgModel', 'spriteModel', 'backgroundModel', 'itemModel', 'waitCgModel'].map(key => imageApi[key])].some(supportsNaiEffort);
             // 只在画师串与分类模型不生效的来源下提示。
             const contentNotes = {
                 extension: '当前图像来源：智绘姬，不使用画师串与分类模型。',
@@ -523,6 +523,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 autoAssetSpriteSizeField: field('bridge.autoIllustration.assets.spriteSize', '立绘尺寸', textInput('bridge.autoIllustration.assets.spriteSize', auto.assets.spriteSize, '832x1216')),
                 autoAssetBackgroundSizeField: field('bridge.autoIllustration.assets.backgroundSize', '背景尺寸', textInput('bridge.autoIllustration.assets.backgroundSize', auto.assets.backgroundSize, '1216x832')),
                 autoCgSizeField: field('bridge.autoIllustration.assets.cgSize', 'CG 尺寸', textInput('bridge.autoIllustration.assets.cgSize', auto.assets.cgSize, '留空自动适配')),
+                autoWaitCgSizeField: field('bridge.autoIllustration.assets.waitCgSize', '过场等待CG 尺寸', sizePresetPicker('bridge.autoIllustration.assets.waitCgSize', auto.assets.waitCgSize)),
                 autoAssetBackgroundTemplateField: field('bridge.autoIllustration.assets.templates.background', '场景正向提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.background', auto.assets.templates.background, '必须包含 {tags}')),
                 autoAssetBackgroundNegativeTemplateField: field('bridge.autoIllustration.assets.templates.backgroundNegative', '场景负面提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.backgroundNegative', auto.assets.templates.backgroundNegative, '不希望场景出现的 tag')),
                 autoAssetSpriteTemplateField: field('bridge.autoIllustration.assets.templates.sprite', '人物正向提示词模板', autoTextarea('bridge.autoIllustration.assets.templates.sprite', auto.assets.templates.sprite, '必须包含 {tags}')),
@@ -613,6 +614,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                         + `<div class="igs-settings-sub" data-image-feature="backfill"${hiddenAttr(!auto.interludeEnabled && !auto.nsfwEnabled)}>${imageFields.autoBackfillField}</div>`,
                     nsfw: imageFields.autoNsfwField
                         + `<div class="igs-settings-sub" data-image-feature="nsfw"${imageFields.autoNsfwHidden}>${grid(imageFields.autoNsfwCountField)}</div>`,
+                    waitCg: grid(imageFields.autoWaitCgSizeField, kindModel('waitCg', '过场等待CG 模型')),
                     inpaint: sourceMode === 'nai' || sourceMode === 'dbgen'
                         ? imageFields.directorEmotionField + grid(imageFields.consistencyStrengthField, imageFields.consistencyModelField) : '',
                 },

@@ -1,19 +1,36 @@
-// 等待过场：五种阅读器模式共用一层黑屏 + 一句短台词。台词把「最近几楼的台词回放」和「通用兜底」混在一池轮换。
+// 等待过场：五种阅读器模式共用一层黑屏 + 一句短台词；可选开启「过场等待CG」展示轻松可爱番外图。
+export const WAIT_STAGE_CG_PROMPT_MODES = Object.freeze(['builtin', 'llm']);
+export const WAIT_STAGE_CG_CAST_MODES = Object.freeze(['auto', 'pair', 'solo']);
+export const WAIT_STAGE_CG_FREQUENCIES = Object.freeze([1, 2, 5, 0]);
+export const WAIT_STAGE_CG_MAX_COUNTS = Object.freeze([8, 12, 20, 0]);
+
 export const WAIT_STAGE_DEFAULTS = Object.freeze({
     enabled: true,
     games: true,
     voice: true,
     lineSeconds: 6,
+    cgEnabled: false,
+    cgPromptMode: 'builtin',
+    cgFrequency: 2,
+    cgMaxCount: 12,
+    cgCastMode: 'auto',
 });
 
 export function normalizeWaitStageSettings(value) {
     const src = value && typeof value === 'object' ? value : {};
     const seconds = Number(src.lineSeconds);
+    const freq = src.cgFrequency == null || src.cgFrequency === '' ? WAIT_STAGE_DEFAULTS.cgFrequency : Number(src.cgFrequency);
+    const maxCount = src.cgMaxCount == null || src.cgMaxCount === '' ? WAIT_STAGE_DEFAULTS.cgMaxCount : Number(src.cgMaxCount);
     return {
         enabled: src.enabled !== false,
         games: src.games !== false,
         voice: src.voice !== false,
         lineSeconds: Number.isFinite(seconds) ? Math.min(16, Math.max(3, Math.round(seconds))) : WAIT_STAGE_DEFAULTS.lineSeconds,
+        cgEnabled: src.cgEnabled === true,
+        cgPromptMode: WAIT_STAGE_CG_PROMPT_MODES.includes(src.cgPromptMode) ? src.cgPromptMode : WAIT_STAGE_DEFAULTS.cgPromptMode,
+        cgFrequency: Number.isFinite(freq) && freq >= 0 ? Math.min(20, Math.round(freq)) : WAIT_STAGE_DEFAULTS.cgFrequency,
+        cgMaxCount: Number.isFinite(maxCount) && maxCount >= 0 ? Math.min(100, Math.round(maxCount)) : WAIT_STAGE_DEFAULTS.cgMaxCount,
+        cgCastMode: WAIT_STAGE_CG_CAST_MODES.includes(src.cgCastMode) ? src.cgCastMode : WAIT_STAGE_DEFAULTS.cgCastMode,
     };
 }
 
@@ -102,8 +119,33 @@ export const WAIT_STAGE_STYLE_TEXT = `
 .igs-ws-tools>.igs-ws-chip:hover,.igs-ws-tools>.igs-ws-chip:focus-visible{background:transparent;opacity:.52;outline:0;}
 .igs-waitstage:has(>.igs-ws-tools){padding-top:56px;}
 #igs-overlay:has(>.igs-waitstage) #igs-onboarding-invite{top:calc(72px + env(safe-area-inset-top,0px));}
+@keyframes igs-ws-cg-spin{to{transform:rotate(360deg);}}
+.igs-waitstage.has-cg .igs-ws-body{position:relative;z-index:2;}
+.igs-waitstage.has-cg .igs-ws-line{display:none;}
+.igs-ws-cg-card{position:relative;display:inline-flex;align-items:center;justify-content:center;max-width:min(520px,92%);max-height:min(64vh,540px);border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--igs-dialog-bg,#1f2225) 86%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.22);}
+.igs-ws-cg-card.is-empty{width:min(360px,84%);aspect-ratio:var(--igs-ws-cg-ratio,1216/832);max-height:min(56vh,460px);}
+.igs-ws-cg-card[hidden]{display:none;}
+.igs-ws-cg-card img{display:block;width:auto;height:auto;max-width:100%;max-height:min(64vh,540px);object-fit:contain;}
+.igs-ws-cg-card-bar{position:absolute;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:2px;padding:2px;border-radius:8px;background:rgba(16,18,22,.42);}
+.igs-ws-cg-card-bar[hidden]{display:none;}
+.igs-ws-cg-card-bar .igs-ws-chip{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:6px;background:transparent;color:rgba(255,255,255,.88);}
+.igs-ws-cg-card-bar .igs-ws-chip svg{width:14px;height:14px;display:block;}
+.igs-ws-cg-card-bar .igs-ws-chip:hover{background:rgba(255,255,255,.18);color:#fff;}
+.igs-ws-cg-card-bar .igs-ws-chip.is-fav{color:#f5c451;}
+.igs-ws-cg-card-bar .igs-ws-chip.is-fav svg{fill:currentColor;}
+.igs-ws-cg-busy{position:absolute;inset:0;z-index:4;display:none;align-items:center;justify-content:center;background:color-mix(in srgb,var(--igs-bar-plate,#16181a) 52%,transparent);}
+.igs-ws-cg-busy.is-on{display:flex;}
+.igs-ws-cg-spinner{width:22px;height:22px;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 22%,transparent);border-top-color:currentColor;animation:igs-ws-cg-spin .75s linear infinite;}
+.igs-waitstage.has-cg.is-pure .igs-ws-dots,
+.igs-waitstage.has-cg.is-pure .igs-ws-note,
+.igs-waitstage.has-cg.is-pure .igs-ws-games,
+.igs-waitstage.has-cg.is-pure .igs-ws-actions,
+.igs-waitstage.has-cg.is-pure .igs-ws-cg-card-bar,
+.igs-waitstage.has-cg.is-pure .igs-ws-tools>.igs-ws-chip:not([data-igs-waitstage-pure]){opacity:0;pointer-events:none;}
+.igs-waitstage.has-cg[data-igs-waitstage-game]:not([data-igs-waitstage-game=""]) .igs-ws-cg-card{display:none;}
+@media (max-width:520px){.igs-ws-cg-card{max-width:94%;max-height:58vh;}.igs-ws-cg-card img{max-height:58vh;}}
 @media (prefers-reduced-motion: reduce){
-.igs-waitstage,.igs-ws-body,.igs-ws-note,.igs-ws-quote,.igs-ws-error-mark{animation:none!important;}
+.igs-waitstage,.igs-ws-body,.igs-ws-note,.igs-ws-quote,.igs-ws-error-mark,.igs-ws-cg-spinner{animation:none!important;}
 .igs-ws-dots .igs-embedded-loading-dot{animation:none!important;opacity:.6;}
 }
 `;

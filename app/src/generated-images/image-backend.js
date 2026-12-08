@@ -550,11 +550,11 @@ export function createImageBackend({ nai, getBridge, getSceneAssets, readReferen
         return describe().mode === 'nai';
     }
 
-    // 生图 → 图像来源 → 分类型模型：剧情 CG / 立绘 / 背景 / 物品各自的模型，留空跟随默认。
+    // 生图 → 图像来源 → 分类型模型：剧情 CG / 立绘 / 背景 / 物品 / 过场等待CG 各自的模型，留空跟随默认。
     // 内置 NAI 改 settings.model，数据库生图经 params.model 传给插件；智绘姬 / 柏宝绘没有模型参数，仍用插件自己的。
     function kindModel(meta) {
-        const kind = meta && meta.imageKind;
-        if (kind !== 'cg' && kind !== 'sprite' && kind !== 'background' && kind !== 'item') return '';
+        const kind = meta && (meta.promptKind === 'waitCg' ? 'waitCg' : meta.imageKind);
+        if (kind !== 'cg' && kind !== 'sprite' && kind !== 'background' && kind !== 'item' && kind !== 'waitCg') return '';
         const imageApi = readBridge(undefined, meta).imageApi || {};
         return String(imageApi[`${kind}Model`] || '').trim();
     }
@@ -866,8 +866,9 @@ export function createImageBackend({ nai, getBridge, getSceneAssets, readReferen
     }
 
     function taskModel(meta, config) {
+        const kind = meta && (meta.promptKind === 'waitCg' ? 'waitCg' : meta.imageKind);
         return Object.hasOwn(meta, 'model') ? meta.model
-            : config.imageApi?.[`${meta.imageKind}Model`] || config.autoIllustration.nai.model;
+            : config.imageApi?.[`${kind}Model`] || config.autoIllustration.nai.model;
     }
 
     function prependPrompt(head, tail) {
