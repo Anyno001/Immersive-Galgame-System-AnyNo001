@@ -588,7 +588,7 @@ export function prepareReaderFloor({ text, segments, extracted, payload, scene, 
             ? battleFx.map(d => d.cue && d.kind === 'live' && d.offset > at && d.offset < next ? { ...d, offset: at } : d)
                 .sort((a, b) => a.offset - b.offset) : battleFx;
         let feedNext = -1;
-        if (at >= 0 && feeds.some(d => d.offset > at)) {
+        if (at >= 0 && feeds.length) {
             feedNext = Infinity;
             for (let n = i + 1; n < pages.length; n++) if (locatedOffsets[n] > at) { feedNext = locatedOffsets[n]; break; }
         }

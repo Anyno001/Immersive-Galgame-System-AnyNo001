@@ -50,7 +50,7 @@ export function decideClick({ focus, inPhone, motion, phoneControl, otherControl
 }
 
 const PHONE_UI = '.igs-live-phone,.igs-live-ctl,.igs-live-switch,#igs-sprite-edit-bar';
-const CONTROL = 'button,input,textarea,select,a,[data-act],[data-view],[data-se]';
+const CONTROL = 'button,input,textarea,select,a,[data-act],[data-view],[data-se],[data-expand],[data-dm],.igs-feed-chat-row,.igs-feed-stage[data-platform="xhs"] .igs-feed-post,.igs-feed-stage[data-platform="shop"] .igs-feed-post,.igs-feed-stage[data-platform="album"] .igs-feed-post,.igs-feed-stage[data-platform="news"] .igs-feed-post';
 // 前层的入口坞与浮窗（随身系统、通知栏、回看）盖在手机之上：点在它们上面不算点手机，焦点也不动。
 const FRONT_PANEL = '.igs-entry-dock,.igs-or-win,.igs-nc,.igs-feed-review';
 

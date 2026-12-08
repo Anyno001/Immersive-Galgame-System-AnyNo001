@@ -3655,8 +3655,8 @@ function cleanNarrativeSource(text) {
     cleaned = cleaned.replace(/<style[\s\S]*?<\/style>/gi, '');
     cleaned = cleaned.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
     cleaned = cleaned.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '');
-    // 原始指令和已格式化的 [【系统】]：名字栏都不是状态批注。
-    cleaned = cleaned.replace(/(?<!\[igs-(?:char|thought|msg):)【[^】\n]{0,100}】/g,
+    // 原始指令和已格式化的 [【系统】]：名字栏都不是状态批注；全角括号写的【igs-...：...】指令同样保留。
+    cleaned = cleaned.replace(/(?<!\[igs-(?:char|thought|msg):)【(?!\s*igs\s*-?\s*[a-z]+\s*[:：])[^】\n]{0,100}】/gi,
         (match, offset, source) => source[offset - 1] === '['
             && /^\]\s*[:：]/.test(source.slice(offset + match.length))
             ? match : '');
@@ -5907,7 +5907,7 @@ const IGS_DIRECTIVE_CLOSE_SOURCE = `\\[\\s*igs-(?:${NAMES})\\s*:[^\\]\\n]*\\]([^
 // combat 是否生效由 scene/combat-directives.js 判定，显示上一律剥离，同样以行尾收口。
 // check（正文 d20 判定）由 scene/check-rolls.js 复算，标签本身剥离，结果以阅读器徽记显示；流式输出时尚未写到 "]"，与 fx 同样收口。
 const SCENE_INLINE_RE = /\[igs-scene:[^\]]*\]/g;
-const FX_INLINE_RE = /\[igs-fx:[^\]}\n]*(?:[\]}]|$)/gm;
+const FX_INLINE_RE = /[\[［【]\s*igs\s*-?\s*fx\s*[:：][^\]］】}\n]*(?:[\]］】}]|$)/gim;
 const COMBAT_INLINE_RE = /\[igs-(?:combat|challenge):[^\]\n]*(?:\]|$)/gm;
 // 正文末尾的战斗块 <igs-combat> … </igs-combat>：包裹标签本身任何出口都不显示（块内各行是 [igs-combat:…]，照上一条剥掉）。
 // 流式中途只写出 "<igs-com" 这类残片时同样剥掉。
@@ -41819,7 +41819,8 @@ const FX_CAMERA_PAN_DIRS = Object.freeze({ 左: 'left', 向左: 'left', left: 'l
 // 配乐情绪 [igs-fx:bgm|悲]：独立于 FX_TAG_KINDS，由背景音乐的情绪标签开关控制；情绪词写错整条丢弃（照常从正文剥离）。
 // 作用到楼层内下一条 bgm 标签为止，跨楼由选曲层按场景沿用。
 // 结尾误写成 "}" 按 "]" 收口，与 directive-tags.js 的剥离口径一致。
-const FX_TAG_RE = /\[igs-fx:([^\]}\n]*)(?:[\]}]|$)/gm;
+const FX_TAG_RE = /[\[［【]\s*igs\s*-?\s*fx\s*[:：]([^\]］】}\n]*)(?:[\]］】}]|$)/gim;
+const FX_TAG_HEAD_RE = /[\[［【]\s*igs\s*-?\s*fx\s*[:：]/i;
 const FIELD_MAX = 60;
 
 function field(value) {
@@ -41989,7 +41990,7 @@ function parseFxBody(body) {
     return { kind, end: false, args };
 }
 function hasFxTags(text) {
-    return String(text || '').includes('[igs-fx:');
+    return FX_TAG_HEAD_RE.test(String(text || ''));
 }
 function extractFxDirectives(source) {
     const text = String(source || '');
@@ -42757,10 +42758,11 @@ function cut(value, max) {
 }
 
 // 解析社区标签体（不含 [igs-fx: 与 ]）。不是社区标签返回 undefined，是但写坏了返回 null。
-// 内容栏比其他演出标签长，所以不走通用 60 字截断。
+// 内容栏比其他演出标签长，所以不走通用 60 字截断；兼容全角竖线「｜」与全角连字符。
 function parseFeedBody(body) {
-    const parts = String(body || '').split('|');
-    const head = String(parts[0] || '').trim().toLowerCase();
+    const raw = String(body || '');
+    const parts = raw.split(/[|｜]/);
+    const head = String(parts[0] || '').trim().toLowerCase().replace(/[－—]/g, '-');
     if (head === 'app-end') return { kind: 'app', end: true, args: [] };
     if (head === 'app') {
         const platform = resolveFeedPlatform(parts[1]);
@@ -42822,7 +42824,17 @@ function foldFeedDirectives(directives, offset = Infinity, nextOffset = offset) 
         if (d.kind === 'app') feed = d.end ? null : { platform: d.args[0], owner: d.args[1] || '', posts: [] };
         else if (feed) absorbFeedTag(feed.posts, d, d.offset);
     }
-    if (feed || !(nextOffset > offset)) return feed;
+    if (feed) {
+        if (nextOffset > offset) {
+            for (const d of list) {
+                if (d.offset <= offset) continue;
+                if (d.offset >= nextOffset || d.kind === 'app') break;
+                absorbFeedTag(feed.posts, d, d.offset);
+            }
+        }
+        return feed;
+    }
+    if (!(nextOffset > offset)) return null;
     const open = list.find((d) => d.kind === 'app' && !d.end && d.offset > offset && d.offset < nextOffset);
     if (!open) return null;
     feed = { platform: open.args[0], owner: open.args[1] || '', posts: [] };
@@ -42834,12 +42846,13 @@ function foldFeedDirectives(directives, offset = Infinity, nextOffset = offset) 
     return feed.posts.length ? feed : null;
 }
 
-const FEED_TAG_RE = /\[igs-fx:([^\]}\n]*)(?:[\]}]|$)/gm;
+const FEED_TAG_RE = /[\[［【]\s*igs\s*-?\s*fx\s*[:：]([^\]］】}\n]*)(?:[\]］】}]|$)/gim;
+const FEED_TAG_HEAD_RE = /[\[［【]\s*igs\s*-?\s*fx\s*[:：]/i;
 
 // 目录用：从一楼原文收出全部帖子 [{ platform, author, text, extra, replies, offset }]（不限条数）。
 function collectFeedPosts(source) {
     const text = String(source || '');
-    if (!text.includes('[igs-fx:')) return [];
+    if (!FEED_TAG_HEAD_RE.test(text)) return [];
     const out = [];
     let platform = '';
     let owner = '';
@@ -84294,6 +84307,20 @@ const { LIVE_ICONS } = require("src/visual/igs-ui/danmaku-icons.js");
 const { claimPanel, mountEntry, releasePanel, unmountEntry } = require("src/visual/igs-ui/entry-dock.js");
 const { feedPlatformById } = require("src/scene/feed-platforms.js");
 const { spamAllowed, spamBrandColor, spamKindOf } = require("src/scene/spam-sms.js");
+const AT_RE = /@([^\s@:：,，]{1,16})/g;
+const USER_MACRO = '{{user}}';
+
+// 识别 @我 / @你 / @{{user}} / @玩家名；不从 feed-extras 导入，避免与 fx-settings 形成循环依赖。
+function mentionsUser(value, userName) {
+    const name = text(userName);
+    for (const m of String(value == null ? '' : value).matchAll(AT_RE)) {
+        const at = m[1];
+        if (at === '我' || at === '你' || at === USER_MACRO) return true;
+        if (name && at.startsWith(name)) return true;
+    }
+    return false;
+}
+
 // 手机通知中心：把阅读中出现过的手机消息（通知、未接来电、语音留言、风暴评论、@ 到你的帖子）攒起来，
 // HUD 下小手机区多一个铃铛入口，点开从顶部滑下一个只读的通知栏，按 App 分组。
 // 文字全部来自正文，前端只给来源 App 配图标与颜色；只存内存（按聊天），点遮罩关闭，点按不冒泡到阅读器。
@@ -84335,11 +84362,6 @@ function appMeta(app) {
 
 function text(value) {
     return String(value == null ? '' : value).trim();
-}
-
-function mentionsUser(body, userName) {
-    const t = String(body || '');
-    return t.includes('@你') || (Boolean(userName) && t.includes(`@${userName}`));
 }
 
 // 纯函数：从本页快照里挑出该记的通知，不碰 DOM。
@@ -84441,19 +84463,28 @@ function swallow(node, fn) {
         });
     }
 }
-function groupNode(doc, group) {
+function groupNode(doc, group, opts = {}) {
     const meta = appMeta(group.app);
+    const expanded = Boolean(opts.expanded);
+    const canJump = Boolean(opts.canOpenApp && opts.canOpenApp(group.app));
     const box = el(doc, 'div', 'igs-nc-group');
     box.setAttribute('data-app', group.app);
-    const head = el(doc, 'div', 'igs-nc-head');
+    const head = el(doc, 'div', canJump ? 'igs-nc-head is-link' : 'igs-nc-head');
     const ico = el(doc, 'span', 'igs-nc-ico');
     ico.innerHTML = ICONS[meta.icon] || '';
     const dot = el(doc, 'i', 'igs-nc-dot');
     dot.style.setProperty('background', meta.accent);
     head.append(ico, dot, el(doc, 'span', 'igs-nc-app', meta.name), el(doc, 'span', 'igs-nc-count', String(group.list.length)));
+    if (canJump) {
+        const jump = el(doc, 'button', 'igs-nc-jump', '去查看 ›');
+        jump.type = 'button';
+        swallow(jump, () => opts.onOpenApp && opts.onOpenApp(group.app));
+        head.appendChild(jump);
+    }
     box.appendChild(head);
-    for (const n of group.list.slice(0, GROUP_SHOW)) {
-        const row = el(doc, 'div', 'igs-nc-item');
+    const shown = expanded ? group.list : group.list.slice(0, GROUP_SHOW);
+    for (const n of shown) {
+        const row = el(doc, 'div', canJump ? 'igs-nc-item is-link' : 'igs-nc-item');
         row.setAttribute('data-kind', n.kind);
         const top = el(doc, 'div', 'igs-nc-top');
         if (n.spam) {
@@ -84466,16 +84497,36 @@ function groupNode(doc, group) {
         if (n.spam) top.appendChild(el(doc, 'span', 'igs-nc-ad', '广告'));
         top.appendChild(el(doc, 'span', 'igs-nc-floor', `第 ${n.messageId} 楼`));
         row.append(top, el(doc, 'div', 'igs-nc-text', n.text || (n.kind === 'missed' ? '未接来电' : '')));
+        if (canJump) swallow(row, () => opts.onOpenApp && opts.onOpenApp(group.app));
         box.appendChild(row);
     }
-    if (group.list.length > GROUP_SHOW) box.appendChild(el(doc, 'div', 'igs-nc-more', `还有 ${group.list.length - GROUP_SHOW} 条`));
+    if (group.list.length > GROUP_SHOW) {
+        const label = expanded ? '收起' : `展开其余 ${group.list.length - GROUP_SHOW} 条`;
+        const more = el(doc, 'button', 'igs-nc-more', label);
+        more.type = 'button';
+        swallow(more, () => opts.onToggleGroup && opts.onToggleGroup(group.app));
+        box.appendChild(more);
+    }
     return box;
 }
 
 function renderList(view) {
     const { doc, list, store } = view;
+    if (!view.expanded) view.expanded = new Set();
     for (const child of Array.from(list.children)) child.remove();
-    for (const group of groupNotices(store.items)) list.appendChild(groupNode(doc, group));
+    const optsFor = (app) => ({
+        expanded: view.expanded.has(app),
+        canOpenApp: view.canOpenApp,
+        onOpenApp: (target) => {
+            if (typeof view.onOpenApp === 'function' && view.onOpenApp(target)) closePanel(view);
+        },
+        onToggleGroup: (target) => {
+            if (view.expanded.has(target)) view.expanded.delete(target);
+            else view.expanded.add(target);
+            renderList(view);
+        },
+    });
+    for (const group of groupNotices(store.items)) list.appendChild(groupNode(doc, group, optsFor(group.app)));
     view.rendered = store.version;
 }
 
@@ -84564,6 +84615,8 @@ function syncNotify(front, info, ctx) {
         views.set(front, view);
     }
     view.store = store || view.store;
+    view.canOpenApp = typeof ctx.canOpenApp === 'function' ? ctx.canOpenApp : null;
+    view.onOpenApp = typeof ctx.onOpenApp === 'function' ? ctx.onOpenApp : null;
     const { entry } = view.els;
     if (entry.hidden !== !show) entry.hidden = !show;
     if (!show) {
@@ -96926,7 +96979,7 @@ function prepareReaderFloor({ text, segments, extracted, payload, scene, readerS
             ? battleFx.map(d => d.cue && d.kind === 'live' && d.offset > at && d.offset < next ? { ...d, offset: at } : d)
                 .sort((a, b) => a.offset - b.offset) : battleFx;
         let feedNext = -1;
-        if (at >= 0 && feeds.some(d => d.offset > at)) {
+        if (at >= 0 && feeds.length) {
             feedNext = Infinity;
             for (let n = i + 1; n < pages.length; n++) if (locatedOffsets[n] > at) { feedNext = locatedOffsets[n]; break; }
         }
@@ -149120,6 +149173,9 @@ const FEED_STYLE_TEXT = `
 .igs-feed-star{width:12px;height:12px;color:#d9d2c0;}
 .igs-feed-star.is-on{color:#f5a300;}
 .igs-feed-text{font-size:14px;line-height:1.6;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;}
+.igs-feed-post[data-expanded="1"] .igs-feed-text,.igs-feed-post[data-expanded="1"] .igs-feed-memo-text{display:block;-webkit-line-clamp:unset;overflow:visible;}
+.igs-feed-stage[data-skin="phone"] [data-expand="1"]{cursor:pointer;}
+.igs-feed-full{margin-left:4px;}
 .igs-feed-hl{color:var(--fp-accent);}
 .igs-feed-stage[data-skin="phone"] .is-dm{cursor:pointer;text-decoration:underline dashed var(--fp-accent);text-decoration-thickness:1px;text-underline-offset:3px;}
 .igs-feed-meta{display:flex;align-items:center;gap:18px;margin-top:2px;color:var(--fp-sub);font-size:11px;line-height:1.3;}
@@ -149138,10 +149194,11 @@ const FEED_STYLE_TEXT = `
 .igs-feed-rtext{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
 .igs-feed-hot,.igs-feed-badge{display:none;}
 .igs-feed-stage[data-platform="news"]{--fp-bg:#fff;--fp-bar:#d7263d;--fp-status:#fff;--fp-head-ink:#fff;--fp-app:#fff;--fp-head-line:#d7263d;--fp-name:#8a8f98;--fp-reply:#f6f6f6;}
-.igs-feed-strip{flex:none;display:flex;gap:16px;padding:0 14px 7px;background:#d7263d;font-size:12.5px;}
-.igs-feed-chip{color:#ffc9d0;}
+.igs-feed-strip{flex:none;display:flex;gap:14px;padding:0 14px 7px;background:#d7263d;font-size:12.5px;overflow-x:auto;scrollbar-width:none;}
+.igs-feed-strip::-webkit-scrollbar{display:none;}
+.igs-feed-chip{flex:none;padding:0 0 2px;border:0;background:none;font:inherit;color:#ffc9d0;cursor:pointer;pointer-events:auto;}
 .igs-feed-chip.is-on{color:#fff;font-weight:800;box-shadow:inset 0 -2px 0 #fff;}
-.igs-feed-stage[data-platform="news"] .igs-feed-post{flex-direction:column;gap:6px;border-radius:0;border-bottom:1px solid var(--fp-line);padding:11px 4px;}
+.igs-feed-stage[data-platform="news"] .igs-feed-post{flex-direction:column;gap:6px;border-radius:0;border-bottom:1px solid var(--fp-line);padding:11px 4px;cursor:pointer;}
 .igs-feed-news-row{display:flex;gap:10px;align-items:flex-start;}
 .igs-feed-news-row .igs-feed-body{gap:6px;}
 .igs-feed-stage[data-platform="news"] .igs-feed-text{font-size:15px;font-weight:800;line-height:1.4;-webkit-line-clamp:3;}
@@ -149173,13 +149230,18 @@ const FEED_STYLE_TEXT = `
 .igs-feed-stage[data-platform="moments"] .igs-feed-reply{font-size:14px;line-height:1.5;}
 .igs-feed-stage[data-platform="moments"] .igs-feed-replies::before{content:"";position:absolute;top:-5px;left:12px;border:5px solid transparent;border-top:0;border-bottom-color:var(--fp-reply);}
 .igs-feed-stage[data-platform="weibo"]{--fp-bg:#f2f2f2;--fp-card:#fff;--fp-bar:#fff;--fp-ink:#333;--fp-sub:#939393;--fp-name:#333;--fp-reply:#f7f7f7;--fp-line:#f0f0f0;--fp-head-line:#e6e6e6;--fp-head-ink:#939393;--fp-link:#507daf;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
-.igs-feed-hotbar{flex:none;display:flex;align-items:center;gap:5px;padding:6px 12px;background:var(--fp-card);border-bottom:.5px solid var(--fp-line);color:#ff8200;font-size:12px;overflow:hidden;white-space:nowrap;}
-.igs-feed-hotbar b{flex:none;font-weight:400;}
-.igs-feed-hotbar span:last-child{color:var(--fp-sub);overflow:hidden;text-overflow:ellipsis;}
+.igs-feed-hotbar{flex:none;width:100%;display:flex;align-items:center;gap:5px;padding:6px 12px;border:0;background:var(--fp-card);border-bottom:.5px solid var(--fp-line);color:#ff8200;font:inherit;font-size:12px;text-align:left;overflow:hidden;white-space:nowrap;cursor:pointer;pointer-events:auto;}
+.igs-feed-hotbar b{flex:none;font-weight:700;}
+.igs-feed-hotbar-text{flex:1;min-width:0;color:var(--fp-sub);overflow:hidden;text-overflow:ellipsis;}
+.igs-feed-hotbar-state{flex:none;padding:1px 6px;border-radius:999px;background:var(--fp-reply);color:var(--fp-sub);font-size:10px;}
+.igs-feed-hotbar[data-active="1"]{background:#fff5eb;}
+.igs-feed-hotbar[data-active="1"] .igs-feed-hotbar-text{color:#ff8200;font-weight:600;}
+.igs-feed-hotbar[data-active="1"] .igs-feed-hotbar-state{background:#ff8200;color:#fff;}
+.igs-feed-stage[data-night] .igs-feed-hotbar[data-active="1"]{background:#2e2218;}
 .igs-feed-stage[data-platform="weibo"] .igs-feed-head{gap:10px;padding-bottom:9px;border-bottom:.5px solid var(--fp-head-line);}
 .igs-feed-stage[data-platform="weibo"] .igs-feed-app{display:none;}
 .igs-feed-wb-tabs{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:26px;padding-left:46px;}
-.igs-feed-wb-tab{position:relative;font-size:16px;line-height:22px;color:var(--fp-sub);white-space:nowrap;}
+.igs-feed-wb-tab{position:relative;padding:0;border:0;background:none;font:inherit;font-size:16px;line-height:22px;color:var(--fp-sub);white-space:nowrap;cursor:pointer;pointer-events:auto;}
 .igs-feed-wb-tab.is-on{font-size:17px;font-weight:700;color:var(--fp-ink);}
 .igs-feed-wb-tab.is-on::after{content:"";position:absolute;left:50%;bottom:-8px;width:16px;height:3px;margin-left:-8px;border-radius:2px;background:#ff8200;}
 .igs-feed-stage[data-platform="weibo"] .igs-feed-list{gap:8px;padding:0 0 calc(34px + var(--igs-phone-sink,0px));}
@@ -149233,7 +149295,7 @@ const FEED_STYLE_TEXT = `
 .igs-feed-stage[data-platform="xhs"]{--fp-bg:#f7f7f8;--fp-name:#555;--fp-reply:#f7f7f8;}
 .igs-feed-stage[data-platform="xhs"] .igs-feed-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;align-items:start;gap:8px;}
 .igs-feed-stage[data-platform="xhs"] .igs-feed-list[data-n="1"]{grid-template-columns:minmax(0,72%);justify-content:center;}
-.igs-feed-stage[data-platform="xhs"] .igs-feed-post{flex-direction:column;gap:5px;padding:0 0 8px;border-radius:10px;overflow:hidden;}
+.igs-feed-stage[data-platform="xhs"] .igs-feed-post{flex-direction:column;gap:5px;padding:0 0 8px;border-radius:10px;overflow:hidden;cursor:pointer;}
 .igs-feed-cover-block{display:flex;align-items:flex-end;min-height:128px;padding:8px;background:linear-gradient(145deg,#ff2442,#ff9aa8);}
 .igs-feed-post:nth-child(2) .igs-feed-cover-block{min-height:168px;background:linear-gradient(145deg,#ff7a45,#ffc7a3);}
 .igs-feed-post:nth-child(3) .igs-feed-cover-block{min-height:138px;background:linear-gradient(145deg,#ff5c8a,#ffc2d4);}
@@ -149328,7 +149390,15 @@ const FEED_STYLE_TEXT = `
 .igs-feed-stage[data-night][data-platform="review"]{--fp-name:#e0b25a;--fp-app:#e8c880;--fp-card:#2a2418;--fp-reply:#352d1d;}
 .igs-feed-stage[data-night][data-platform="review"] .igs-feed-work{background:#2a2418;}
 .igs-feed-stage[data-night][data-platform="review"] .igs-feed-work-title{color:#e8c880;}
-.igs-feed-stage[data-night][data-platform="confess"]{--fp-ink:#2b2b33;--fp-name:#e0527a;--fp-reply:#fff;}
+.igs-feed-stage[data-night][data-platform="confess"]{--fp-bg:#18141a;--fp-bar:#1e1820;--fp-head-line:#3b2734;--fp-ink:#efe4e8;--fp-name:#ff7aa2;--fp-reply:#231d25;--fp-sub:#a7939c;}
+.igs-feed-stage[data-night][data-platform="confess"] .igs-feed-post{background:#2e291b;}
+.igs-feed-stage[data-night][data-platform="confess"] .igs-feed-post:nth-child(2){background:#321f27;}
+.igs-feed-stage[data-night][data-platform="confess"] .igs-feed-post:nth-child(3){background:#1d2934;}
+.igs-feed-stage[data-night][data-platform="confess"] .igs-feed-extra-text{background:#231d25;color:#ff8fb1;}
+.igs-feed-stage[data-night][data-platform="memo"]{--fp-bg:#1b1913;--fp-bar:#1b1913;--fp-head-line:#342e1f;--fp-app:#e6c25a;--fp-head-ink:#b99c47;}
+.igs-feed-stage[data-night][data-platform="memo"] .igs-feed-post{background:#26231c;color:#ebe7dc;border-bottom-color:#383224;}
+.igs-feed-stage[data-night][data-platform="memo"] .igs-feed-memo-text{color:#b6b0a2;}
+.igs-feed-stage[data-night][data-platform="chats"],.igs-feed-stage[data-night][data-platform="album"],.igs-feed-stage[data-night][data-platform="search"]{--fp-app:#e6e8ec;--fp-bar:#1a1c21;--fp-head-line:#2a2e36;--fp-head-ink:#aeb4be;}
 .igs-feed-stage[data-night][data-platform="starnet"]{--fp-bg:#0b1220;--fp-card:#111b2e;--fp-bar:#0d1626;--fp-ink:#cfe6ff;--fp-sub:#6f8bb0;--fp-name:#38bdf8;--fp-reply:#0b1424;--fp-status:#e8f4ff;--fp-line:#1f3a5f;}
 /* 熟人：头像换成角色头像，名字后一枚实色小胶囊 */
 .igs-feed-avatar-img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover;}
@@ -149347,12 +149417,13 @@ const FEED_STYLE_TEXT = `
 .igs-feed-lock-app{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#6b7078;}
 .igs-feed-lock-dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--fp-accent);}
 .igs-feed-lock-body{margin-top:3px;font-size:12.5px;line-height:1.4;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.igs-feed-lock-hint{position:relative;margin-top:auto;margin-bottom:14%;font-size:11.5px;letter-spacing:.04em;opacity:.7;}
 /* 购物：橙色顶栏 + 搜索框 + 双列商品卡 */
 .igs-feed-stage[data-platform="shop"]{--fp-bg:#f5f5f5;--fp-bar:#ff5000;--fp-status:#fff;--fp-head-ink:#fff;--fp-app:#fff;--fp-head-line:#ff5000;--fp-name:#8a8f98;--fp-reply:#fff6f0;}
 .igs-feed-stage[data-platform="shop"] .igs-feed-search{background:#ff5000;}
 .igs-feed-stage[data-platform="shop"] .igs-feed-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:8px;}
 .igs-feed-stage[data-platform="shop"] .igs-feed-list[data-n="1"]{grid-template-columns:minmax(0,72%);justify-content:center;}
-.igs-feed-stage[data-platform="shop"] .igs-feed-post{flex-direction:column;gap:4px;padding:0 0 8px;border-radius:8px;overflow:hidden;}
+.igs-feed-stage[data-platform="shop"] .igs-feed-post{flex-direction:column;gap:4px;padding:0 0 8px;border-radius:8px;overflow:hidden;cursor:pointer;}
 .igs-feed-shop-img{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;background:#ececec;color:#c4c6cb;}
 .igs-feed-shop-bag{width:38px;height:38px;}
 .igs-feed-shop-title{padding:0 8px;font-size:12px;font-weight:600;-webkit-line-clamp:2;}
@@ -149392,10 +149463,10 @@ const FEED_STYLE_TEXT = `
 .igs-feed-stage[data-platform="album"] .igs-feed-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:8px 2px;padding:0 0 calc(34px + var(--igs-phone-sink,0px));}
 .igs-feed-stage[data-platform="album"] .igs-feed-list[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));}
 .igs-feed-stage[data-platform="album"] .igs-feed-list[data-n="1"]{grid-template-columns:minmax(0,1fr);justify-content:stretch;}
-.igs-feed-stage[data-platform="album"] .igs-feed-post{flex-direction:column;gap:2px;padding:0;border-radius:0;background:none;pointer-events:none;}
+.igs-feed-stage[data-platform="album"] .igs-feed-post{flex-direction:column;gap:2px;padding:0;border-radius:0;background:none;cursor:pointer;}
 .igs-feed-photo{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;border-radius:0;background:#c8c9ce;color:#f2f2f7;}
 .igs-feed-photo-icon{width:34px;height:34px;}
-.igs-feed-photo-cap{padding:0 4px;font-size:11px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;}
+.igs-feed-photo-cap{padding:0 4px;font-size:11px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .igs-feed-photo-meta{padding:0 4px;font-size:9.5px;color:var(--fp-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .igs-feed-stage[data-night][data-platform="album"] .igs-feed-photo{background:#3a3d44;color:#8b919b;}
 .igs-feed-stage[data-platform="chats"]{--fp-bg:#ededed;--fp-bar:#ededed;--fp-card:#fff;--fp-head-line:#dcdcdc;--fp-app:#18191c;--fp-head-ink:#8a8f98;--fp-reply:#f0f0f0;--fp-name:#18191c;}
@@ -149439,6 +149510,45 @@ const FEED_STYLE_TEXT = `
 .igs-feed-bubble[data-side="self"]{align-self:flex-end;background:#95ec69;box-shadow:none;}
 .igs-feed-stage[data-night][data-platform="chats"] .igs-feed-bubble{background:#2c2f36;color:#e6e8ec;box-shadow:none;}
 .igs-feed-stage[data-night][data-platform="chats"] .igs-feed-bubble[data-side="self"]{background:#2f7d3b;}
+/* 空态提示、展开全文按钮与单帖详情页（小红书 / 淘宝 / 相册） */
+.igs-feed-stage .igs-feed-post[data-expanded="1"] .igs-feed-text,.igs-feed-stage .igs-feed-post[data-expanded="1"] .igs-feed-memo-text{display:block !important;-webkit-line-clamp:unset !important;max-height:none !important;overflow:visible !important;}
+.igs-feed-stage[data-skin="phone"] .igs-feed-text,.igs-feed-stage[data-skin="phone"] .igs-feed-memo-text{cursor:pointer;}
+.igs-feed-more-btn{align-self:flex-start;padding:2px 0;margin-top:2px;border:0;background:none;color:var(--fp-link,var(--fp-accent));font:inherit;font-size:12.5px;font-weight:600;line-height:1.4;cursor:pointer;pointer-events:auto;}
+.igs-feed-stage[data-platform="memo"] .igs-feed-more-btn{color:#9a7400;font-size:11.5px;}
+.igs-feed-stage[data-night][data-platform="memo"] .igs-feed-more-btn{color:#e6c25a;}
+.igs-feed-empty{position:absolute;left:16px;right:16px;top:46%;text-align:center;font-size:12.5px;color:var(--fp-sub);pointer-events:none;}
+.igs-feed-detailpage{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;background:var(--fp-card);color:var(--fp-ink);pointer-events:auto;}
+.igs-feed-detailpage[hidden]{display:none;}
+.igs-feed-detailpage[data-dark="1"]{background:#0e1014;color:#f2f3f5;}
+.igs-feed-detailpage[data-dark="1"] .igs-feed-detailbar{background:#0e1014;color:#f2f3f5;border-color:rgba(255,255,255,.1);}
+.igs-feed-detailbar{background:var(--fp-bar);color:var(--fp-head-ink,var(--fp-ink));border-color:var(--fp-head-line,var(--fp-line));}
+.igs-feed-detailpage[data-kind="news"] .igs-feed-detailbar{color:#fff;}
+.igs-feed-detail-news-title{font-size:16.5px;line-height:1.5;}
+.igs-feed-detail-news-meta{padding-bottom:8px;border-bottom:1px solid var(--fp-line);}
+.igs-feed-detail-news-pic{margin-top:2px;}
+.igs-feed-detailbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:10px 12px calc(34px + var(--igs-phone-sink,0px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;}
+.igs-feed-detailbody::-webkit-scrollbar{display:none;}
+.igs-feed-detail-hero{position:relative;display:flex;align-items:flex-end;min-height:170px;padding:12px;border-radius:10px;overflow:hidden;background:linear-gradient(145deg,#ff2442,#ff9aa8);}
+.igs-feed-detail-hero[data-img] .igs-feed-cover-title{visibility:hidden;}
+.igs-feed-detail-who{gap:8px;}
+.igs-feed-detail-heading{font-size:15.5px;font-weight:800;line-height:1.4;color:var(--fp-ink);}
+.igs-feed-detail-text{font-size:14px;line-height:1.65;overflow-wrap:anywhere;color:inherit;}
+.igs-feed-detail-meta{font-size:11.5px;color:var(--fp-sub);}
+.igs-feed-detailpage[data-dark="1"] .igs-feed-detail-meta{color:rgba(255,255,255,.62);}
+.igs-feed-detail-replies{display:flex !important;margin-top:4px;padding:8px 10px;gap:6px;}
+.igs-feed-detail-replies .igs-feed-reply{font-size:12.5px;}
+.igs-feed-detail-replies .igs-feed-rtext{display:block;-webkit-line-clamp:unset;overflow:visible;}
+.igs-feed-detail-empty{font-size:12px;color:var(--fp-sub);padding:6px 0;}
+.igs-feed-detail-shop-img{border-radius:10px;aspect-ratio:16/10;}
+.igs-feed-detail-shop-row{padding:0;}
+.igs-feed-detail-photo{flex:1;min-height:170px;display:flex;align-items:center;justify-content:center;border-radius:10px;overflow:hidden;background:#1a1d24;}
+.igs-feed-detail-img{display:block;width:100%;height:100%;max-height:260px;object-fit:contain;}
+.igs-feed-detail-ph{display:flex;flex-direction:column;align-items:center;gap:6px;color:rgba(255,255,255,.65);font-size:12px;}
+.igs-feed-detail-ph-ico{width:38px;height:38px;}
+.igs-feed-detail-caption{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.06);}
+.igs-feed-detail-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;}
+.igs-feed-detail-btn{padding:4px 12px;border:1px solid rgba(255,255,255,.22);border-radius:6px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:11.5px;cursor:pointer;}
+.igs-feed-detail-pager{font-size:11px;color:rgba(255,255,255,.7);}
 /* 偷看别人的手机：左上角小角标 + 四周暗角；锁屏多一步密码点阵 */
 .igs-feed-peek{position:absolute;z-index:6;top:1px;left:30px;display:flex;align-items:center;gap:3px;padding:0 6px 0 4px;height:11px;border-radius:0 0 5px 5px;background:#d6453d;color:#fff;font-size:8.5px;font-weight:700;line-height:11px;letter-spacing:.04em;pointer-events:none;}
 .igs-feed-peek-icon{display:inline-flex;width:9px;height:9px;}
@@ -149560,12 +149670,14 @@ const NOTIFY_CENTER_STYLE_TEXT = `
 .igs-nc-ico svg{display:block;width:100%;height:100%;}
 .igs-nc-dot{width:8px;height:8px;border-radius:50%;}
 .igs-nc-app{flex:1;font-weight:600;}
+.igs-nc-jump{margin-left:4px;padding:2px 8px;border:0;border-radius:999px;background:#343a46;color:#f4f1ec;font:inherit;font-size:11px;cursor:pointer;}
 .igs-nc-item{margin-top:7px;padding-top:7px;border-top:1px solid #343944;}
+.igs-nc-item.is-link{cursor:pointer;}
 .igs-nc-top{display:flex;justify-content:space-between;gap:8px;font-size:12px;}
 .igs-nc-from{font-weight:600;color:#f4f1ec;}
 .igs-nc-floor{margin-left:auto;color:#8f8c86;}
 .igs-nc-text{margin-top:2px;font-size:13px;line-height:1.45;word-break:break-word;}
-.igs-nc-more{margin-top:6px;font-size:11px;color:#8f8c86;}
+.igs-nc-more{display:inline-block;margin-top:6px;padding:3px 9px;border:0;border-radius:999px;background:#2f3440;color:#c9c6c0;font:inherit;font-size:11px;cursor:pointer;}
 @keyframes igs-nc-drop{from{transform:translateY(-100%);opacity:.4;}to{transform:translateY(0);opacity:1;}}
 @media (prefers-reduced-motion: reduce){.igs-nc-panel{animation:none;}}
 `.trim();
@@ -193193,7 +193305,7 @@ const { enterFocus, exitFocus, focusOn, holdFocusText, isNewAppearance, phoneIde
 const { normalizeFeedFxSettings } = require("src/visual/igs-ui/feed-settings.js");
 const { DOCK_GAP, DOCK_WIDTH, ENTRY_SELECTOR, placeEntryDock, setPhoneOn, syncEntryFold } = require("src/visual/igs-ui/entry-dock.js");
 const { FEED_VIEW_MAX } = require("src/scene/feed-platforms.js");
-const { isFeedEntryShown, stopFeedReview, syncFeedReview } = require("src/visual/igs-ui/feed-review.js");
+const { canOpenFeedReview, isFeedEntryShown, openFeedReview, stopFeedReview, syncFeedReview } = require("src/visual/igs-ui/feed-review.js");
 const { phoneStatusFor } = require("src/visual/igs-ui/phone-sense.js");
 const { collectNotices, isNotifyEntryShown, noticeStoreFor, normalizeNotifyCenterSettings, recordNotices, stopNotify, syncNotify } = require("src/visual/igs-ui/notify-center.js");
 const { LIVE_HOST_ATTR, setStageCovered } = require("src/visual/igs-ui/stage-pause.js");
@@ -193709,7 +193821,7 @@ function applyDanmakuToDom(root, snapshot, options = {}) {
     const stormPhone = syncStorm(host, storm, {
         doc: ctx.doc, schedule: state.schedule, clear: state.clear, now: state.now, rng: state.rng, reduced,
         worldview: (snapshot.readerSettings && snapshot.readerSettings._worldview) || 'modern',
-        look: ctx.look, coverUrl: phoneWallUrl(ctx.look, feedPicBlocked ? '' : coverUrl),
+        look: ctx.look, status: ctx.status, coverUrl: phoneWallUrl(ctx.look, feedPicBlocked ? '' : coverUrl),
         onDismiss: () => applyDanmakuToDom(root, snapshot, options),
     });
     if (feedPhone || stormPhone) {
@@ -193816,7 +193928,11 @@ function applyDanmakuToDom(root, snapshot, options = {}) {
     // 直播手机在场：观众入口收进手机顶栏；全屏或没有直播时留在前层。
     dockAudienceEntry(front, phone && phone.visible && plan.liveVisible && settings.live.layout !== 'full' ? phone.els.tools : null, phone ? phone.els.viewBtn : null);
     const reviewShown = isFeedEntryShown(front);
-    if (notices) syncNotify(front, { store: notices, size: settings.audience.entrySize }, { doc: ctx.doc });
+    if (notices) syncNotify(front, { store: notices, size: settings.audience.entrySize }, {
+        doc: ctx.doc,
+        canOpenApp: (app) => canOpenFeedReview(front, app),
+        onOpenApp: (app) => openFeedReview(front, app),
+    });
     else stopNotify(front);
     const notifyShown = isNotifyEntryShown(front);
     // 社区 / 风暴手机在场时通知入口让位（CSS 按这个标记隐藏），收起后恢复；通知照常记录。
@@ -196635,7 +196751,7 @@ const { grownCount } = require("src/visual/igs-ui/phone-sense.js");
 const { formatPopularity, phoneGeometry, setPhoneSink } = require("src/visual/igs-ui/danmaku-live.js");
 const { feedPlatformById, isOwnPhone, FEED_VIEW_MAX } = require("src/scene/feed-platforms.js");
 const { applyPeekWall, buildPeekOverlay, buildPeekPin, PEEK_DOT_STEP_MS, PEEK_LOCK_MS, peekLookOf } = require("src/visual/igs-ui/peek-phone.js");
-const { SUB_BUILDERS, avatarFor, buildPost, clearChildren, el, feedPicOf, feedWantsPic, fillLatePic, fillPostReplies, icon, nameOf, seedOf, setDmUser, setKnow } = require("src/visual/igs-ui/feed-phone-platforms.js");
+const { SUB_BUILDERS, avatarFor, buildPost, clearChildren, el, feedPicOf, feedWantsPic, fillLatePic, fillPostDetail, fillPostReplies, icon, nameOf, seedOf, setDmUser, setKnow } = require("src/visual/igs-ui/feed-phone-platforms.js");
 const { feedDmThread } = require("src/visual/igs-ui/feed-extras.js");
 // 手机社区舞台：phone 皮肤复用直播手机的外壳（掏出手机刷平台信息流），paper 皮肤画一张纸面 / 布告。
 // 各平台的页面结构（顶栏、卡片、互动区）在 feed-phone-platforms.js，样式在 feed-style.js；这里管舞台根、锁屏、聊天页、翻页与滚动。
@@ -196661,6 +196777,10 @@ const PHONE_MODELS = Object.freeze(['full', 'notch', 'fold', 'tablet']);
 const NO_AUTO_SCROLL = Object.freeze(['search']);
 // 顶栏标题取帖子附加里的平台。
 const TITLE_FROM_EXTRA = Object.freeze(['douban', 'hupu', 'tieba']);
+// 偷看时不会发锁屏推送的本地工具类 App。
+const NO_LOCK_NOTE_APPS = new Set(['search', 'memo', 'album']);
+// 点击卡片进入整页详情的平台。
+const DETAIL_PLATFORMS = new Set(['xhs', 'shop', 'album', 'news']);
 
 const feeds = new WeakMap();
 
@@ -196737,7 +196857,12 @@ function buildLock(doc, platform, first, ctx, peek) {
     lock.appendChild(clock);
     const pin = peek ? buildPeekPin(doc) : null;
     if (pin) lock.appendChild(pin.node);
-    lock.appendChild(note);
+    // 偷看搜索记录、备忘录、相册时不伪造锁屏推送通知，仅留密码点阵与解锁提示。
+    if (peek && NO_LOCK_NOTE_APPS.has(platform.id)) {
+        lock.appendChild(el(doc, 'div', 'igs-feed-lock-hint', '输入密码以解锁'));
+    } else {
+        lock.appendChild(note);
+    }
     return { lock, dots: pin ? pin.dots : [] };
 }
 
@@ -196755,7 +196880,8 @@ function findIn(node, name) {
 }
 // 整页对话（顶栏 返回 + 备注名，气泡左对方右自己，底部一条静态输入栏）。
 // 聊天列表点开时内容取自该行已生成的节点，不另存数据；其他平台的私信行点开走 show，只显示正文里写了的几句。
-function buildChatPage(doc, list) {
+// owner 非空表示偷看他人手机：右侧发信气泡显示手机主人头像/首字，而非「我」。
+function buildChatPage(doc, list, owner = '', getKnow = null) {
     const page = el(doc, 'div', 'igs-feed-chatpage');
     page.hidden = true;
     const bar = el(doc, 'div', 'igs-feed-chatbar');
@@ -196775,32 +196901,42 @@ function buildChatPage(doc, list) {
         title.textContent = head;
         clearChildren(body);
         if (stamp) body.appendChild(el(doc, 'div', 'igs-feed-chatstamp', stamp));
-        const add = (side, text) => {
-            const row = el(doc, 'div', 'igs-feed-msg');
-            row.setAttribute('data-side', side);
-            let av;
-            if (side === 'peer' && face && typeof face.cloneNode === 'function') av = face.cloneNode(true);
-            else if (side === 'peer') av = avatarFor(doc, 'chats', title.textContent);
-            else {
-                av = el(doc, 'div', 'igs-feed-avatar', '我');
-                av.style.setProperty('--fp-av', '#8aa4e0');
-            }
-            const bubble = el(doc, 'div', 'igs-feed-bubble', text);
-            bubble.setAttribute('data-side', side);
-            row.append(av, bubble);
-            body.appendChild(row);
-        };
-        for (const item of items) add(item.side, item.text);
+        const knowFn = typeof getKnow === 'function' ? getKnow() : null;
+        if (knowFn) setKnow(knowFn);
+        try {
+            const add = (side, text) => {
+                const row = el(doc, 'div', 'igs-feed-msg');
+                row.setAttribute('data-side', side);
+                let av;
+                if (side === 'peer' && face && typeof face.cloneNode === 'function') av = face.cloneNode(true);
+                else if (side === 'peer') av = avatarFor(doc, 'chats', title.textContent);
+                else if (owner) av = avatarFor(doc, 'chats', owner);
+                else {
+                    av = el(doc, 'div', 'igs-feed-avatar', '我');
+                    av.style.setProperty('--fp-av', '#8aa4e0');
+                }
+                const bubble = el(doc, 'div', 'igs-feed-bubble', text);
+                bubble.setAttribute('data-side', side);
+                row.append(av, bubble);
+                body.appendChild(row);
+            };
+            for (const item of items) add(item.side, item.text);
+        } finally {
+            if (knowFn) setKnow(null);
+        }
         page.hidden = false;
         body.scrollTop = 0;
     };
     const open = (node) => {
+        const row = findIn(node, 'igs-feed-chat-row');
+        const firstMsg = row && typeof row.getAttribute === 'function' ? row.getAttribute('data-first-msg') : null;
         const name = findIn(node, 'igs-feed-name');
         const last = findIn(node, 'igs-feed-chat-last');
         const time = findIn(node, 'igs-feed-chat-time');
         const box = findIn(node, 'igs-feed-bubbles');
         const items = [];
-        if (last && last.textContent) items.push({ side: 'peer', text: last.textContent });
+        const lead = firstMsg != null ? firstMsg : (last ? last.textContent : '');
+        if (lead) items.push({ side: 'peer', text: lead });
         for (const b of Array.from(box ? box.children : [])) items.push({ side: b.getAttribute('data-side') === 'self' ? 'self' : 'peer', text: b.textContent });
         show(name ? name.textContent : '', time && time.textContent ? time.textContent : '', findIn(node, 'igs-feed-avatar'), items);
     };
@@ -196813,7 +196949,34 @@ function buildChatPage(doc, list) {
     }
     return { page, show };
 }
-function buildRoot(doc, platform, ctx, model, first, peek) {
+
+// 整页单帖详情（小红书笔记详情、淘宝商品详情、相册照片详情）。
+function buildDetailPage(doc) {
+    const page = el(doc, 'div', 'igs-feed-detailpage');
+    page.hidden = true;
+    const bar = el(doc, 'div', 'igs-feed-chatbar igs-feed-detailbar');
+    const back = el(doc, 'button', 'igs-feed-chatback');
+    back.type = 'button';
+    back.setAttribute('aria-label', '返回');
+    back.appendChild(icon(doc, 'back'));
+    const title = el(doc, 'span', 'igs-feed-chattitle', '');
+    bar.append(back, title, icon(doc, 'more'));
+    const body = el(doc, 'div', 'igs-feed-detailbody');
+    page.append(bar, body);
+    for (const name of LIST_STOP_EVENTS) page.addEventListener(name, (event) => event.stopPropagation());
+    back.addEventListener('click', () => { page.hidden = true; });
+    const show = (platformId, post, pic, opts = {}) => {
+        const info = fillPostDetail(doc, platformId, post, pic, body, opts);
+        title.textContent = info.title || '';
+        page.setAttribute('data-kind', platformId);
+        if (info.dark) page.setAttribute('data-dark', '1');
+        else page.removeAttribute('data-dark');
+        page.hidden = false;
+        body.scrollTop = 0;
+    };
+    return { page, show };
+}
+function buildRoot(doc, platform, ctx, model, first, peek, hooks = {}) {
     const now = ctx.now || Date.now;
     const paper = platform.skin === 'paper';
     const root = el(doc, 'div', paper ? 'igs-feed-stage' : 'igs-live-stage igs-feed-stage');
@@ -196831,7 +196994,7 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
         head.appendChild(el(doc, 'span', 'igs-feed-seal', Array.from(platform.name)[0] || ''));
         card.append(head, list);
         root.appendChild(card);
-        return { root, list, phone: null, openDm: null, update() {} };
+        return { root, list, phone: null, openDm: null, openDetail: null, empty: null, update() {} };
     }
     root.setAttribute('data-layout', 'phone');
     applyPhoneLook(root, { ...(peek ? peek.look : ctx.look || {}), model });
@@ -196841,9 +197004,20 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
     const head = el(doc, 'div', 'igs-feed-head');
     const app = el(doc, 'span', 'igs-feed-app', platform.name);
     if (platform.id === 'weibo') {
-        // 微博顶栏：推荐 / 关注两个页签 + 右侧放大镜；平台名留在隐藏节点里。
+        // 微博顶栏：推荐 / 关注两个页签（可点击切换）+ 右侧放大镜；平台名留在隐藏节点里。
         const tabs = el(doc, 'div', 'igs-feed-wb-tabs');
-        tabs.append(el(doc, 'span', 'igs-feed-wb-tab is-on', '推荐'), el(doc, 'span', 'igs-feed-wb-tab', '关注'));
+        const tabAll = el(doc, 'button', 'igs-feed-wb-tab is-on', '推荐');
+        tabAll.type = 'button';
+        const tabFollow = el(doc, 'button', 'igs-feed-wb-tab', '关注');
+        tabFollow.type = 'button';
+        const pickTab = (following) => {
+            tabAll.className = following ? 'igs-feed-wb-tab' : 'igs-feed-wb-tab is-on';
+            tabFollow.className = following ? 'igs-feed-wb-tab is-on' : 'igs-feed-wb-tab';
+            if (typeof hooks.onFilter === 'function') hooks.onFilter({ following });
+        };
+        tabAll.addEventListener('click', (event) => { event.stopPropagation(); pickTab(false); });
+        tabFollow.addEventListener('click', (event) => { event.stopPropagation(); pickTab(true); });
+        tabs.append(tabAll, tabFollow);
         head.append(app, tabs, icon(doc, 'search'));
     } else {
         head.append(icon(doc, 'back'), app);
@@ -196862,19 +197036,31 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
     }
     screen.appendChild(head);
     const subBuild = SUB_BUILDERS[platform.id];
-    const sub = subBuild ? subBuild(doc) : null;
+    const sub = subBuild ? subBuild(doc, hooks.onFilter) : null;
     if (sub) screen.appendChild(sub.node);
-    screen.appendChild(list);
-    const chatPage = platform.id === 'chats' ? buildChatPage(doc, list) : null;
+    const empty = el(doc, 'div', 'igs-feed-empty', '');
+    empty.hidden = true;
+    screen.append(list, empty);
+    const ownerName = peek ? peek.owner : '';
+    const chatPage = platform.id === 'chats' ? buildChatPage(doc, list, ownerName, hooks.getKnow) : null;
     if (chatPage) screen.appendChild(chatPage.page);
     // 其他平台的私信行点开：第一次用到才建对话页，内容只取正文里写了的几句。
     let dmPage = null;
     const openDm = (thread) => {
         if (!dmPage) {
-            dmPage = buildChatPage(doc, null);
+            dmPage = buildChatPage(doc, null, ownerName, hooks.getKnow);
             screen.appendChild(dmPage.page);
         }
         dmPage.show(thread.peer, '', null, thread.items);
+    };
+    // 单帖详情页（小红书 / 淘宝 / 相册）：按需创建。
+    let detailPage = null;
+    const openDetail = (post, pic, opts) => {
+        if (!detailPage) {
+            detailPage = buildDetailPage(doc);
+            screen.appendChild(detailPage.page);
+        }
+        detailPage.show(platform.id, post, pic, opts);
     };
     let chatKey = '';
     const statusBar = buildPhoneStatus(doc, now, ctx.status || null);
@@ -196897,7 +197083,7 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
     root.appendChild(phone);
     const fromExtra = TITLE_FROM_EXTRA.includes(platform.id);
     return {
-        root, list, phone, close, openDm,
+        root, list, phone, close, openDm, openDetail, empty,
         update(posts, ctx) {
             if (ctx.status) {
                 setPhoneStatus(statusBar, ctx.status);
@@ -196909,13 +197095,14 @@ function buildRoot(doc, platform, ctx, model, first, peek) {
                 if (app.textContent !== name) app.textContent = name;
             }
             if (sub) sub.update(posts, ctx);
-            // 翻页换了会话就收起已打开的对话，免得停在上一页的聊天里。
-            if (chatPage || dmPage) {
+            // 翻页换了会话就收起已打开的对话或详情页，免得停在上一页的内容里。
+            if (chatPage || dmPage || detailPage) {
                 const key = posts.map(postKey).join('|');
                 if (key !== chatKey) {
                     chatKey = key;
                     if (chatPage) chatPage.page.hidden = true;
                     if (dmPage) dmPage.page.hidden = true;
+                    if (detailPage) detailPage.page.hidden = true;
                 }
             }
         },
@@ -196965,15 +197152,27 @@ function syncFeedPhone(host, feed, ctx) {
     const model = PHONE_MODELS.includes(look.model) ? look.model : 'full';
     if (!state) {
         const peek = owner ? { owner, look, avatar: typeof ctx.avatarOf === 'function' ? ctx.avatarOf(owner) || '' : '' } : null;
-        const els = buildRoot(doc, platform, ctx, model, (feed.posts || []).filter(Boolean)[0], peek);
-        state = { key, platform, owner, els, posts: new Map(), model, size: 'large', fit: null, max: -1, doc, pageKey: '', userScrolled: false, scrolledKey: '', scrollTo: '' };
+        let own = null;
+        const els = buildRoot(doc, platform, ctx, model, (feed.posts || []).filter(Boolean)[0], peek, {
+            getKnow: () => own && own.knowFn,
+            onFilter: (patch) => {
+                if (!own) return;
+                Object.assign(own.filter, patch);
+                applyFeedFilter(own);
+            },
+        });
+        state = {
+            key, platform, owner, els, posts: new Map(), ordered: [], model, size: 'large', fit: null, max: -1, doc,
+            pageKey: '', userScrolled: false, scrolledKey: '', scrollTo: '',
+            filter: { col: '', topic: '', following: false },
+        };
+        own = state;
         host.appendChild(els.root);
         feeds.set(host, state);
         // 手指 / 滚轮在列表上动过，本页不再自动滚（切页时在 syncFeedPhone 里复位）。
-        const own = state;
         if (els.phone) for (const name of USER_SCROLL_EVENTS) els.list.addEventListener(name, () => { own.userScrolled = true; }, { passive: true });
-        // 私信行（@玩家 / 写明私信）点开对话页；点击在列表上统一接，按帖子节点找回帖子数据。
-        if (els.openDm) els.list.addEventListener('click', (event) => openDmFrom(own, event.target));
+        // 列表点击统一处理：私信行 → 展开「全文」/长文 → 小红书/淘宝/相册单帖详情。
+        if (els.phone) els.list.addEventListener('click', (event) => handleListClick(own, event.target));
         // 收起：本平台区间的手机先退回回看入口，换平台（或换主人）再弹出；同一区间重绘不会重新弹出。
         if (els.close) {
             els.close.addEventListener('click', (event) => {
@@ -197016,11 +197215,14 @@ function syncFeedPhone(host, feed, ctx) {
                 const pic = picFor(platform, post, ctx, review);
                 // 要配图但此刻没有地址（场景背景还没到）：登记位置，之后第一次拿到地址再补。
                 rec = buildPost(doc, platform.id, post, pic, review, !review && platform.skin === 'phone' && !pic && feedWantsPic(platform.id, post));
+                rec.pic = pic;
                 state.posts.set(id, rec);
             } else if (rec.late && !review) {
-                fillLatePic(rec, picFor(platform, post, ctx, review));
+                const latePic = picFor(platform, post, ctx, review);
+                if (fillLatePic(rec, latePic)) rec.pic = latePic;
             }
             rec.post = post;
+            rec.friend = Boolean(state.knowFn && state.knowFn(post.author));
             // 首见楼层：键 = 平台 + 作者 + 内容，只存内存；回看时只读不写。
             const seenKey = `${platform.id}\n${postKey(post)}`;
             let first = floors.get(seenKey);
@@ -197041,8 +197243,10 @@ function syncFeedPhone(host, feed, ctx) {
             rec.node.remove();
             state.posts.delete(id);
         }
+        state.ordered = wanted.map((p) => state.posts.get(postKey(p))).filter(Boolean);
         state.els.list.setAttribute('data-n', String(wanted.length));
         state.els.update(wanted, ctx);
+        applyFeedFilter(state);
     } finally {
         setKnow(null);
         setDmUser(null);
@@ -197058,25 +197262,124 @@ function syncFeedPhone(host, feed, ctx) {
     }
     return state.dismissed ? null : state;
 }
+// 按当前顶栏筛选条件（新闻栏目 / 微博热搜 / 微博关注页签）控制帖子显隐与空态提示。
+function applyFeedFilter(state) {
+    if (!state.els.phone) return;
+    const { col, topic, following } = state.filter || {};
+    const id = state.platform.id;
+    let shown = 0;
+    for (const rec of state.ordered || []) {
+        let ok = true;
+        if (id === 'news' && col) ok = String(rec.post && rec.post.extra || '') === col;
+        if (id === 'weibo') {
+            if (following && !rec.friend) ok = false;
+            if (ok && topic) {
+                const extra = String(rec.post && rec.post.extra || '');
+                const text = String(rec.post && rec.post.text || '');
+                const clean = topic.replace(/^#|#$/g, '');
+                ok = extra.includes(clean) || text.includes(clean);
+            }
+        }
+        rec.node.hidden = !ok;
+        if (ok) shown += 1;
+    }
+    if (state.els.empty) {
+        const active = Boolean((id === 'news' && col) || (id === 'weibo' && (following || topic)));
+        state.els.empty.hidden = !active || shown > 0;
+        if (!state.els.empty.hidden) {
+            state.els.empty.textContent = following ? '暂无已关注角色的动态' : '暂无匹配内容';
+        }
+    }
+    syncAutoMore(state);
+}
+
+function findAncestor(node, stop, pred) {
+    let cur = node;
+    while (cur && cur !== stop) {
+        if (pred(cur)) return cur;
+        cur = cur.parentNode;
+    }
+    return null;
+}
+
+// 列表点击统一分发：「全文 / 展开全文 / 收起」按钮优先 → 私信行 → 小红书/淘宝/相册单帖详情 → 普通长文卡片展开/收起。
+function togglePostExpand(postNode, expBtn) {
+    const shortEl = findIn(postNode, 'igs-feed-wb-short');
+    const fullEl = findIn(postNode, 'igs-feed-wb-full');
+    const btn = expBtn || findIn(postNode, 'igs-feed-more-btn') || findIn(postNode, 'igs-feed-mm-full') || findIn(postNode, 'igs-feed-full');
+    const closedLabel = (btn && typeof btn.getAttribute === 'function' && btn.getAttribute('data-more-label')) || '全文';
+    if (shortEl && fullEl) {
+        const opening = fullEl.hidden;
+        shortEl.hidden = opening;
+        fullEl.hidden = !opening;
+        if (btn) btn.textContent = opening ? '收起' : closedLabel;
+        return;
+    }
+    const opening = postNode.getAttribute('data-expanded') !== '1';
+    if (opening) postNode.setAttribute('data-expanded', '1');
+    else postNode.removeAttribute('data-expanded');
+    if (btn) btn.textContent = opening ? '收起' : closedLabel;
+}
+
+function handleListClick(state, target) {
+    const list = state.els.list;
+    if (!target || !list) return;
+    const postNode = findAncestor(target, list, (n) => n.parentNode === list);
+    // 1. 「全文 / 展开全文 / 收起」按钮最高优先（避免帖子带 @你 / 私信时被私信行拦截）
+    const expBtn = findAncestor(target, list, (n) => typeof n.getAttribute === 'function' && n.getAttribute('data-expand') === '1');
+    if (expBtn && postNode) {
+        togglePostExpand(postNode, expBtn);
+        return;
+    }
+    // 2. 私信行
+    if (openDmFrom(state, target)) return;
+    if (!postNode) return;
+    // 3. 小红书 / 淘宝 / 相册：点击整张卡片进入单帖详情页
+    if (DETAIL_PLATFORMS.has(state.platform.id) && state.els.openDetail) {
+        const ordered = state.ordered || [];
+        const idx = ordered.findIndex((r) => r.node === postNode);
+        if (idx >= 0) {
+            const showAt = (at) => {
+                const wrapped = (at + ordered.length) % ordered.length;
+                const rec = ordered[wrapped];
+                if (!rec) return;
+                setKnow(state.knowFn);
+                try {
+                    state.els.openDetail(rec.post, rec.pic || '', { index: wrapped, total: ordered.length, onStep: (delta) => showAt(wrapped + delta) });
+                } finally {
+                    setKnow(null);
+                }
+            };
+            showAt(idx);
+        }
+        return;
+    }
+    // 4. 其他带行数截断的卡片（知乎 / 豆瓣 / 备忘录 / 书评等）：点正文原地展开 / 收起并同步按钮文案
+    if (state.platform.id !== 'chats' && state.platform.id !== 'search') {
+        const inText = findAncestor(target, postNode, (n) => hasClass(n, 'igs-feed-text') || hasClass(n, 'igs-feed-memo-text'));
+        if (inText) togglePostExpand(postNode, null);
+    }
+}
+
 // 点在私信行上：找到所在帖子，把正文里写了的几句交给对话页。头像此刻才取，沿用本次同步的熟人查询。
 function openDmFrom(state, target) {
+    if (!state.els.openDm) return false;
     const list = state.els.list;
-    let mark = target;
-    while (mark && mark !== list && !(typeof mark.getAttribute === 'function' && mark.getAttribute('data-dm') === '1')) mark = mark.parentNode;
-    if (!mark || mark === list) return;
-    let postNode = mark;
-    while (postNode && postNode.parentNode !== list) postNode = postNode.parentNode;
-    if (!postNode) return;
+    const mark = findAncestor(target, list, (n) => typeof n.getAttribute === 'function' && n.getAttribute('data-dm') === '1');
+    if (!mark) return false;
+    const postNode = findAncestor(mark, list, (n) => n.parentNode === list);
+    if (!postNode) return false;
     let post = null;
     for (const rec of state.posts.values()) if (rec.node === postNode) post = rec.post;
     const thread = post ? feedDmThread(post, state.userName) : null;
-    if (!thread) return;
+    if (!thread) return false;
     setKnow(state.knowFn);
     try {
         state.els.openDm(thread);
     } finally {
         setKnow(null);
     }
+    return true;
 }
 // 由调用方在每页唯一一次几何读取后传入；手机宽高沿用直播手机，纸面只限制最大高度（停在对话框上方）。
 function fitState(state, stage) {
@@ -197101,10 +197404,29 @@ function fitState(state, stage) {
     setPhoneSink(phone, geo.under);
     return fit;
 }
+
+// 仅当正文在实际屏幕宽度下真正被 CSS 行数截断（scrollHeight > clientHeight）时，才显示「展开全文」按钮；装得下时绝不显示。
+function syncAutoMore(state) {
+    if (!state || !state.els || !state.els.phone) return;
+    for (const rec of state.ordered || []) {
+        const postNode = rec && rec.node;
+        if (!postNode || postNode.hidden) continue;
+        const btn = findIn(postNode, 'igs-feed-more-btn') || findIn(postNode, 'igs-feed-mm-full');
+        if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-auto-more') !== '1') continue;
+        if (postNode.getAttribute('data-expanded') === '1') {
+            btn.hidden = false;
+            continue;
+        }
+        const textEl = findIn(postNode, 'igs-feed-text') || findIn(postNode, 'igs-feed-memo-text');
+        if (!textEl || !(textEl.clientHeight > 0)) continue;
+        btn.hidden = !(textEl.scrollHeight > textEl.clientHeight + 2);
+    }
+}
 function fitFeedPhone(host, stage) {
     const state = feeds.get(host);
     if (!state || !stage) return null;
     const fit = fitState(state, stage);
+    syncAutoMore(state);
     flushScroll(state);
     return fit;
 }
@@ -197215,7 +197537,7 @@ const PEEK_BUILDERS = {
         if (when && TIME_RE.test(when)) copy.appendChild(el(doc, 'span', 'igs-feed-term-time', when));
         return plain(doc, id, post, [icon(doc, 'clock', 'igs-feed-icon igs-feed-term-clock'), copy, icon(doc, 'close', 'igs-feed-icon igs-feed-term-x')]);
     },
-    // 备忘录 / 草稿箱：黄色便签；附加是标题，含「草稿」的标未发送。
+    // 备忘录 / 草稿箱：黄色便签；附加是标题，含「草稿」的标未发送；展开按钮默认隐藏，仅实际超出 2 行时由测量显示。
     memo(doc, id, post) {
         const extra = String(post.extra || '');
         const draft = extra.includes('草稿');
@@ -197225,7 +197547,13 @@ const PEEK_BUILDERS = {
             if (title) head.appendChild(el(doc, 'span', 'igs-feed-memo-title', title));
             if (draft) head.appendChild(el(doc, 'span', 'igs-feed-draft', '未发送'));
         }
-        const built = plain(doc, id, post, [head, el(doc, 'div', 'igs-feed-memo-text', post.text)]);
+        const more = el(doc, 'button', 'igs-feed-more-btn', '展开全文');
+        more.type = 'button';
+        more.hidden = true;
+        more.setAttribute('data-expand', '1');
+        more.setAttribute('data-auto-more', '1');
+        more.setAttribute('data-more-label', '展开全文');
+        const built = plain(doc, id, post, [head, el(doc, 'div', 'igs-feed-memo-text', post.text), more]);
         if (draft) built.node.setAttribute('data-draft', '1');
         return built;
     },
@@ -197248,7 +197576,14 @@ const PEEK_BUILDERS = {
         const unread = feedStableCount(kit.seedOf(post, 'unread'), 0, 9);
         if (!pinned && unread >= 1 && unread <= 3) face.appendChild(el(doc, 'i', 'igs-feed-unread', String(unread)));
         const copy = el(doc, 'div', 'igs-feed-chat-copy');
-        copy.append(el(doc, 'span', 'igs-feed-name', post.author), el(doc, 'span', 'igs-feed-chat-last', post.text));
+        const replyList = Array.isArray(post.replies) ? post.replies : [];
+        const tail = replyList.length ? replyList[replyList.length - 1] : null;
+        const tailAuthor = tail ? String(tail.author || '').trim() : '';
+        const preview = tail
+            ? (tailAuthor && tailAuthor !== String(post.author || '').trim() ? `${tailAuthor}：${tail.text}` : tail.text)
+            : post.text;
+        row.setAttribute('data-first-msg', post.text || '');
+        copy.append(el(doc, 'span', 'igs-feed-name', post.author), el(doc, 'span', 'igs-feed-chat-last', preview));
         const side = el(doc, 'div', 'igs-feed-chat-side');
         side.appendChild(el(doc, 'span', 'igs-feed-chat-time', time || `${kit.minutesAgo(post)}分钟前`));
         if (pinned) side.appendChild(icon(doc, 'pin', 'igs-feed-icon igs-feed-chat-pin'));
@@ -197449,6 +197784,20 @@ function textBlock(doc, post, className = 'igs-feed-text') {
     return markDm(node, post.author, post.text);
 }
 
+// 手机皮肤下使用 CSS 行数截断的平台：展开按钮默认隐藏，由 fitFeedPhone 实测真正发生行数溢出时才显示，不减少原版显示字数或行数。
+const AUTO_MORE_PLATFORMS = new Set(['douban', 'zhihu', 'review', 'confess', 'hupu', 'starnet', 'tieba']);
+
+function moreBtnFor(doc, platformId) {
+    if (!AUTO_MORE_PLATFORMS.has(platformId)) return null;
+    const btn = el(doc, 'button', 'igs-feed-more-btn', '展开全文');
+    btn.type = 'button';
+    btn.hidden = true;
+    btn.setAttribute('data-expand', '1');
+    btn.setAttribute('data-auto-more', '1');
+    btn.setAttribute('data-more-label', '展开全文');
+    return btn;
+}
+
 // 配图：全平台最多一张。post.pics 可以是地址数组（AI 写多张只取第一张）。
 function feedPicOf(post) {
     const list = Array.isArray(post && post.pics) ? post.pics : [];
@@ -197528,7 +197877,7 @@ const POST_BUILDERS = {
     news(doc, id, post, pic) {
         const node = el(doc, 'article', 'igs-feed-post');
         const col = el(doc, 'div', 'igs-feed-body');
-        col.appendChild(textBlock(doc, post));
+        put(col, textBlock(doc, post), moreBtnFor(doc, id, post));
         const parts = [post.author, post.extra].filter(Boolean);
         const by = el(doc, 'div', 'igs-feed-byline');
         const counters = [];
@@ -197559,7 +197908,7 @@ const POST_BUILDERS = {
         meta.append(agree, commentStat(doc, counters, post, String));
         const replies = el(doc, 'div', 'igs-feed-replies');
         node.append(who, textBlock(doc, post));
-        put(node, picBox(doc, pic));
+        put(node, moreBtnFor(doc, id, post), picBox(doc, pic));
         node.append(meta, replies);
         return { node, replies, counters };
     },
@@ -197576,7 +197925,7 @@ const POST_BUILDERS = {
         meta.append(statCounter(doc, counters, 'like', likeBase(post)), commentStat(doc, counters, post, String));
         const replies = el(doc, 'div', 'igs-feed-replies');
         node.append(who, textBlock(doc, post));
-        put(node, picBox(doc, pic));
+        put(node, moreBtnFor(doc, id, post), picBox(doc, pic));
         node.append(meta, replies);
         return { node, replies, counters };
     },
@@ -197610,7 +197959,7 @@ const POST_BUILDERS = {
         foot.append(el(doc, 'span', 'igs-feed-time', `${minutesAgo(post)}分钟前`), reply);
         const replies = el(doc, 'div', 'igs-feed-replies');
         body.append(head, textBlock(doc, post));
-        put(body, picBox(doc, pic));
+        put(body, moreBtnFor(doc, id, post), picBox(doc, pic));
         body.append(foot, replies);
         node.append(avatarFor(doc, id, post.author), body);
         return { node, replies, counters, floor, owner, fill: fillTieba };
@@ -197649,7 +197998,7 @@ const POST_BUILDERS = {
         const body = textBlock(doc, post);
         const replies = el(doc, 'div', 'igs-feed-replies');
         node.append(el(doc, 'div', 'igs-feed-title', titleOf(post.text)), by, body);
-        put(node, picBox(doc, pic));
+        put(node, moreBtnFor(doc, id, post), picBox(doc, pic));
         node.append(replies);
         return { node, replies, counters };
     },
@@ -197680,8 +198029,16 @@ function wbText(doc, post) {
         richText(doc, node, post.text);
         return markDm(node, post.author, post.text);
     }
-    richText(doc, node, `${chars.slice(0, WB_FULL_KEEP).join('')}…`);
-    node.appendChild(el(doc, 'span', 'igs-feed-hl igs-feed-full', '全文'));
+    const shortSpan = el(doc, 'span', 'igs-feed-wb-short');
+    richText(doc, shortSpan, `${chars.slice(0, WB_FULL_KEEP).join('')}…`);
+    const fullSpan = el(doc, 'span', 'igs-feed-wb-full');
+    richText(doc, fullSpan, post.text);
+    fullSpan.hidden = true;
+    const toggle = el(doc, 'span', 'igs-feed-hl igs-feed-full', '全文');
+    toggle.setAttribute('data-expand', '1');
+    toggle.setAttribute('data-more-label', '全文');
+    toggle.setAttribute('role', 'button');
+    node.append(shortSpan, fullSpan, toggle);
     return markDm(node, post.author, post.text);
 }
 
@@ -197771,7 +198128,13 @@ POST_BUILDERS.moments = (doc, id, post, pic) => {
     const who = el(doc, 'div', 'igs-feed-who');
     put(who, el(doc, 'span', 'igs-feed-name', post.author), friendTag(doc, id, post.author));
     body.append(who, textBlock(doc, post));
-    if (Array.from(String(post.text)).length > MM_FULL_AT) body.appendChild(el(doc, 'span', 'igs-feed-mm-full', '全文'));
+    const more = el(doc, 'span', 'igs-feed-mm-full', '全文');
+    more.hidden = Array.from(String(post.text)).length <= MM_FULL_AT;
+    more.setAttribute('data-expand', '1');
+    more.setAttribute('data-auto-more', '1');
+    more.setAttribute('data-more-label', '全文');
+    more.setAttribute('role', 'button');
+    body.appendChild(more);
     put(body, picBox(doc, pic));
     if (post.extra) body.appendChild(el(doc, 'div', 'igs-feed-mm-place', post.extra));
     const foot = el(doc, 'div', 'igs-feed-mm-foot');
@@ -197804,7 +198167,7 @@ function buildStandardPost(doc, id, post, pic) {
     const tag = id === 'confess' ? (post.text.match(CONFESS_TAG_RE) || [])[1] : '';
     if (tag) body.appendChild(el(doc, 'span', 'igs-feed-notetag', `#${tag}#`));
     body.appendChild(textBlock(doc, post));
-    put(body, picBox(doc, pic));
+    put(body, moreBtnFor(doc, id, post), picBox(doc, pic));
     // 附加：朋友圈是定位 + 时间，其余平台是标签；虎扑的板块已在顶栏。
     if (post.extra && id !== 'hupu') {
         const extra = el(doc, 'div', 'igs-feed-extra');
@@ -197861,6 +198224,105 @@ function fillPostReplies(doc, id, rec, post) {
     (rec.fill || fillReplies)(doc, id, post, rec.replies);
 }
 
+// 单帖详情页内容（小红书笔记详情、淘宝商品详情、相册照片详情）。
+function fillPostDetail(doc, platformId, post, pic, body, { index = 0, total = 1, onStep = null } = {}) {
+    clearChildren(body);
+    if (platformId === 'album') {
+        const stage = el(doc, 'div', 'igs-feed-detail-photo');
+        if (pic) {
+            const img = el(doc, 'img', 'igs-feed-detail-img');
+            img.src = pic;
+            img.alt = '';
+            stage.appendChild(img);
+        } else {
+            const ph = el(doc, 'div', 'igs-feed-detail-ph');
+            ph.append(icon(doc, 'star', 'igs-feed-icon igs-feed-detail-ph-ico'), el(doc, 'span', '', '暂无原图预览'));
+            // 使用相册占位样式
+            ph.firstChild.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="13" rx="2"/><circle cx="9" cy="10.2" r="1.5"/><path d="m5 17 4.6-4.4 3.2 3 2.4-2.2L19.5 17"/></svg>';
+            stage.appendChild(ph);
+        }
+        const desc = el(doc, 'div', 'igs-feed-detail-caption');
+        if (post.extra) desc.appendChild(el(doc, 'div', 'igs-feed-detail-meta', post.extra));
+        desc.appendChild(el(doc, 'div', 'igs-feed-detail-text', post.text));
+        if (total > 1 && typeof onStep === 'function') {
+            const nav = el(doc, 'div', 'igs-feed-detail-nav');
+            const prev = el(doc, 'button', 'igs-feed-detail-btn', '上一张');
+            prev.type = 'button';
+            prev.addEventListener('click', (e) => { e.stopPropagation(); onStep(-1); });
+            const next = el(doc, 'button', 'igs-feed-detail-btn', '下一张');
+            next.type = 'button';
+            next.addEventListener('click', (e) => { e.stopPropagation(); onStep(1); });
+            nav.append(prev, el(doc, 'span', 'igs-feed-detail-pager', `${index + 1} / ${total}`), next);
+            desc.appendChild(nav);
+        }
+        body.append(stage, desc);
+        return { title: total > 1 ? `照片详情 (${index + 1}/${total})` : '照片详情', dark: true };
+    }
+    if (platformId === 'xhs') {
+        const hero = el(doc, 'div', 'igs-feed-detail-hero');
+        hero.appendChild(el(doc, 'span', 'igs-feed-cover-title', post.extra || titleOf(post.text)));
+        if (pic) fillPic(doc, hero, pic);
+        const who = el(doc, 'div', 'igs-feed-who igs-feed-detail-who');
+        put(who, avatarFor(doc, platformId, post.author), el(doc, 'span', 'igs-feed-name', post.author), friendTag(doc, platformId, post.author));
+        const text = el(doc, 'div', 'igs-feed-detail-text');
+        richText(doc, text, post.text);
+        body.append(hero, who);
+        if (post.extra) body.appendChild(el(doc, 'div', 'igs-feed-detail-heading', post.extra));
+        body.appendChild(text);
+        const replies = el(doc, 'div', 'igs-feed-replies igs-feed-detail-replies');
+        if ((post.replies || []).length) {
+            fillReplies(doc, platformId, post, replies);
+            body.appendChild(replies);
+        } else {
+            body.appendChild(el(doc, 'div', 'igs-feed-detail-empty', '暂无评论'));
+        }
+        return { title: post.author || '小红书笔记', dark: false };
+    }
+    if (platformId === 'shop') {
+        const media = el(doc, 'div', 'igs-feed-shop-img igs-feed-detail-shop-img');
+        media.appendChild(icon(doc, 'bag', 'igs-feed-icon igs-feed-shop-bag'));
+        const { price, sales } = shopExtraOf(post.extra);
+        const row = el(doc, 'div', 'igs-feed-shop-row igs-feed-detail-shop-row');
+        if (price) row.appendChild(el(doc, 'span', 'igs-feed-price', price));
+        if (sales) row.appendChild(el(doc, 'span', 'igs-feed-sales', sales));
+        const title = el(doc, 'div', 'igs-feed-detail-text', post.text);
+        const store = el(doc, 'div', 'igs-feed-detail-meta', `店铺：${post.author}`);
+        body.append(media, row, title, store);
+        const replies = el(doc, 'div', 'igs-feed-replies igs-feed-detail-replies');
+        if ((post.replies || []).length) {
+            fillReplies(doc, platformId, post, replies);
+            body.appendChild(replies);
+        } else {
+            body.appendChild(el(doc, 'div', 'igs-feed-detail-empty', '暂无买家评价'));
+        }
+        return { title: post.author || '商品详情', dark: false };
+    }
+    if (platformId === 'news') {
+        const heading = el(doc, 'div', 'igs-feed-detail-heading igs-feed-detail-news-title');
+        richText(doc, heading, post.text);
+        const byParts = [post.author, post.extra, `${minutesAgo(post)}分钟前`].filter(Boolean);
+        const meta = el(doc, 'div', 'igs-feed-detail-meta igs-feed-detail-news-meta', byParts.join(' · '));
+        body.append(heading, meta);
+        if (pic) {
+            const media = el(doc, 'div', 'igs-feed-detail-news-pic');
+            const img = el(doc, 'img', 'igs-feed-pic');
+            img.src = pic;
+            img.alt = '';
+            media.appendChild(img);
+            body.appendChild(media);
+        }
+        const replies = el(doc, 'div', 'igs-feed-replies igs-feed-detail-replies');
+        if ((post.replies || []).length) {
+            fillReplies(doc, platformId, post, replies);
+            body.appendChild(replies);
+        } else {
+            body.appendChild(el(doc, 'div', 'igs-feed-detail-empty', '暂无网友热评'));
+        }
+        return { title: post.extra ? `${post.extra} · 新闻` : (post.author || '新闻详情'), dark: false };
+    }
+    return { title: post.author || '', dark: false };
+}
+
 // 搜索框一条（知乎、购物、搜索记录共用）：图标 + 空白胶囊。
 function searchBar(doc) {
     const node = el(doc, 'div', 'igs-feed-search');
@@ -197870,31 +198332,79 @@ function searchBar(doc) {
 
 // 顶栏下面的平台专属区（热搜条、栏目条、封面、作品条……）：返回 { node, update(posts, ctx) }。
 const SUB_BUILDERS = {
-    news(doc) {
+    news(doc, onFilter) {
         const node = el(doc, 'div', 'igs-feed-strip');
         let last = '';
+        let active = '';
+        let cols = [];
+        const paint = () => {
+            clearChildren(node);
+            const items = cols.length > 1 ? ['全部', ...cols] : cols;
+            items.forEach((label) => {
+                const val = label === '全部' ? '' : label;
+                const on = cols.length > 1 ? active === val : true;
+                const chip = el(doc, 'button', on ? 'igs-feed-chip is-on' : 'igs-feed-chip', label);
+                chip.type = 'button';
+                chip.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    if (cols.length <= 1) return;
+                    active = active === val ? '' : val;
+                    paint();
+                    if (typeof onFilter === 'function') onFilter({ col: active });
+                });
+                node.appendChild(chip);
+            });
+        };
         return {
             node,
             update(posts) {
-                const cols = Array.from(new Set(posts.map((p) => p.extra).filter(Boolean))).slice(0, 3);
-                const key = cols.join('|');
+                const nextCols = Array.from(new Set(posts.map((p) => p.extra).filter(Boolean))).slice(0, 4);
+                const key = nextCols.join('|');
                 if (key === last) return;
                 last = key;
-                clearChildren(node);
-                cols.forEach((c, i) => node.appendChild(el(doc, 'span', i === 0 ? 'igs-feed-chip is-on' : 'igs-feed-chip', c)));
+                cols = nextCols;
+                if (active && !cols.includes(active)) {
+                    active = '';
+                    if (typeof onFilter === 'function') onFilter({ col: '' });
+                }
+                paint();
                 node.hidden = cols.length === 0;
             },
         };
     },
-    weibo(doc) {
-        const node = el(doc, 'div', 'igs-feed-hotbar');
-        const text = el(doc, 'span', '', '');
-        node.append(icon(doc, 'flame'), el(doc, 'b', '', '热搜'), text);
+    weibo(doc, onFilter) {
+        const node = el(doc, 'button', 'igs-feed-hotbar');
+        node.type = 'button';
+        const text = el(doc, 'span', 'igs-feed-hotbar-text', '');
+        const tag = el(doc, 'span', 'igs-feed-hotbar-state', '筛选');
+        node.append(icon(doc, 'flame'), el(doc, 'b', '', '热搜'), text, tag);
+        let active = false;
+        let currentTopic = '';
+        const syncState = () => {
+            if (active) node.setAttribute('data-active', '1');
+            else node.removeAttribute('data-active');
+            tag.textContent = active ? '已筛选 ×' : '筛选';
+        };
+        node.addEventListener('click', (event) => {
+            event.stopPropagation();
+            if (!currentTopic) return;
+            active = !active;
+            syncState();
+            if (typeof onFilter === 'function') onFilter({ topic: active ? currentTopic : '' });
+        });
         return {
             node,
             update(posts) {
                 const topic = (posts.find((p) => p.extra) || {}).extra || '';
-                if (text.textContent !== topic) text.textContent = topic;
+                if (topic !== currentTopic) {
+                    currentTopic = topic;
+                    text.textContent = topic;
+                    if (active) {
+                        active = false;
+                        syncState();
+                        if (typeof onFilter === 'function') onFilter({ topic: '' });
+                    }
+                }
                 node.hidden = !topic;
             },
         };
@@ -197966,6 +198476,7 @@ __igsDefine(exports, "feedWantsPic", () => feedWantsPic);
 __igsDefine(exports, "buildPost", () => buildPost);
 __igsDefine(exports, "fillLatePic", () => fillLatePic);
 __igsDefine(exports, "fillPostReplies", () => fillPostReplies);
+__igsDefine(exports, "fillPostDetail", () => fillPostDetail);
 __igsDefine(exports, "POST_BUILDERS", () => POST_BUILDERS);
 __igsDefine(exports, "SUB_BUILDERS", () => SUB_BUILDERS);
 });
@@ -197998,12 +198509,12 @@ function isSelfAuthor(author, userName) {
     return selfNames(userName).has(text(author));
 }
 
-// 文字里 @ 到玩家：「@我」或 @ 后紧跟玩家名（后面连着别的字也算）。
+// 文字里 @ 到玩家：「@我」「@你」「@{{user}}」或 @ 后紧跟玩家名（后面连着别的字也算）。
 function mentionsUser(value, userName) {
     const name = text(userName);
     for (const m of String(value == null ? '' : value).matchAll(AT_RE)) {
         const at = m[1];
-        if (at === '我' || at === USER_MACRO) return true;
+        if (at === '我' || at === '你' || at === USER_MACRO) return true;
         if (name && at.startsWith(name)) return true;
     }
     return false;
@@ -198115,7 +198626,7 @@ __igsDefine(exports, "FEED_DM_MAX", () => FEED_DM_MAX);
 });
 __igsRegister("src/visual/igs-ui/storm-phone.js", function(module, exports, require) {
 const { applyPhoneLook } = require("src/visual/igs-ui/my-phone.js");
-const { LIVE_ICONS, buildPhoneStatus } = require("src/visual/igs-ui/danmaku-icons.js");
+const { LIVE_ICONS, buildPhoneStatus, setPhoneStatus } = require("src/visual/igs-ui/danmaku-icons.js");
 const { setPhoneSink } = require("src/visual/igs-ui/danmaku-live.js");
 const { isStagePaused } = require("src/visual/igs-ui/stage-pause.js");
 const { feedPlatformById, feedStableCount, FEED_WORLDVIEW_PLATFORMS } = require("src/scene/feed-platforms.js");
@@ -198245,9 +198756,10 @@ function buildRoot(doc, state, platform, model) {
         vignette = el(doc, 'div', 'igs-storm-vignette');
         phone.appendChild(vignette);
     }
-    phone.appendChild(buildPhoneStatus(doc, state.now, null));
+    const statusBar = buildPhoneStatus(doc, state.now, state.status || null);
+    phone.appendChild(statusBar);
     root.appendChild(phone);
-    return { root, phone, screen, notes, hearts, vignette, close, badgeNum, nums: { badge: badgeNum, repost: repost.value, comment: comment.value, fans: fans.value } };
+    return { root, phone, screen, notes, hearts, vignette, close, statusBar, badgeNum, nums: { badge: badgeNum, repost: repost.value, comment: comment.value, fans: fans.value } };
 }
 
 function paintNums(state) {
@@ -198425,7 +198937,7 @@ function syncStorm(host, storm, ctx) {
     if (!state) {
         const seed = `${platform.id}\n${topic}`;
         state = {
-            key, tone, topic, platform, doc, model, reduced, look,
+            key, tone, topic, platform, doc, model, reduced, look, status: ctx.status || null,
             schedule: ctx.schedule || ((fn, ms) => setTimeout(fn, ms)),
             clear: ctx.clear || ((t) => clearTimeout(t)),
             now: ctx.now || Date.now,
@@ -198466,6 +198978,10 @@ function syncStorm(host, storm, ctx) {
     state.size = look.size === 'fit' ? 'fit' : 'large';
     state.reduced = reduced;
     state.model = model;
+    if (ctx.status && state.els.statusBar) {
+        state.status = ctx.status;
+        setPhoneStatus(state.els.statusBar, ctx.status);
+    }
     applyPhoneLook(state.els.root, { ...look, model });
     if (state.platform.id !== platform.id) {
         state.platform = platform;
@@ -198688,7 +199204,7 @@ function decideClick({ focus, inPhone, motion, phoneControl, otherControl, editi
 }
 
 const PHONE_UI = '.igs-live-phone,.igs-live-ctl,.igs-live-switch,#igs-sprite-edit-bar';
-const CONTROL = 'button,input,textarea,select,a,[data-act],[data-view],[data-se]';
+const CONTROL = 'button,input,textarea,select,a,[data-act],[data-view],[data-se],[data-expand],[data-dm],.igs-feed-chat-row,.igs-feed-stage[data-platform="xhs"] .igs-feed-post,.igs-feed-stage[data-platform="shop"] .igs-feed-post,.igs-feed-stage[data-platform="album"] .igs-feed-post,.igs-feed-stage[data-platform="news"] .igs-feed-post';
 // 前层的入口坞与浮窗（随身系统、通知栏、回看）盖在手机之上：点在它们上面不算点手机，焦点也不动。
 const FRONT_PANEL = '.igs-entry-dock,.igs-or-win,.igs-nc,.igs-feed-review';
 
@@ -198908,9 +199424,9 @@ function showSeg(state, index) {
     }
 }
 
-function openOverlay(state) {
+function openOverlay(state, targetPlatform = '') {
     const segs = segmentsOf(state.info);
-    if (state.overlay || !segs.length) return;
+    if (state.overlay || !segs.length) return false;
     // 通知栏开着就先关掉，两个面板不同时盖在舞台上。
     claimPanel(state.front, state.closer);
     const { doc } = state;
@@ -198950,7 +199466,14 @@ function openOverlay(state) {
     const stage = typeof ctx.getStage === 'function' ? ctx.getStage() : null;
     overlay.style.setProperty('--igs-review-top', `${topOf(stage)}px`);
     state.front.appendChild(overlay);
-    showSeg(state, segs.length - 1);
+    let pick = segs.length - 1;
+    if (targetPlatform) {
+        for (let i = segs.length - 1; i >= 0; i -= 1) {
+            if (segs[i].platform === targetPlatform) { pick = i; break; }
+        }
+    }
+    showSeg(state, pick);
+    return true;
 }
 
 function buildEntry(state) {
@@ -199001,6 +199524,24 @@ function isFeedEntryShown(front) {
     const state = reviews.get(front);
     return Boolean(state && !state.els.entry.hidden);
 }
+
+// 供通知中心联动：判断指定平台是否可回看，或直接打开回看并切到该平台。
+function canOpenFeedReview(front, platformId = '') {
+    const state = front && reviews.get(front);
+    if (!state || state.els.entry.hidden) return false;
+    const segs = segmentsOf(state.info);
+    if (!segs.length) return false;
+    return !platformId || segs.some((s) => s.platform === platformId);
+}
+function openFeedReview(front, platformId = '') {
+    const state = front && reviews.get(front);
+    if (!state || state.els.entry.hidden) return false;
+    const segs = segmentsOf(state.info);
+    if (!segs.length) return false;
+    if (platformId && !segs.some((s) => s.platform === platformId)) return false;
+    if (state.overlay) closeOverlay(state);
+    return openOverlay(state, platformId);
+}
 function stopFeedReview(front) {
     const state = front && reviews.get(front);
     if (!state) return false;
@@ -199012,6 +199553,8 @@ function stopFeedReview(front) {
 
 __igsDefine(exports, "syncFeedReview", () => syncFeedReview);
 __igsDefine(exports, "isFeedEntryShown", () => isFeedEntryShown);
+__igsDefine(exports, "canOpenFeedReview", () => canOpenFeedReview);
+__igsDefine(exports, "openFeedReview", () => openFeedReview);
 __igsDefine(exports, "stopFeedReview", () => stopFeedReview);
 });
 __igsRegister("src/visual/igs-ui/feed-ping.js", function(module, exports, require) {

@@ -3,6 +3,20 @@ import { claimPanel, mountEntry, releasePanel, unmountEntry } from './entry-dock
 import { feedPlatformById } from '../../scene/feed-platforms.js';
 import { spamAllowed, spamBrandColor, spamKindOf } from '../../scene/spam-sms.js';
 
+const AT_RE = /@([^\s@:：,，]{1,16})/g;
+const USER_MACRO = '{{user}}';
+
+// 识别 @我 / @你 / @{{user}} / @玩家名；不从 feed-extras 导入，避免与 fx-settings 形成循环依赖。
+function mentionsUser(value, userName) {
+    const name = text(userName);
+    for (const m of String(value == null ? '' : value).matchAll(AT_RE)) {
+        const at = m[1];
+        if (at === '我' || at === '你' || at === USER_MACRO) return true;
+        if (name && at.startsWith(name)) return true;
+    }
+    return false;
+}
+
 // 手机通知中心：把阅读中出现过的手机消息（通知、未接来电、语音留言、风暴评论、@ 到你的帖子）攒起来，
 // HUD 下小手机区多一个铃铛入口，点开从顶部滑下一个只读的通知栏，按 App 分组。
 // 文字全部来自正文，前端只给来源 App 配图标与颜色；只存内存（按聊天），点遮罩关闭，点按不冒泡到阅读器。
@@ -45,11 +59,6 @@ export function appMeta(app) {
 
 function text(value) {
     return String(value == null ? '' : value).trim();
-}
-
-function mentionsUser(body, userName) {
-    const t = String(body || '');
-    return t.includes('@你') || (Boolean(userName) && t.includes(`@${userName}`));
 }
 
 // 纯函数：从本页快照里挑出该记的通知，不碰 DOM。
@@ -154,19 +163,28 @@ function swallow(node, fn) {
     }
 }
 
-export function groupNode(doc, group) {
+export function groupNode(doc, group, opts = {}) {
     const meta = appMeta(group.app);
+    const expanded = Boolean(opts.expanded);
+    const canJump = Boolean(opts.canOpenApp && opts.canOpenApp(group.app));
     const box = el(doc, 'div', 'igs-nc-group');
     box.setAttribute('data-app', group.app);
-    const head = el(doc, 'div', 'igs-nc-head');
+    const head = el(doc, 'div', canJump ? 'igs-nc-head is-link' : 'igs-nc-head');
     const ico = el(doc, 'span', 'igs-nc-ico');
     ico.innerHTML = ICONS[meta.icon] || '';
     const dot = el(doc, 'i', 'igs-nc-dot');
     dot.style.setProperty('background', meta.accent);
     head.append(ico, dot, el(doc, 'span', 'igs-nc-app', meta.name), el(doc, 'span', 'igs-nc-count', String(group.list.length)));
+    if (canJump) {
+        const jump = el(doc, 'button', 'igs-nc-jump', '去查看 ›');
+        jump.type = 'button';
+        swallow(jump, () => opts.onOpenApp && opts.onOpenApp(group.app));
+        head.appendChild(jump);
+    }
     box.appendChild(head);
-    for (const n of group.list.slice(0, GROUP_SHOW)) {
-        const row = el(doc, 'div', 'igs-nc-item');
+    const shown = expanded ? group.list : group.list.slice(0, GROUP_SHOW);
+    for (const n of shown) {
+        const row = el(doc, 'div', canJump ? 'igs-nc-item is-link' : 'igs-nc-item');
         row.setAttribute('data-kind', n.kind);
         const top = el(doc, 'div', 'igs-nc-top');
         if (n.spam) {
@@ -179,16 +197,36 @@ export function groupNode(doc, group) {
         if (n.spam) top.appendChild(el(doc, 'span', 'igs-nc-ad', '广告'));
         top.appendChild(el(doc, 'span', 'igs-nc-floor', `第 ${n.messageId} 楼`));
         row.append(top, el(doc, 'div', 'igs-nc-text', n.text || (n.kind === 'missed' ? '未接来电' : '')));
+        if (canJump) swallow(row, () => opts.onOpenApp && opts.onOpenApp(group.app));
         box.appendChild(row);
     }
-    if (group.list.length > GROUP_SHOW) box.appendChild(el(doc, 'div', 'igs-nc-more', `还有 ${group.list.length - GROUP_SHOW} 条`));
+    if (group.list.length > GROUP_SHOW) {
+        const label = expanded ? '收起' : `展开其余 ${group.list.length - GROUP_SHOW} 条`;
+        const more = el(doc, 'button', 'igs-nc-more', label);
+        more.type = 'button';
+        swallow(more, () => opts.onToggleGroup && opts.onToggleGroup(group.app));
+        box.appendChild(more);
+    }
     return box;
 }
 
 function renderList(view) {
     const { doc, list, store } = view;
+    if (!view.expanded) view.expanded = new Set();
     for (const child of Array.from(list.children)) child.remove();
-    for (const group of groupNotices(store.items)) list.appendChild(groupNode(doc, group));
+    const optsFor = (app) => ({
+        expanded: view.expanded.has(app),
+        canOpenApp: view.canOpenApp,
+        onOpenApp: (target) => {
+            if (typeof view.onOpenApp === 'function' && view.onOpenApp(target)) closePanel(view);
+        },
+        onToggleGroup: (target) => {
+            if (view.expanded.has(target)) view.expanded.delete(target);
+            else view.expanded.add(target);
+            renderList(view);
+        },
+    });
+    for (const group of groupNotices(store.items)) list.appendChild(groupNode(doc, group, optsFor(group.app)));
     view.rendered = store.version;
 }
 
@@ -277,6 +315,8 @@ export function syncNotify(front, info, ctx) {
         views.set(front, view);
     }
     view.store = store || view.store;
+    view.canOpenApp = typeof ctx.canOpenApp === 'function' ? ctx.canOpenApp : null;
+    view.onOpenApp = typeof ctx.onOpenApp === 'function' ? ctx.onOpenApp : null;
     const { entry } = view.els;
     if (entry.hidden !== !show) entry.hidden = !show;
     if (!show) {
