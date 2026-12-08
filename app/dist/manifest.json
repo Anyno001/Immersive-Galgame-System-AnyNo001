@@ -1,6 +1,6 @@
 {
   "name": "Immersive Galgame System",
-  "version": "0.41.86",
+  "version": "0.41.87",
   "entry": "igs.bundle.js",
   "style": "igs.bundle.css"
 }
