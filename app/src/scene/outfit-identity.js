@@ -23,7 +23,9 @@ export function outfitAdoptionEvidence(input = {}, result = {}) {
     const selected = promptTaskForSlot(input.promptTask, input.slotId);
     if (!selected.ok) return {};
     const keys = input.promptRecipe.bindings.filter(b => b.kind === 'named').map(b => b.characterKey);
-    return { outfitContext: structuredClone(input.characterContext.filter(c => keys.includes(c.characterKey))),
+    // 衣装采用核验仅比对角色键，不重复持久化整份 DNA 与衣柜清单，避免单张 CG/立绘元数据膨胀。
+    return { outfitContext: (input.characterContext || []).filter(c => keys.includes(c.characterKey))
+            .map(c => ({ characterKey: c.characterKey })),
         ...(selected.value !== undefined && { promptTask: structuredClone({ ...selected.value,
             characters: selected.value.characters.filter(c => input.promptRecipe.bindings.some(b => b.token === c.token)) }) }),
         ...(input.slotId !== undefined && { slotId: input.slotId }) };
