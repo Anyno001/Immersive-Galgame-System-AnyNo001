@@ -19,6 +19,15 @@ export function createOriginStore({ tables, kind = 'ledger' } = {}) {
             d.code === 'combat-row-segment-incomplete' && d.key === intent.record.id)
             && tables.matchesIncomplete?.(kind, intent.record) === true;
         if (broken.length && !recoverable) {
+            const onlyIncomplete = broken.every((d) => d.code === 'combat-row-segment-incomplete' && d.key);
+            if (onlyIncomplete && mergeOriginRecords(result[kind]).ok) {
+                return {
+                    ok: false,
+                    reason: 'origin-database-invalid',
+                    incompleteOrphaned: true,
+                    incompleteKeys: [...new Set(broken.map((d) => String(d.key)))],
+                };
+            }
             return { ok: false, reason: 'origin-database-invalid' };
         }
         const merged = mergeOriginRecords(result[kind]);
@@ -89,5 +98,10 @@ export function createOriginStore({ tables, kind = 'ledger' } = {}) {
         if (verified.ok && verified.revision === intent.revision) return verified;
         return { ok: false, reason: result?.reason || verified.reason || 'origin-database-write-unverified' };
     }
-    return { read, load, subscribe, layout, prepare: prepareOriginWrite, commit, isRecord: isOriginRecord };
+    async function pruneIncomplete(keys, { shouldStart = () => true } = {}) {
+        if (!shouldStart()) return { ok: false, reason: 'request-stale' };
+        if (typeof tables.pruneIncomplete !== 'function') return { ok: false, reason: 'origin-database-prune-unsupported' };
+        return tables.pruneIncomplete(kind, keys, { shouldStart });
+    }
+    return { read, load, subscribe, layout, prepare: prepareOriginWrite, commit, pruneIncomplete, isRecord: isOriginRecord };
 }
