@@ -11,7 +11,7 @@ const PROFILE_PATHS = Object.freeze({
         'bridge.autoIllustration.nai.effort',
         'bridge.autoIllustration.nai.cloudQueue.enabled', 'bridge.autoIllustration.nai.cloudQueue.endpoint',
         'bridge.autoIllustration.nai.cloudQueue.timeoutMs',
-        'bridge.autoIllustration.nai.model', 'bridge.imageApi.mode', 'bridge.imageApi.cgModel', 'bridge.imageApi.spriteModel',
+        'bridge.autoIllustration.nai.model', 'bridge.imageApi.mode', 'bridge.imageApi.cgModel', 'bridge.imageApi.nsfwCgModel', 'bridge.imageApi.spriteModel',
         'bridge.imageApi.backgroundModel', 'bridge.imageApi.itemModel', 'bridge.imageApi.waitCgModel',
     ],
     llm: ['bridge.autoIllustration.llm.endpoint', 'bridge.autoIllustration.llm.apiKey', 'bridge.autoIllustration.llm.model',
