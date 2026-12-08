@@ -71,6 +71,8 @@ const { captureOutfitScope, prepareCgOutfitCandidates } = require("src/scene/out
 const { loadStoryOutfitCandidates, saveStoryOutfitCandidates } = require("src/scene/outfit-review-store.js");
 const { withTavernGeneratedAssetFiles } = require("src/media/tavern-generated-assets.js");
 const { withTavernIllustrationFiles } = require("src/media/tavern-illustrations.js");
+const { createTavernImageFiles } = require("src/media/tavern-image-files.js");
+const { dataUrlBlob, isImagePath } = require("src/media/image-identity.js");
 const { readReferenceImageUrl } = require("src/media/reference-image-reader.js");
 const { localImageCacheFor } = require("src/media/tavern-image-cache.js");
 const { createPresetRegistry } = require("src/presets/preset-registry.js");
@@ -286,6 +288,7 @@ function bootstrapIGS(options = {}) {
         hostAdapter,
         imageGenerator: options.imageGenerator || ((request, opts) =>
             imageBackend.generateForReader(request, readerImageOptions(opts))),
+        readOriginalImage: (context) => resolveOriginalReaderImage(context),
         providers: options.imageProviders,
         fetch: options.fetch,
     });
@@ -498,6 +501,110 @@ function bootstrapIGS(options = {}) {
         cgIndexStore,
         getReaderSettings: () => (getUnifiedSettingsSnapshot() || {}).readerSettings || {},
     });
+    // 阅读器「保存图片」绕过 WebP 压缩预览缓存，直接读取磁盘文件或存储记录里的原件 Blob。
+    async function resolveOriginalReaderImage(context = {}) {
+        const url = String(context.url || context.currentUrl || '').trim();
+        if (!url) return null;
+        const blobFromRaw = async (raw) => {
+            const value = String(raw || '').trim();
+            if (!value) return null;
+            if (isImagePath(value)) {
+                return createTavernImageFiles(globalObject, 'igs-media').readBlob(value, { signal: context.signal });
+            }
+            if (/^data:image\//i.test(value)) {
+                return dataUrlBlob(value, {
+                    Blob: globalObject.Blob || globalThis.Blob,
+                    atob: globalObject.atob || globalThis.atob,
+                });
+            }
+            return null;
+        };
+        const readCgOriginal = async (slotKey) => {
+            if (!slotKey) return null;
+            if (typeof itemCg?.cgGallery?.readOriginalBlob === 'function') {
+                const got = await itemCg.cgGallery.readOriginalBlob({ kind: 'cg', key: slotKey }).catch(() => null);
+                if (got?.ok && got.blob) return { ok: true, blob: got.blob };
+            }
+            if (typeof illustrationStore?.getSlotRecord === 'function') {
+                const rec = await illustrationStore.getSlotRecord(slotKey).catch(() => null);
+                if (rec && rec.status === 'done' && rec.dataUrl) {
+                    const blob = await blobFromRaw(rec.dataUrl).catch(() => null);
+                    if (blob) return { ok: true, blob };
+                }
+            }
+            return null;
+        };
+        const readAssetOriginal = async (assetId) => {
+            if (!assetId) return null;
+            let rec = null;
+            if (typeof generatedAssetStore?.getImageRecord === 'function') {
+                rec = await generatedAssetStore.getImageRecord(assetId).catch(() => null);
+            } else if (typeof assetGenerationService?.readStoredImageRecord === 'function') {
+                rec = await assetGenerationService.readStoredImageRecord(assetId).catch(() => null);
+            } else if (typeof generatedAssetStore?.getImage === 'function') {
+                rec = await generatedAssetStore.getImage(assetId, { original: true }).catch(() => null);
+            }
+            const blob = rec?.dataUrl ? await blobFromRaw(rec.dataUrl).catch(() => null) : null;
+            return blob ? { ok: true, blob } : null;
+        };
+        const readPhotoOriginal = async (photoId) => {
+            if (!photoId || typeof itemCg?.cgGallery?.readOriginalBlob !== 'function') return null;
+            const got = await itemCg.cgGallery.readOriginalBlob({ kind: 'photo', photoId }).catch(() => null);
+            return got?.ok && got.blob ? { ok: true, blob: got.blob } : null;
+        };
+
+        const slotNum = Number(context.illustrationSlot);
+        if (Number.isInteger(slotNum) && slotNum >= 1 && (!context.illustrationUrl || url === context.illustrationUrl)) {
+            const msgId = Number(context.messageId ?? context.message?.id);
+            if (Number.isInteger(msgId) && msgId >= 0) {
+                const floorInfo = typeof illustrationMessageHost?.readFloor === 'function'
+                    ? illustrationMessageHost.readFloor(msgId) || {}
+                    : {};
+                const chatId = String(context.chatId || floorInfo.chatId || illustrationMessageHost?.getChatId?.() || '').trim();
+                const swipeId = context.swipeId != null ? Number(context.swipeId) : Number(floorInfo.swipeId || 0);
+                if (chatId && Number.isInteger(swipeId) && swipeId >= 0) {
+                    const got = await readCgOriginal(`${chatId}|${msgId}|${swipeId}|${slotNum}`);
+                    if (got) return got;
+                }
+            }
+        }
+
+        const sourceUrl = String(context.backgroundSourceUrl || '').trim();
+        if (sourceUrl && isGeneratedAssetUrl(sourceUrl) && (!context.backgroundImage || url === context.backgroundImage)) {
+            const got = await readAssetOriginal(generatedAssetIdOf(sourceUrl));
+            if (got) return got;
+        }
+        if (isGeneratedAssetUrl(url)) {
+            const got = await readAssetOriginal(generatedAssetIdOf(url));
+            if (got) return got;
+        }
+
+        const cache = media?.cache || mediaCache;
+        const keys = typeof cache?.sourceIds === 'function'
+            ? cache.sourceIds(url)
+            : (typeof cache?.sourceId === 'function' ? [cache.sourceId(url)].filter(Boolean) : []);
+        const ordered = [
+            ...keys.filter((key) => isImagePath(key)),
+            ...keys.filter((key) => !isImagePath(key)),
+        ];
+        for (const key of ordered) {
+            if (isImagePath(key)) {
+                const blob = await blobFromRaw(key).catch(() => null);
+                if (blob) return { ok: true, blob };
+            } else if (key.startsWith('cg:')) {
+                const got = await readCgOriginal(key.slice(3));
+                if (got) return got;
+            } else if (key.startsWith('asset:') || key.startsWith('thumb:asset:')) {
+                const got = await readAssetOriginal(key.replace(/^(?:thumb:)?asset:/, ''));
+                if (got) return got;
+            } else if (key.startsWith('photo|') || key.startsWith('photo:')) {
+                const got = await readPhotoOriginal(key.replace(/^photo[|:]/, ''));
+                if (got) return got;
+            }
+        }
+        return null;
+    }
+
     const state = {
         status: 'booting',
         config: mergeInitialConfig(options.config, legacyIgs),
@@ -8492,6 +8599,7 @@ function createLocalImageCache(globalObject = globalThis, options = {}) {
         // 内存条目转 dataUrl（缩略图、导出等需要 dataUrl 的调用方按需用）。
         async dataUrl(path) { const entry = memory.get(aliases.get(normalizeImagePath(path))); return entry ? blobDataUrl(entry.data, globalObject, { signal: readController?.signal }).catch(() => '') : ''; }, remember, forget, auxiliary, token: path => token(normalizeImagePath(path)),
         sourceId: url => { const identity = urlOwners.get(url); const matches = [...aliases].filter(([, id]) => id === identity).map(([key]) => key); return matches.find(key => key.startsWith('thumb:asset:')) || matches.find(key => key.startsWith('asset:')) || matches[0] || ''; },
+        sourceIds: url => { const identity = urlOwners.get(url); return identity ? [...aliases].filter(([, id]) => id === identity).map(([key]) => key) : []; },
         async drop(path) { if (destroyed) return; const key = normalizeImagePath(path); forget(key); channel?.postMessage({ type: 'drop', key }); await enqueue(async () => { if (!destroyed) { await store?.delete(key); (await metadata()).delete(key); } }); },
         async dropPrefix(prefix) {
             if (destroyed) return;
@@ -119970,12 +120078,23 @@ ${row.key}`;
             current,
             resolveBridgeConfigSnapshot({ mode: current.mode }),
         );
+        const content = current.snapshot && current.snapshot.content || {};
+        const identity = current.illustrationIdentity || null;
+        const targetUrl = String(content.illustrationUrl || context.currentUrl || '').trim();
         const saveImage = typeof options.saveImage === 'function'
             ? options.saveImage
             : async () => ({ ok: false, reason: 'missing-save-handler' });
         const result = await saveImage({
             ...context,
-            url: context.currentUrl,
+            url: targetUrl,
+            chatId: String(identity && identity.chatId || ''),
+            ...(identity && identity.swipeId != null ? { swipeId: Number(identity.swipeId) } : {}),
+            illustrationActive: Boolean(content.illustrationActive),
+            illustrationSlot: content.illustrationSlot ?? null,
+            illustrationUrl: String(content.illustrationUrl || ''),
+            backgroundImage: String(content.backgroundImage || ''),
+            backgroundSourceUrl: String(content.backgroundSourceUrl || ''),
+            backgroundMatch: content.backgroundMatch ? cloneData(content.backgroundMatch) : null,
         });
         writeToast(resolveReaderActionToast(result, {
             success: '已开始保存图片',
@@ -120523,6 +120642,7 @@ ${row.key}`;
         const eventCgUrl = eventCg ? String(resolveGenerated(eventCg.url) || '') : '';
         // 标记只定位 CG；没有可显示图片时保留正常舞台，读回后再切入 CG。
         const cgWaiting = Boolean(illustrationHit) && !illustrationUrl && !boundMarkerUrl;
+        let backgroundSourceUrl = '';
         if (illustrationUrl) {
             finalBackgroundImage = illustrationUrl;
             spriteImage = null;
@@ -120533,6 +120653,7 @@ ${row.key}`;
             backgroundMatch = { source: 'bound-slot' };
         } else if (eventCgUrl) {
             finalBackgroundImage = eventCgUrl;
+            backgroundSourceUrl = String(eventCg.url || '');
             spriteImage = null;
             backgroundMatch = { source: 'event-cg' };
         } else if (slotBoundUrl) {
@@ -120544,6 +120665,7 @@ ${row.key}`;
                 const bgHit = floorAssets.background(sceneStateForBg);
                 backgroundMatch = { source: bgHit.source, quality: bgHit.quality || '' };
                 finalBackgroundImage = resolveGenerated(bgHit.url);
+                backgroundSourceUrl = finalBackgroundImage ? String(bgHit.url || '') : '';
                 finalBackgroundTimed = Boolean(finalBackgroundImage) && bgHit.timed === true;
                 // 本楼写了新场景但图还没生成：先暂用上一楼场景的背景顶替，免得整屏空白；
                 // 本楼场景图一生成就按上面的正常路径覆盖，不需要额外撤销。
@@ -120553,6 +120675,7 @@ ${row.key}`;
                     const inheritedUrl = resolveGenerated(inheritedHit.url);
                     if (inheritedUrl) {
                         finalBackgroundImage = inheritedUrl;
+                        backgroundSourceUrl = String(inheritedHit.url || '');
                         finalBackgroundTimed = false;
                         backgroundMatch = { source: 'inherited', quality: inheritedHit.quality || '' };
                     }
@@ -120823,6 +120946,7 @@ ${row.key}`;
                 currentIndex: normalizedIndex,
                 progress: buildProgressText(normalizedIndex, segments.length, displayImageState),
                 backgroundImage: finalBackgroundImage,
+                backgroundSourceUrl,
                 backgroundTimed: finalBackgroundTimed,
                 sceneBackdrop,
                 spriteImage,
@@ -261889,7 +262013,7 @@ __igsDefine(exports, "createExtensionPanel", () => createExtensionPanel);
 __igsRegister("src/generated-images/reader-image-service.js", function(module, exports, require) {
 const { recoverOperation, createOperationCheckpoint, checkpointService, linkRecoverySignals } = require("src/storage/automatic-recovery.js");
 const { getSillyTavernContext } = require("src/host/tavern-helper-adapter.js");
-const { imageFingerprint } = require("src/media/image-identity.js");
+const { blobDataUrl, imageFingerprint } = require("src/media/image-identity.js");
 const { collectProviderImages, listBuiltinImageProviders } = require("src/generated-images/provider-runtime.js");
 const { createMessageImageCache } = require("src/media/message-image-cache.js");
 const { detectExternalImageAdapter, getGlobalDetectionRoots, collectDomRegenerateButtonCandidates } = require("src/generated-images/dom-image-candidates.js");
@@ -261901,6 +262025,7 @@ function createReaderImageService(options = {}) {
     const builtinProviders = normalizeProviders(options.providers || listBuiltinImageProviders());
     const imageGenerator = typeof options.imageGenerator === 'function' ? options.imageGenerator : null;
     const fetchFn = typeof options.fetch === 'function' ? options.fetch : null;
+    const readOriginalImage = typeof options.readOriginalImage === 'function' ? options.readOriginalImage : null;
 
     function cacheScope(context, message) {
         const host = getSillyTavernContext(globalObject);
@@ -262260,29 +262385,69 @@ function createReaderImageService(options = {}) {
         async save(context = {}) {
             const url = String(firstDefined(context.url, context.currentUrl, '') || '').trim();
             if (!url) return { ok: false, reason: 'no-image-to-save' };
-            if (!isDownloadableUrl(url)) {
+            const originalReader = typeof context.readOriginalImage === 'function'
+                ? context.readOriginalImage
+                : readOriginalImage;
+            let originalBlob = null;
+            if (typeof originalReader === 'function') {
+                try {
+                    const resolved = await originalReader({ ...context, url });
+                    if (resolved && resolved.ok && resolved.blob) originalBlob = resolved.blob;
+                    else if (resolved && typeof resolved.size === 'number' && typeof resolved.type === 'string') originalBlob = resolved;
+                } catch {
+                    originalBlob = null;
+                }
+            }
+            if (!originalBlob && !isDownloadableUrl(url)) {
                 return { ok: false, reason: 'unsupported-save-url', url };
             }
 
-            const filename = String(context.filename || buildFilename(
+            const mimeType = originalBlob ? String(originalBlob.type || '').trim() : '';
+            const filename = resolveDownloadFilename(
+                context.filename,
                 context.messageId,
                 firstDefined(context.imageIndex, context.currentIndex, 0),
                 url,
-            )).trim();
+                mimeType,
+            );
             const doc = getDocument(globalObject);
             const anchor = doc && typeof doc.createElement === 'function' ? doc.createElement('a') : null;
+            let downloadUrl = url;
+            let objectUrl = '';
+
+            if (originalBlob) {
+                const urlApi = globalObject.URL || globalThis.URL;
+                if (urlApi && typeof urlApi.createObjectURL === 'function') {
+                    objectUrl = urlApi.createObjectURL(originalBlob);
+                    downloadUrl = objectUrl;
+                } else {
+                    const dataUrl = await blobDataUrl(originalBlob, globalObject, { signal: context.signal }).catch(() => '');
+                    if (dataUrl) downloadUrl = dataUrl;
+                }
+            }
 
             if (anchor && doc.body && typeof doc.body.appendChild === 'function' && typeof anchor.click === 'function') {
-                anchor.href = url;
+                anchor.href = downloadUrl;
                 anchor.download = filename;
                 doc.body.appendChild(anchor);
                 anchor.click();
                 if (typeof anchor.remove === 'function') anchor.remove();
             }
 
+            if (objectUrl) {
+                const urlApi = globalObject.URL || globalThis.URL;
+                if (urlApi && typeof urlApi.revokeObjectURL === 'function') {
+                    const timer = (globalObject.setTimeout || setTimeout)(() => {
+                        try { urlApi.revokeObjectURL(objectUrl); } catch { /* ignore */ }
+                    }, 60000);
+                    timer?.unref?.();
+                }
+            }
+
             return {
                 ok: true,
-                url,
+                url: downloadUrl,
+                ...(originalBlob ? { original: true, mimeType } : {}),
                 filename,
                 downloaded: Boolean(anchor),
             };
@@ -262663,13 +262828,41 @@ function normalizePositiveInteger(value, fallback) {
     return Math.floor(numeric);
 }
 
-function buildFilename(messageId, currentIndex, url) {
-    const extension = resolveFileExtension(url);
+const MIME_EXTENSIONS = Object.freeze({
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/avif': 'avif',
+});
+
+function resolveDownloadFilename(explicitFilename, messageId, currentIndex, url, mimeType = '') {
+    const explicit = String(explicitFilename || '').trim();
+    const mimeExt = MIME_EXTENSIONS[String(mimeType || '').split(';')[0].trim().toLowerCase()] || '';
+    if (explicit) {
+        if (mimeExt && /\.webp$/i.test(explicit) && mimeExt !== 'webp') {
+            return explicit.replace(/\.webp$/i, `.${mimeExt}`);
+        }
+        return explicit;
+    }
+    return buildFilename(messageId, currentIndex, url, mimeType);
+}
+
+function buildFilename(messageId, currentIndex, url, mimeType = '') {
+    const extension = resolveFileExtension(url, mimeType);
     const safeMessageId = normalizeMessageId(messageId) ?? 'scene';
     return `igs-${safeMessageId}-${normalizeIndex(currentIndex) + 1}.${extension}`;
 }
 
-function resolveFileExtension(url) {
+function resolveFileExtension(url, mimeType = '') {
+    const mimeExt = MIME_EXTENSIONS[String(mimeType || '').split(';')[0].trim().toLowerCase()];
+    if (mimeExt) return mimeExt;
+    const dataMatch = String(url || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);/i);
+    if (dataMatch) {
+        const dataExt = MIME_EXTENSIONS[dataMatch[1].toLowerCase()];
+        if (dataExt) return dataExt;
+    }
     const match = String(url || '').match(/\.([a-zA-Z0-9]{2,5})(?:[?#]|$)/);
     return match ? match[1].toLowerCase() : 'png';
 }

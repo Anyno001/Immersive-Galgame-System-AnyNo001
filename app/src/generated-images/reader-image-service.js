@@ -1,6 +1,6 @@
 import { recoverOperation, createOperationCheckpoint, checkpointService, linkRecoverySignals } from '../storage/automatic-recovery.js';
 import { getSillyTavernContext } from '../host/tavern-helper-adapter.js';
-import { imageFingerprint } from '../media/image-identity.js';
+import { blobDataUrl, imageFingerprint } from '../media/image-identity.js';
 import { collectProviderImages, listBuiltinImageProviders } from './provider-runtime.js';
 import { createMessageImageCache } from '../media/message-image-cache.js';
 import {
@@ -20,6 +20,7 @@ export function createReaderImageService(options = {}) {
     const builtinProviders = normalizeProviders(options.providers || listBuiltinImageProviders());
     const imageGenerator = typeof options.imageGenerator === 'function' ? options.imageGenerator : null;
     const fetchFn = typeof options.fetch === 'function' ? options.fetch : null;
+    const readOriginalImage = typeof options.readOriginalImage === 'function' ? options.readOriginalImage : null;
 
     function cacheScope(context, message) {
         const host = getSillyTavernContext(globalObject);
@@ -379,29 +380,69 @@ export function createReaderImageService(options = {}) {
         async save(context = {}) {
             const url = String(firstDefined(context.url, context.currentUrl, '') || '').trim();
             if (!url) return { ok: false, reason: 'no-image-to-save' };
-            if (!isDownloadableUrl(url)) {
+            const originalReader = typeof context.readOriginalImage === 'function'
+                ? context.readOriginalImage
+                : readOriginalImage;
+            let originalBlob = null;
+            if (typeof originalReader === 'function') {
+                try {
+                    const resolved = await originalReader({ ...context, url });
+                    if (resolved && resolved.ok && resolved.blob) originalBlob = resolved.blob;
+                    else if (resolved && typeof resolved.size === 'number' && typeof resolved.type === 'string') originalBlob = resolved;
+                } catch {
+                    originalBlob = null;
+                }
+            }
+            if (!originalBlob && !isDownloadableUrl(url)) {
                 return { ok: false, reason: 'unsupported-save-url', url };
             }
 
-            const filename = String(context.filename || buildFilename(
+            const mimeType = originalBlob ? String(originalBlob.type || '').trim() : '';
+            const filename = resolveDownloadFilename(
+                context.filename,
                 context.messageId,
                 firstDefined(context.imageIndex, context.currentIndex, 0),
                 url,
-            )).trim();
+                mimeType,
+            );
             const doc = getDocument(globalObject);
             const anchor = doc && typeof doc.createElement === 'function' ? doc.createElement('a') : null;
+            let downloadUrl = url;
+            let objectUrl = '';
+
+            if (originalBlob) {
+                const urlApi = globalObject.URL || globalThis.URL;
+                if (urlApi && typeof urlApi.createObjectURL === 'function') {
+                    objectUrl = urlApi.createObjectURL(originalBlob);
+                    downloadUrl = objectUrl;
+                } else {
+                    const dataUrl = await blobDataUrl(originalBlob, globalObject, { signal: context.signal }).catch(() => '');
+                    if (dataUrl) downloadUrl = dataUrl;
+                }
+            }
 
             if (anchor && doc.body && typeof doc.body.appendChild === 'function' && typeof anchor.click === 'function') {
-                anchor.href = url;
+                anchor.href = downloadUrl;
                 anchor.download = filename;
                 doc.body.appendChild(anchor);
                 anchor.click();
                 if (typeof anchor.remove === 'function') anchor.remove();
             }
 
+            if (objectUrl) {
+                const urlApi = globalObject.URL || globalThis.URL;
+                if (urlApi && typeof urlApi.revokeObjectURL === 'function') {
+                    const timer = (globalObject.setTimeout || setTimeout)(() => {
+                        try { urlApi.revokeObjectURL(objectUrl); } catch { /* ignore */ }
+                    }, 60000);
+                    timer?.unref?.();
+                }
+            }
+
             return {
                 ok: true,
-                url,
+                url: downloadUrl,
+                ...(originalBlob ? { original: true, mimeType } : {}),
                 filename,
                 downloaded: Boolean(anchor),
             };
@@ -782,13 +823,41 @@ function normalizePositiveInteger(value, fallback) {
     return Math.floor(numeric);
 }
 
-function buildFilename(messageId, currentIndex, url) {
-    const extension = resolveFileExtension(url);
+const MIME_EXTENSIONS = Object.freeze({
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/avif': 'avif',
+});
+
+function resolveDownloadFilename(explicitFilename, messageId, currentIndex, url, mimeType = '') {
+    const explicit = String(explicitFilename || '').trim();
+    const mimeExt = MIME_EXTENSIONS[String(mimeType || '').split(';')[0].trim().toLowerCase()] || '';
+    if (explicit) {
+        if (mimeExt && /\.webp$/i.test(explicit) && mimeExt !== 'webp') {
+            return explicit.replace(/\.webp$/i, `.${mimeExt}`);
+        }
+        return explicit;
+    }
+    return buildFilename(messageId, currentIndex, url, mimeType);
+}
+
+function buildFilename(messageId, currentIndex, url, mimeType = '') {
+    const extension = resolveFileExtension(url, mimeType);
     const safeMessageId = normalizeMessageId(messageId) ?? 'scene';
     return `igs-${safeMessageId}-${normalizeIndex(currentIndex) + 1}.${extension}`;
 }
 
-function resolveFileExtension(url) {
+function resolveFileExtension(url, mimeType = '') {
+    const mimeExt = MIME_EXTENSIONS[String(mimeType || '').split(';')[0].trim().toLowerCase()];
+    if (mimeExt) return mimeExt;
+    const dataMatch = String(url || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);/i);
+    if (dataMatch) {
+        const dataExt = MIME_EXTENSIONS[dataMatch[1].toLowerCase()];
+        if (dataExt) return dataExt;
+    }
     const match = String(url || '').match(/\.([a-zA-Z0-9]{2,5})(?:[?#]|$)/);
     return match ? match[1].toLowerCase() : 'png';
 }
