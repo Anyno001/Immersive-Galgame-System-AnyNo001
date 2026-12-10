@@ -1609,6 +1609,14 @@ export function createIgsReaderHost(options = {}) {
         unmountNode(current.dom && current.dom.root);
         state.activeReader = null;
         wakeRecoveringOperations(options.global || globalThis);
+        if (closeOptions.keepFullscreen !== true && closeOptions.silent !== true && typeof options.onReaderClose === 'function') {
+            try {
+                options.onReaderClose({
+                    mode: current.mode,
+                    messageId: current.contentMessageId ?? null,
+                });
+            } catch {}
+        }
         return { ok: true };
     }
 
@@ -1663,7 +1671,7 @@ export function createIgsReaderHost(options = {}) {
         offImageJobLog();
         offLlmCallLog();
         teardownStatusHudSubscription();
-        closeReader();
+        closeReader({ silent: true });
         waitStage.dispose();
         sourceCache.invalidate();
         tableData.invalidate();
