@@ -942,6 +942,8 @@ const RISKY_ACTIONS = [
     ['image-prompt-capture-clear', () => '清空提示词捕获记录？'],
     ['purge-asset-cache', () => '清理素材缓存？浏览器里缓存的图片与设置页缩略图都会清空；酒馆上的原图仍在，下次查看时会重新读取。'],
     ['image-cache-clear', () => '清空浏览器里缓存的图片？酒馆上的原图还在，下次查看会重新下载。'],
+    ['upscale-cache-clear', () => '清理本地超分缓存？酒馆原图不受影响，下次查看 CG 或背景时会重新超分。'],
+    ['upscale-models-clear', () => '清理本机已下载/导入的 AI 超分模型文件？清理后再次使用对应 AI 模型需重新下载或导入。'],
     ['mood-review-clear', () => '清空待确认的情绪词？'],
     ['reset-virtual-regex', () => '正文格式化恢复默认？当前的查找与替换内容将被覆盖。'],
     ['reset-prompt-rule', () => '提示词规则恢复默认？当前修改过的内容将被覆盖。'],
@@ -3959,12 +3961,82 @@ export async function handleSettingsAction(action, ctx) {
         return rerenderSettings();
     }
 
+    if (normalizedAction === 'upscale-cache-clear') {
+        await options.media?.upscaler?.clearCache?.();
+        settingsState.asyncState.upscaleStatus = '已清理超分缓存，下次查看 CG 或背景时将重新超分。';
+        return rerenderSettings();
+    }
+
+    if (normalizedAction === 'upscale-models-clear') {
+        await options.media?.upscaler?.clearDownloadedModels?.();
+        settingsState.asyncState.upscaleStatus = '已清理本机已保存的 AI 超分模型。';
+        return rerenderSettings();
+    }
+
+    if (normalizedAction === 'upscale-import-model') {
+        const win = options.global || globalThis;
+        const doc = win.document;
+        if (!doc || typeof doc.createElement !== 'function') return { ok: false, reason: 'no-document' };
+        const picked = await new Promise((resolve) => {
+            const input = doc.createElement('input');
+            input.type = 'file';
+            input.accept = '.onnx,application/octet-stream';
+            let done = false;
+            let focusTimer = null;
+            const finish = (v) => {
+                if (done) return;
+                done = true;
+                if (focusTimer != null) (win.clearTimeout || clearTimeout)(focusTimer);
+                win.removeEventListener?.('focus', onWindowFocus);
+                resolve(v);
+            };
+            const onWindowFocus = () => {
+                if (focusTimer != null) (win.clearTimeout || clearTimeout)(focusTimer);
+                focusTimer = (win.setTimeout || setTimeout)(() => {
+                    if (!input.files || !input.files[0]) finish(null);
+                }, 500);
+                focusTimer?.unref?.();
+            };
+            input.oncancel = () => finish(null);
+            input.onchange = () => {
+                const file = input.files && input.files[0];
+                if (!file) { finish(null); return; }
+                if (typeof file.arrayBuffer === 'function') {
+                    void file.arrayBuffer().then((buf) => finish({ name: file.name, bytes: new Uint8Array(buf) }), () => finish(null));
+                    return;
+                }
+                const fr = new FileReader();
+                fr.onload = () => finish(fr.result ? { name: file.name, bytes: new Uint8Array(fr.result) } : null);
+                fr.onerror = () => finish(null);
+                fr.readAsArrayBuffer(file);
+            };
+            win.addEventListener?.('focus', onWindowFocus, { once: true });
+            input.click();
+        });
+        if (!picked) return { ok: true, cancelled: true };
+        try {
+            const res = await options.media?.upscaler?.importCustomModel?.(picked.bytes, picked.name);
+            if (!res?.ok) throw new Error('模型导入失败');
+            setPath(settingsState.draft, 'readerSettings.performance.upscale.model', 'custom-onnx');
+            setPath(settingsState.draft, 'readerSettings.performance.upscale.enabled', true);
+            settingsState.draftRevision = (settingsState.draftRevision || 0) + 1;
+            const persisted = persistSettingsDraft();
+            if (persisted && persisted.ok === false) return persisted;
+            settingsState.asyncState.upscaleStatus = `已导入自定义模型：${res.name}（${(res.bytes / 1024 / 1024).toFixed(1)} MB）${res.patched ? '，已自动兼容动态维度' : ''}`;
+            return rerenderSettings();
+        } catch (err) {
+            settingsState.asyncState.upscaleStatus = `导入失败：${err?.message || '无效的 ONNX 文件'}`;
+            return rerenderSettings();
+        }
+    }
+
     // 一个清理入口覆盖原图、派生缩略图、对象 URL 与在途加载。
     if (normalizedAction === 'image-cache-clear' || normalizedAction === 'purge-asset-cache') {
         const hostGlobal = options.global || globalThis;
         await (options.media ? options.media.clearCache() : localImageCacheFor(hostGlobal).clear());
         options.generatedAssets?.clearCache?.(); options.illustrations?.clearCache?.(); options.itemImages?.clearCache?.();
         resetCgView(settingsState.asyncState);
+        settingsState.asyncState.upscaleStatus = '';
         settingsState.asyncState.imageCacheStatus = options.media ? describeMediaUsage(await options.media.stats()) : '';
         settingsState.asyncState.imageCgStatus = normalizedAction === 'purge-asset-cache'
             ? '已清除素材缓存，图片与缩略图会在查看时重新读取。'

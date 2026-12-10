@@ -619,7 +619,14 @@ export function createAssetGenerationService(deps) {
             report('error', `素材「${item.need.name}」生成失败：${record.error}`);
         }
         await persistTempRecord(record);
-        emit({ chatId: floor.chatId, messageId: floor.messageId, swipeId: floor.swipeId, key, reason: 'generated' });
+        emit({
+            chatId: floor.chatId,
+            messageId: floor.messageId,
+            swipeId: floor.swipeId,
+            key,
+            reason: 'generated',
+            ...(record.imageId ? { imageId: record.imageId, assetType: record.type } : null),
+        });
         return record;
     }
 
@@ -663,7 +670,16 @@ export function createAssetGenerationService(deps) {
             }
         }
         await persistTempRecord(record);
-        if (record.status !== 'skipped') emit({ chatId: floor.chatId, messageId: floor.messageId, swipeId: floor.swipeId, key, reason: 'generated' });
+        if (record.status !== 'skipped') {
+            emit({
+                chatId: floor.chatId,
+                messageId: floor.messageId,
+                swipeId: floor.swipeId,
+                key,
+                reason: 'generated',
+                ...(record.imageId ? { imageId: record.imageId, assetType: 'background' } : null),
+            });
+        }
         return record;
     }
 
@@ -739,7 +755,14 @@ export function createAssetGenerationService(deps) {
                 report('error', `素材「${item.need.name}」生成失败：${record.error}`);
             }
             await persistTempRecord(record);
-            emit({ chatId: floor.chatId, messageId: floor.messageId, swipeId: floor.swipeId, key, reason: 'generated' });
+            emit({
+                chatId: floor.chatId,
+                messageId: floor.messageId,
+                swipeId: floor.swipeId,
+                key,
+                reason: 'generated',
+                ...(record.imageId ? { imageId: record.imageId, assetType: record.type } : null),
+            });
             records.push(record);
         }
         return records;
@@ -2653,6 +2676,7 @@ ${prompt.slice(k * 520, (k + 1) * 520)}`);
             if (prompt) { image.prompt = prompt; Object.assign(image, promptProvenance(prompt)); }
             await persistGeneratedImage(image);
             rememberImage(imageId, image.dataUrl);
+            emit({ imageId, assetType: 'background', reason: 'generated' });
             items.push({ time, weather, ok: true, imageId, scene, ...(isImageSeed(image.seed) && { seed: image.seed }) });
         }
         return { ok: items.some((item) => item.ok), items, stopped: Boolean(signal && signal.aborted), error: (items.find((item) => !item.ok) || {}).error || '' };

@@ -20,6 +20,7 @@ import { PLAY_MODES, PLAY_MODE_LABELS, PLAY_MODE_PAGES, PLAY_MODE_PATH, currentP
 import { renderWorldviewRow } from './worldview-fields.js';
 import { renderStickerBrowser } from '../../stickers/sticker-browser.js';
 import { renderQualityRow } from './render-quality-fields.js';
+import { renderUpscaleDashboardRow } from './upscale-settings-fields.js';
 import { isGeneratedAssetUrl, normalizeGeneratedLibrary } from '../../scene/asset-match.js';
 import { createOutfitResolver, isBuiltinNudeOutfit } from '../../scene/character-outfits.js';
 import { readVisibleDefaultOutfit, pickOutfitSprite } from '../../scene/character-appearance.js';
@@ -1149,6 +1150,8 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
                 nsfwSprite: readerValues.nsfwSpriteModeField,
                 nsfwVeil: readerValues.nsfwVeilLevelField,
                 nsfwCgPortrait: lazyPair(() => readerValues.nsfwCgPortraitToggle, () => readerValues.nsfwCgPortraitControls),
+                upscaleStats: options.media?.upscaler?.syncStats?.() || null,
+                upscaleStatus: asyncState.upscaleStatus || '',
             });
         };
 
@@ -1262,7 +1265,7 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             };
             const storage = (options.global || globalThis).localStorage;
             return renderDashboard({
-                presetBar: renderPerformancePresetBar(reader, { home: true, canUndo: Boolean(asyncState.perfPresetUndo), extraRows: playModeHtml() + openModeHtml() + renderWorldviewRow(worldviewAssets) + renderQualityRow(reader) }),
+                presetBar: renderPerformancePresetBar(reader, { home: true, canUndo: Boolean(asyncState.perfPresetUndo), extraRows: playModeHtml() + openModeHtml() + renderWorldviewRow(worldviewAssets) + renderQualityRow(reader) + renderUpscaleDashboardRow(reader) }),
                 rows: SETTINGS_CATEGORIES.filter(([id]) => id !== 'dash').map(([id, label]) => ({ id, label, status: status[id] || '' })),
                 recent: idx ? [] : loadSettingsRecent(storage),
             });

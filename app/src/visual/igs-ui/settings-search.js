@@ -67,6 +67,7 @@ const EXTRA_ENTRIES = Object.freeze([
     { id: 'cinema-bars', label: '电影黑边', group: 'stage', open: [], path: 'readerSettings.cinemaBars', aliases: ['黑边', '宽银幕', '上下黑条'] },
     { id: 'cg-hold', label: '日常CG停留', group: 'rhythm', open: [], path: 'readerSettings.cgHoldPages', aliases: ['cg', '插图', '停留', '几页'] },
     { id: 'render-quality', label: '画质 / 省电模式', aliases: ['卡', '卡顿', '发热', '耗电', '低画质', '省电', '掉帧'], page: 'dash' },
+    { id: 'image-upscale', label: '画面超分（AI / 2×）', group: 'stage', open: ['perf-upscale'], path: 'readerSettings.performance.upscale.enabled', aliases: ['超分', '超分辨率', '高清', '清晰', '模糊', '放大', '2x', '4x', 'CG超分', '背景超分', 'ArtCNN', 'Real-CUGAN', 'RealESRGAN', 'ONNX', 'WebGPU', 'waifu2x', '画质', '性能'] },
     { id: 'image-count', label: '检测图像数量', aliases: ['图片数量', '图不对', '少图', '多图'], page: 'parse', open: ['source-filter'], path: 'readerSettings.imageCountOverride' },
     { id: 'body-format', label: '正文格式化', aliases: ['正则', '格式', '分页不对', '乱码'], page: 'parse', open: ['body-format'], path: 'bridge.virtualRegex.enabled' },
     { id: 'stickers', label: '表情包', aliases: ['表情', '贴纸', 'sticker', '停用表情', '呆猫八条', '发表情'], page: 'stickers' },

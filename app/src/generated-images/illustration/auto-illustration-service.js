@@ -351,10 +351,16 @@ export function createAutoIllustrationService(deps) {
         return { ...old, ...request, status: hasSlotImage(old) ? 'done' : 'failed', generationStatus: 'failed', error: result?.error || fallback, updatedAt: hasSlotImage(old) ? old.updatedAt : now() };
     }
 
-    function emit(floor, slot) {
+    function emit(floor, slot, extra) {
         if (stopped) return;
         if (events && typeof events.emit === 'function') {
-            events.emit(ILLUSTRATION_UPDATED_EVENT, { chatId: floor.chatId, messageId: floor.messageId, swipeId: floor.swipeId, slot });
+            events.emit(ILLUSTRATION_UPDATED_EVENT, {
+                chatId: floor.chatId,
+                messageId: floor.messageId,
+                swipeId: floor.swipeId,
+                slot,
+                ...(extra || null),
+            });
         }
     }
 
@@ -617,7 +623,7 @@ export function createAutoIllustrationService(deps) {
         onAccepted(target, record) {
             const key = `${target.key}|${target.slot}`;
             remember(key, { status: record.status, dataUrl: record.dataUrl || '' });
-            emit(target.floor, target.slot);
+            emit(target.floor, target.slot, hasSlotImage(record) ? { generated: true } : null);
         },
     });
 
@@ -707,7 +713,7 @@ export function createAutoIllustrationService(deps) {
             }
         }
         remember(`${key}|${request.slot}`, { status: saved.record.status, dataUrl: saved.record.dataUrl || '' });
-        emit(floor, request.slot);
+        emit(floor, request.slot, result?.ok && hasSlotImage(saved.record) ? { generated: true } : null);
         return saved;
     }
 

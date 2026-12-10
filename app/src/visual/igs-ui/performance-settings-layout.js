@@ -10,6 +10,8 @@ import { renderFeedFields } from './feed-settings-fields.js';
 import { PERFORMANCE_FEATURES, PERFORMANCE_PRESETS, detectPerformancePreset, isPerformanceFeatureOn } from './performance-presets.js';
 import { PROFILE_PATH, hasPerformanceProfile, profileDiff } from './performance-profile.js';
 import { renderQualityRow } from './render-quality-fields.js';
+import { renderUpscaleDashboardRow, renderUpscaleRow } from './upscale-settings-fields.js';
+import { normalizeUpscaleSettings } from '../../media/upscale/upscale-settings.js';
 import { FX_SETTINGS_NORMALIZERS } from './fx-settings.js';
 
 // 六张卡：组内用小标题分段，不再一类一张卡。节奏单独渲染为最后一张。
@@ -67,6 +69,7 @@ function extraSwitches(reader, extras) {
             extras.dialogueSentencePaging ? ['台词和心里话也按句分页', extras.dialogueSentencePagingOn === true] : null,
         ],
         stage: [
+            ['画面超分（AI / 2×）', normalizeUpscaleSettings(reader.performance && reader.performance.upscale).enabled === true],
             ['多角色同屏', on('stageCast')],
             extras.narrationFilter ? ['旁白时压暗立绘', hud.dimSpriteOnNarration !== false] : null,
         ],
@@ -135,6 +138,7 @@ function buildPerformanceBodies(src, extras, isOpen) {
         bodies: {
             get text() { return [host('playback-speed', extras.playbackSpeed), host('typewriter', extras.typewriter, '逐字显示'), stage.waitStage, stage.clickWaitMark, stage.textFx, stage.bilingual, host('sentence-paging', extras.sentencePaging), host('dialogue-sentence-paging', extras.dialogueSentencePaging)]; },
             get stage() { return [
+                section('画质与超分', [renderUpscaleRow(src, more, extras.upscaleStats, extras.upscaleStatus)]),
                 section('镜头与环境', [stage.transition, stage.cgEntrance, stage.tint, stage.camera, host('weather', extras.weatherFx, '雨雪雾粒子'), fx.crowd, host('stage-shake', extras.stageShake, '冲击时晃屏'), renderPackFields(src, more, { ids: ['camera'] }), renderPackFields(src, more, { ids: ['places'] }), host('cinema-bars', extras.cinemaBars, '只盖背景，CG 时收起'), fx.comic, renderPanelSkinField(src, more)]),
                 section('立绘', [stage.motion, stage.actions, stage.turn, stage.cast, renderPackFields(src, more, { ids: ['transform'] }), fx.innerDemon, host('narration-filter', extras.narrationFilter)]),
             ]; },
@@ -164,7 +168,7 @@ export function renderPerformanceSettings(reader, extras = {}, isOpen = () => fa
     const groups = PERFORMANCE_GROUPS.map(([id, title]) => groupCard(id, title, groupSummary(src, id, current === 'off', extra[id]), bodies[id].filter(Boolean).join(''), isOpen(`perf-group-${id}`)));
     const rhythm = groupCard('rhythm', '节奏', '<span class="igs-perf-brief">风格 · CG 停留时长</span>',
         bodies.rhythm.join(''), isOpen('perf-group-rhythm'));
-    return renderPerformancePresetBar(src, { canUndo: extras.canUndo === true, extraRows: (extras.worldview || '') + renderQualityRow(src) }) + groups.join('') + rhythm;
+    return renderPerformancePresetBar(src, { canUndo: extras.canUndo === true, extraRows: (extras.worldview || '') + renderQualityRow(src) + renderUpscaleDashboardRow(src) }) + groups.join('') + rhythm;
 }
 
 // 演出 / 声音的单页：顶部只放档位按钮那一行，下面是该组的细项（组内不再套折叠卡，小标题分段保留）。
