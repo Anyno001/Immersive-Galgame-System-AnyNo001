@@ -891,6 +891,7 @@ export function bootstrapIGS(options = {}) {
         : null;
     app.igsUi = options.igsUi || createIgsReaderHost({
         global: globalObject,
+        onReaderClose: typeof options.onReaderClose === 'function' ? options.onReaderClose : null,
         // statsRuntime 在阅读器之后创建，这里按需读取。
         statsLookup: () => (app.statsRuntime && typeof app.statsRuntime.metricsLookup === 'function' ? app.statsRuntime.metricsLookup() : null),
         statsCocSkill: (skill) => (app.statsRuntime && typeof app.statsRuntime.cocSkillOf === 'function' ? app.statsRuntime.cocSkillOf(skill) : null),
@@ -1681,6 +1682,9 @@ export function bootstrapIGS(options = {}) {
         startupTimer?.unref?.();
     }
     events.emit('igs:ready', publicApi);
+    if (typeof options.onReady === 'function') {
+        try { options.onReady(publicApi); } catch {}
+    }
 
     return publicApi;
 
