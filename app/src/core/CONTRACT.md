@@ -81,3 +81,5 @@ v0.36.43：保持 `IGS.destroy()` / `destroyIGS()` 的同步结果契约，调�
 - v0.39.76：人物特性 `drawTrait({ signal, onPlan })` 先由宿主适配器保存并读取当前聊天独立种子，再按种子、角色 ID、已抽次数规划；保存失败不请求模型、不扣费。`onPlan({ rarity })` 只给揭晓展示规划结果。取消、切聊天、服务重置与宿主账本替换后拒收迟到结果。
 
 - v0.39.84：`drawTrait` 对当前聊天及生命周期防重入，在途重复调用直接返回 `combat-trait-busy`；成功生成后将规划时的次数作为 `expectedDraws` 传入账本写前预检，次数过期则不入账、不扣费；该参数不进入历史载荷。换聊天或服务重置后不复用旧任务。
+
+- 近景地图实时测绘运行时（`scene-map-runtime.js`）：`bootstrapIGS` 创建 `createSceneMapRuntime` 并注入阅读器地图面板。订阅 `messageHost.onImageFloorReady` 后，按剔除 `[igs-img]`、`<tucao>`、`<UpdateVariable>`、`<options>`、`<act>` 后的纯净正文与在场签名按 `(chatId, messageId, swipeId)` 去重；默认 `mode='off'` 后台零模型调用，`mode='on-demand'` 待打开无存图近景页时按需勘绘，`mode='auto'` 等待 `shujuku.waitForTableFillIdle` 后静默增量/全量测绘。所有 `SceneMap` 平面快照独立存储在本地 `igs:scene-maps:v2:<chatId>`，默认 `autoAddPlace=false` 不主动改写用户数据库表，且绝不向用户表格写入 `场景布局` JSON（防止世界书上下文膨胀）；随 `CHAT_CHANGED` / `MESSAGE_DELETED` / `shutdown` 同步清理与中止在途请求。

@@ -56,6 +56,7 @@ import { normalizeImageCacheCount } from '../../media/tavern-image-cache.js';
 import { CREATURE_DISPLAY_RANGE, normalizeCreatureDisplaySettings } from '../../scene/creature-profile.js';
 import { normalizeStatsSettings } from '../../scene/stats/stat-settings.js';
 import { ORIGIN_CREDIT, ORIGIN_DEFAULT_NAME, ORIGIN_MODS, ORIGIN_MOD_LABELS, ORIGIN_PERSONALITIES, ORIGIN_REPO_URL, ORIGIN_ECON_STYLES, normalizeOriginSettings, originEconStyle } from './origin-settings.js';
+import { SCENE_MAP_CREDIT, SCENE_MAP_MODE_CHOICES, SCENE_MAP_ROUTE_CHOICES, SCENE_MAP_VIEW_CHOICES, normalizeSceneMapSettings } from '../../scene/scene-map-settings.js';
 import { originChatStatus } from './origin-attach.js';
 import { rulesetOptions } from '../../scene/stats/rulesets/index.js';
 import { COMBAT_DIFFICULTY_KEYS, COMBAT_RULES } from '../../combat/rules.js';
@@ -458,7 +459,15 @@ export function createSettingsRenderer({ normalizeUnifiedSettings, options, rere
             const llmReady = describeLlmReady(auto.llm);
             const autoTextarea = (path, value, placeholder) => `<textarea data-path="${esc(path)}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>`;
             const logSettings = normalizeImageJobLogSettings(bridge.imageJobLog);
+            const sceneMapSettings = normalizeSceneMapSettings(bridge.sceneMap);
             const imageFields = {
+                sceneMapCredit: esc(SCENE_MAP_CREDIT),
+                sceneMapDefaultViewField: field('bridge.sceneMap.defaultView', '点击「地图」默认进入', selectInput('bridge.sceneMap.defaultView', sceneMapSettings.defaultView, SCENE_MAP_VIEW_CHOICES)),
+                sceneMapModeField: field('bridge.sceneMap.mode', '绘制时机', selectInput('bridge.sceneMap.mode', sceneMapSettings.mode, SCENE_MAP_MODE_CHOICES)),
+                sceneMapRouteField: field('bridge.sceneMap.route', '测绘模型', selectInput('bridge.sceneMap.route', sceneMapSettings.route, SCENE_MAP_ROUTE_CHOICES)),
+                sceneMapProfileField: field('bridge.sceneMap.llmProfile', '备用模型预设', selectInput('bridge.sceneMap.llmProfile', sceneMapSettings.llmProfile, originProfileChoices(sceneMapSettings.llmProfile))),
+                sceneMapProfileHidden: hiddenAttr(sceneMapSettings.route !== 'llm'),
+                sceneMapAutoAddField: checkbox('bridge.sceneMap.autoAddPlace', sceneMapSettings.autoAddPlace, '将新抵达地点的基础行写入数据库地点表（默认关闭；近景平面布局独立存于本地，绝不写入数据库或世界书）'),
                 imageLogRetainDaysField: field('bridge.imageJobLog.retainDays', '保留天数（0 不限）', numberInput('bridge.imageJobLog.retainDays', logSettings.retainDays, 0, 30)),
                 imageLogMaxEntriesField: field('bridge.imageJobLog.maxEntries', '最多保留条数', numberInput('bridge.imageJobLog.maxEntries', logSettings.maxEntries, 50, 1000)),
                 advancedImageLogOpen: advancedOpen('image-log-retain'),

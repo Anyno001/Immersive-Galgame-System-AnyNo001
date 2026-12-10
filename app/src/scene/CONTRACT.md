@@ -150,3 +150,9 @@
 - `recoveryStatus()` 是设置页与已打开面板的共同状态源，区分 read/save 阶段及 waiting/loading/failed/ready、busy 和对应重试能力；状态变化经既有引擎订阅发布。`retrySave()` 对原 pendingSave 单飞补交，读取、reload 及就绪通知均不丢弃或自动补交同聊天保存意图；成功副作用只发布一次，仍有效的等待楼层继续结算。
 - 保存失败、损坏存档及 revision 冲突仍需显式重试；表更新不自动补交旧消费。切聊天、关闭或释放引擎时退订并使旧恢复租约失效；存储实例变化在下一次状态读取时重新装配，有待保存意图时不丢弃原意图。
 - `getSharedOriginEngine` 仅在仍有宿主时复用全局引擎；最后一个宿主释放后停止并移除共享实例，之后重新接入创建新引擎。每个接入句柄仅释放一次，旧句柄重复释放不移除重新登记的宿主，也不影响后续新实例。
+
+## 近景地图拓扑契约与测绘提示词
+
+- `scene-map-schema.js` 定义多边形 `SceneMap` 与增量 `SceneDelta` 的地面材质、门窗、光源、70 余种构件几何分类及枚举别名表；`scene-map-layout.js` 同时兼容解析多边形 `SceneMap` 与旧版矩形格网 JSON。
+- `scene-map-validate.js` 执行纯函数几何拓扑校验与归一化（`coerceMap` / `coerceDelta` / `applyDelta` / `checkMap` / `ensureCheckedSceneMap`）：自动将水平无重叠的误拆 `layers` 合并为单层，对带门窗或室内外异质的相邻区保留实体墙体，允许非壁挂火炬的贴墙家具自动退化为独立摆件，校验门洞贴边、连通性（`fatal` 标记真断连）及在场名单补位（支持 `preserveExistingActors`）。
+- `scene-map-scribe-prompt.js` 与 `scene-map-settings.js` 提供八大世界观陈设规范、`full / delta` 双模式副模型提示词（换地初绘可选附带上一轮衔接摘要 `earlierText`）以及 `auto / on-demand / off` 模式与副模型路由归一化。

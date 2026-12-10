@@ -55,6 +55,7 @@ import { createStatsRuntime } from './stats-runtime.js';
 import { normalizeStatusHudSettings, resolveStatusAvatar, resolveStatusHudPicks } from '../data/shujuku/status-hud-model.js';
 import { createWorldRoles } from '../scene/stats/stat-world-roles.js';
 import { createOriginRuntime, originLegacyActive } from './origin-runtime.js';
+import { createSceneMapRuntime } from './scene-map-runtime.js';
 import { createModelProfilesStore } from '../storage/model-profiles-file.js';
 import { describeLlmReady } from '../generated-images/illustration/caption-writer.js';
 import { statsFxOf, statsNoticeLines } from '../scene/stats/stat-fx.js';
@@ -891,6 +892,7 @@ export function bootstrapIGS(options = {}) {
         : null;
     app.igsUi = options.igsUi || createIgsReaderHost({
         global: globalObject,
+        sceneMapRuntime: () => app.sceneMapRuntime || null,
         // statsRuntime 在阅读器之后创建，这里按需读取。
         statsLookup: () => (app.statsRuntime && typeof app.statsRuntime.metricsLookup === 'function' ? app.statsRuntime.metricsLookup() : null),
         statsCocSkill: (skill) => (app.statsRuntime && typeof app.statsRuntime.cocSkillOf === 'function' ? app.statsRuntime.cocSkillOf(skill) : null),
@@ -1657,16 +1659,34 @@ export function bootstrapIGS(options = {}) {
         readRuleset: () => { const st = ((getUnifiedSettingsSnapshot() || {}).bridge || {}).stats; return st && st.enabled && st.ruleset === 'dnd5e' ? 'dnd5e' : 'coc7'; },
     });
     app.originRuntime = originRuntime;
+    const sceneMapRuntime = createSceneMapRuntime({
+        global: globalObject,
+        getContext: resolveTavernContext,
+        messageHost: illustrationMessageHost,
+        secondaryLlm,
+        storage: storageLike,
+        readSettings: () => ((getUnifiedSettingsSnapshot() || {}).bridge || {}).sceneMap,
+        readLlm: () => (((getUnifiedSettingsSnapshot() || {}).bridge || {}).autoIllustration || {}).llm,
+        readProfiles: () => createModelProfilesStore(globalObject).read(),
+        readWorldview: () => {
+            const bridge = readImageBridge();
+            return resolveWorldview(sceneAssetsNow(bridge.sceneAssets));
+        },
+        saveModeSetting: (sceneMap) => saveUnifiedSettings({ bridge: { sceneMap } }),
+    });
+    app.sceneMapRuntime = sceneMapRuntime;
     const runSystemsCheck = () => {
         if (state.destroyed || !startupReady) return;
         // 各子系统按各自启用状态独立运行，不设全系统屏障，也不自动清除显式失败态；建表延迟到实际数据写入前按需执行。
         statsRuntime.sync();
         syncCombat();
         originRuntime.sync();
+        sceneMapRuntime.sync();
     };
     state.originSettingsOff = events.on('igs:legacy-settings-updated', () => {
         if (state.destroyed || !startupReady) return;
         originRuntime.sync();
+        sceneMapRuntime.sync();
     });
     if (startupDelayMs === 0) {
         runSystemsCheck();
@@ -2306,6 +2326,7 @@ export function bootstrapIGS(options = {}) {
         close(() => statsModelRoute.dispose());
         close(() => state.originSettingsOff?.());
         close(() => app.originRuntime?.destroy());
+        close(() => app.sceneMapRuntime?.destroy());
         close(() => chatStore.dispose());
         close(() => imageTaskRuntime.dispose());
         close(() => promptInjector.clear());
