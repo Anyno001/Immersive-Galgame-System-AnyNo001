@@ -566,6 +566,13 @@ export function drawFinish(ctx, W, H, rng, createCanvas, pal) {
 
 // ---------- 夜间/节点微光层 ----------
 
+const LIGHT_TONES = Object.freeze({
+    warm: [[255, 228, 172], [242, 198, 122]],
+    torch: [[255, 196, 118], [238, 132, 62]],
+    magic: [[194, 224, 255], [142, 168, 246]],
+    cyber: [[148, 232, 255], [76, 178, 242]],
+});
+
 export function renderLightSteps(ctx, lights, width, height) {
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#000000';
@@ -574,14 +581,21 @@ export function renderLightSteps(ctx, lights, width, height) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const light of lights) {
+        const [core, rim] = LIGHT_TONES[light.tone] || LIGHT_TONES.warm;
         const g = ctx.createRadialGradient(light.x, light.y, 0, light.x, light.y, light.r);
-        g.addColorStop(0, `rgba(255,228,176,${Math.min(1, light.a * 0.85)})`);
-        g.addColorStop(0.45, `rgba(242,202,132,${Math.min(1, light.a * 0.32)})`);
+        g.addColorStop(0, `rgba(${core[0]},${core[1]},${core[2]},${Math.min(1, light.a * 0.88)})`);
+        g.addColorStop(0.42, `rgba(${rim[0]},${rim[1]},${rim[2]},${Math.min(1, light.a * 0.34)})`);
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(light.x, light.y, light.r, 0, TAU);
         ctx.fill();
+        if (light.pinpoint) {
+            ctx.fillStyle = `rgba(255,248,224,${Math.min(1, light.a * 0.95)})`;
+            ctx.beginPath();
+            ctx.arc(light.x, light.y, Math.max(1.5, Math.min(3.4, light.r * 0.14)), 0, TAU);
+            ctx.fill();
+        }
     }
     ctx.restore();
 }

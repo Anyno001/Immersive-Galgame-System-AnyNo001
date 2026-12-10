@@ -81,3 +81,5 @@ v0.36.43：保持 `IGS.destroy()` / `destroyIGS()` 的同步结果契约，调�
 - v0.39.76：人物特性 `drawTrait({ signal, onPlan })` 先由宿主适配器保存并读取当前聊天独立种子，再按种子、角色 ID、已抽次数规划；保存失败不请求模型、不扣费。`onPlan({ rarity })` 只给揭晓展示规划结果。取消、切聊天、服务重置与宿主账本替换后拒收迟到结果。
 
 - v0.39.84：`drawTrait` 对当前聊天及生命周期防重入，在途重复调用直接返回 `combat-trait-busy`；成功生成后将规划时的次数作为 `expectedDraws` 传入账本写前预检，次数过期则不入账、不扣费；该参数不进入历史载荷。换聊天或服务重置后不复用旧任务。
+
+- 随探索生长大地图本地运行时（`world-atlas-runtime.js`）：`bootstrapIGS` 创建 `createWorldAtlasRuntime` 并注入阅读器地图面板。全程零模型请求、零数据库写入，按纯净楼层指纹去重后将探索行迹与固定世界坐标、零 Token 离线传闻嗅探（含防幻觉原句核验、精度升级与抵达转正继承坐标）及跨卡离队角色轨迹记忆（`lastSeenByPlace` / `lastSeenList`，归队自动清痕）独立持久化至本地 `igs:world-atlas:v1:<chatId>`；随 `CHAT_CHANGED` / `MESSAGE_DELETED` / `shutdown` 同步清理回退。

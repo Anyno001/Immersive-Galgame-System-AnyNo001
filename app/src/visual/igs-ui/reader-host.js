@@ -2844,7 +2844,7 @@ export function createIgsReaderHost(options = {}) {
             }
             ensureReaderFeatureStyle(overlay.ownerDocument, 'panels');
             return normalizedAction === 'map'
-                ? current.dom.mapController.open(overlay, settings, current.snapshot?.content?.sceneLocation, current.snapshot?.content?.sceneTime, current.snapshot?.content?.sceneWeather)
+                ? current.dom.mapController.open(overlay, settings, current.snapshot?.content?.sceneLocation, current.snapshot?.content?.sceneTime, current.snapshot?.content?.sceneWeather, current.snapshot?.content?.sceneMapContext)
                 : normalizedAction === 'origin'
                     ? current.dom.originPageController.open(overlay)
                     : current.dom.recordController.open(overlay, settings, normalizedAction);
@@ -6076,6 +6076,60 @@ ${row.key}`;
                 sceneLocation: statusSceneInfo.location,
                 sceneTime: statusSceneInfo.time,
                 sceneWeather: statusSceneInfo.weather,
+                sceneMapContext: (() => {
+                    const heroKey = prepared.userKey || '';
+                    const presentSet = new Set();
+                    const foeSet = new Set();
+                    const pushPerson = (rawName) => {
+                        const clean = String(rawName || '').trim();
+                        if (!clean || clean === '旁白' || clean === '系统' || /^[?？]+$/.test(clean)) return;
+                        const resolved = typeof prepared.keyOf === 'function' ? (prepared.keyOf(clean) || clean) : clean;
+                        if (resolved && resolved !== heroKey && resolved !== '你' && resolved !== '主角') presentSet.add(resolved);
+                    };
+                    for (const n of (sceneStateForBg?.present || [])) pushPerson(n);
+                    for (const d of (extracted?.directives || [])) {
+                        if (d.type === 'scene' && Array.isArray(d.present)) {
+                            for (const n of d.present) pushPerson(n);
+                        } else if ((d.type === 'char' || d.type === 'thought') && d.character) {
+                            pushPerson(d.character);
+                        }
+                    }
+                    for (const n of (speakerCastOrder || [])) pushPerson(n);
+                    pushPerson(spriteCharacter || resolvedSpeaker);
+                    for (const c of (castSprites || [])) pushPerson(c?.character);
+                    for (const c of (page?.cast || [])) pushPerson(c?.character);
+                    const mvuPresent = String(text || '').match(/"path"\s*:\s*"\/在场"\s*,\s*"value"\s*:\s*\{([\s\S]*?)\}\s*\}/);
+                    if (mvuPresent) {
+                        for (const km of mvuPresent[1].matchAll(/"([^"\\]+)"\s*:\s*\{/g)) pushPerson(km[1]);
+                    }
+                    for (const f of (creatureFoes || [])) {
+                        const fn = String(f?.name || f?.raw || '').trim();
+                        if (fn) { foeSet.add(fn); presentSet.add(fn); }
+                    }
+                    if (pageFx?.battle?.foe) {
+                        for (const fn of splitFoeNames(pageFx.battle.foe)) {
+                            if (fn) { foeSet.add(fn); presentSet.add(fn); }
+                        }
+                    }
+                    const cleanSeg = (seg) => String(seg || '')
+                        .replace(/^\s*\*?\s*\[[^\]\n]+\]\s*[:：]\s*/, '')
+                        .replace(/^\s*[（(]第\s*\d+\s*楼[）)]\s*/g, '')
+                        .replace(/^\s*#+\s*(?:[【\[][^】\]]*[】\]])?\s*$/gm, '')
+                        .trim();
+                    const winSegs = Array.isArray(segments)
+                        ? segments.slice(Math.max(0, normalizedIndex - 3), Math.min(segments.length, normalizedIndex + 4)).map(cleanSeg).filter(s => s.length >= 4)
+                        : [];
+                    const fallbackSegs = (!winSegs.length && Array.isArray(segments))
+                        ? segments.map(cleanSeg).filter(s => s.length >= 4).slice(0, 6)
+                        : winSegs;
+                    const narration = fallbackSegs.join(' ').slice(0, 420);
+                    return {
+                        present: Array.from(presentSet).slice(0, 12),
+                        foes: Array.from(foeSet),
+                        heroName: heroKey,
+                        narration,
+                    };
+                })(),
                 sceneDread,
                 sceneNsfw: Boolean(sceneStateForBg && sceneStateForBg.nsfw),
                 cgNsfw: Boolean(eventCgUrl && eventCg.nsfw),
@@ -6374,6 +6428,8 @@ ${row.key}`;
         });
         const mapController = createMapPanelController(doc, options.global, fillRecordDraft, {
             mediaCache: options.media?.cache,
+            avatarFor: resolveCombatPortrait,
+            worldAtlasRuntime: typeof options.worldAtlasRuntime === 'function' ? options.worldAtlasRuntime : () => options.worldAtlasRuntime || null,
             getChatId: () => {
                 const ctx = getSillyTavernContext(options.global || globalThis);
                 return ctx && (typeof ctx.getCurrentChatId === 'function' ? ctx.getCurrentChatId() : ctx.chatId) || '';
