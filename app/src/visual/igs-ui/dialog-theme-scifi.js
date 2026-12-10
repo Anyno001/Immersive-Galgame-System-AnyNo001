@@ -70,6 +70,7 @@ export const SCIFI_CHOICE_STYLE = [
     `${choiceScope}:hover{background:${SCIFI_EMITTER(1)} center bottom/92% 1.5px no-repeat,radial-gradient(ellipse 55% 100% at 50% 100%,${holo('.24')},${holo(0)} 78%);text-shadow:${GLITCH},0 0 12px ${holo('.7')},0 1px 2px rgba(0,0,0,.9);}`,
     `${choiceScope}:hover::before{opacity:1;transform:none;}`,
     `${choiceScope}:active{transform:translateY(1px);}`,
+    `@media (max-width:640px){${choiceScope}{min-height:40px;padding:9px 22px 9px 32px;letter-spacing:.06em;}${choiceScope}::before{left:10px;}}`,
 ].join('\n');
 
 const s = (value) => `calc(${value}px * var(--igs-hud-scale,1))`;

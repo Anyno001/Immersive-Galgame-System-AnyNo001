@@ -140,6 +140,7 @@ export const XIANXIA_CHOICE_STYLE = [
     `${choiceScope}{box-sizing:border-box;min-height:44px;padding:10px 44px 14px;border:0;border-radius:0;background:${choiceUnder(IVORY_RGB, .22, '4px')},${choiceBand('.86')};box-shadow:none;color:${IVORY};letter-spacing:.14em;text-shadow:0 1px 0 rgba(6,8,11,.5);transition:background .2s,color .2s;}`,
     `${choiceScope}:hover{background:${choiceUnder(ZHU_RGB, .95, '8px')},${choiceBand('.94')};color:#fffaf0;}`,
     `${choiceScope}:active{transform:translateY(1px);}`,
+    `@media (max-width:640px){${choiceScope}{min-height:40px;padding:9px 22px 12px;letter-spacing:.06em;}}`,
 ].join('\n');
 
 const s = (value) => `calc(${value}px * var(--igs-hud-scale,1))`;

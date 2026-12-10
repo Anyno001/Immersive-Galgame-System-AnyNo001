@@ -104,6 +104,7 @@ export const WARD_CHOICE_STYLE = [
     `${wardChoice}:hover{background:${SLATE};color:#fff;}`,
     `${wardChoice}:hover::before{background:${ICE};}`,
     `${wardChoice}:active{transform:translateY(1px);}`,
+    `@media (max-width:640px){${wardChoice}{min-height:40px;padding:9px 14px 9px 32px;letter-spacing:.04em;}${wardChoice}::before{left:12px;}}`,
 ].join('\n');
 
 const WARD_ECG_WM = ecgPlate('rgba(220,232,238,.16)', false);

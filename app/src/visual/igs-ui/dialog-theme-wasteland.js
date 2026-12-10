@@ -118,6 +118,7 @@ export const WASTELAND_CHOICE_STYLE = [
     `${choiceScope}:hover{border-color:rgba(227,174,47,.56);background:${CHOICE_HOVER_BG};filter:drop-shadow(0 6px 14px rgba(0,0,0,.44));color:#ffe2a6;transform:translateY(-1px);}`,
     `${choiceScope}:hover::before{opacity:1;}`,
     `${choiceScope}:active{transform:translateY(0);}`,
+    `@media (max-width:640px){${choiceScope}{min-height:40px;padding:9px 36px 9px 34px;letter-spacing:.06em;}}`,
 ].join('\n');
 
 const s = (value) => `calc(${value}px * var(--igs-hud-scale,1))`;
