@@ -131,6 +131,7 @@ export const MONITOR_CHOICE_STYLE = [
     `${choice}:hover,${choice}:focus-visible{background:${BONE};color:${INK};padding-left:74px;}`,
     `${choice}:hover::before,${choice}:focus-visible::before{content:"▶ 0" counter(igs-hm-c);color:${INK};}`,
     `${choice}:active{transform:translateY(1px);}`,
+    `@media (max-width:640px){${choice}{min-height:40px;padding:9px 14px 9px 44px;letter-spacing:.04em;}${choice}::before{left:12px;}${choice}:hover,${choice}:focus-visible{padding-left:58px;}}`,
 ].join('\n');
 
 // ── HUD：监控取景框面板（四角细取景折角 + 轻扫描线 + 顶部发丝线，去左竖条）；情绪签带 REC 红点 ──

@@ -189,6 +189,7 @@ export const PSYCH_CHOICE_STYLE = [
     `${psychChoice}:hover{background:${PINK};color:#fff;}`,
     `${psychChoice}:hover::before{opacity:1;transform:scale(1);}`,
     `${psychChoice}:active{transform:translateY(1px);}`,
+    `@media (max-width:640px){${psychChoice}{min-height:40px;padding:9px 22px 9px 36px;letter-spacing:.04em;}${psychChoice}::before{left:12px;}}`,
     `${psychChoiceAt(2)}{filter:saturate(.3);border-radius:999px 4px 999px 999px;}`,
     `${psychChoiceAt(3)}{background:rgba(11,11,13,.86);box-shadow:inset 0 0 0 1.5px #000,0 0 0 1px rgba(0,0,0,.6);border-radius:2px;color:#ece8e8;}`,
     `${psychChoiceAt(3)}::before{-webkit-mask-image:${HORROR_EYE_MASK};mask-image:${HORROR_EYE_MASK};width:16px;height:16px;margin-top:-8px;background:${BLOOD};}`,

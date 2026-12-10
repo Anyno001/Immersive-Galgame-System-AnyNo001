@@ -208,7 +208,7 @@ const CORE_READER_STYLE_TEXT = `
 .igs-hud-heart-dot{display:block;width:calc(4px * var(--igs-hud-scale,1));height:calc(4px * var(--igs-hud-scale,1));border-radius:50%;background:#5a5a64;}
 .igs-hud-heart-dot.is-on{background:#ff8cb4;}
 .igs-hud-overflow{grid-column:2;justify-self:end;font-size:calc(10px * var(--igs-hud-scale,1));color:rgba(255,255,255,.55);}
-#igs-option-bubbles{position:absolute;z-index:6;display:flex;flex-direction:column;gap:8px;max-height:60%;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;pointer-events:auto;}
+#igs-option-bubbles{position:absolute;z-index:6;display:flex;flex-direction:column;gap:8px;max-height:60%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;pointer-events:auto;}
 #igs-option-bubbles::-webkit-scrollbar{display:none;}
 #igs-option-bubbles[hidden]{display:none;}
 /* 跟随对话框宽度模式（默认）：容器与对话框同宽居中，气泡宽度按位置取 100%/50%，文字超宽才换行。 */
@@ -219,21 +219,25 @@ const CORE_READER_STYLE_TEXT = `
 #igs-option-bubbles[data-igs-width="dialog"][data-igs-pos="top-center"] .igs-option-bubble{width:100%;}
 #igs-option-bubbles[data-igs-width="dialog"][data-igs-pos="top-left"] .igs-option-bubble{width:50%;}
 #igs-option-bubbles[data-igs-width="dialog"][data-igs-pos="top-right"] .igs-option-bubble{width:50%;}
-/* 随文本宽度模式：气泡宽度跟随文字（旧行为），按位置贴左/居中/贴右。 */
+@media (max-width:640px){#igs-option-bubbles[data-igs-width="dialog"][data-igs-pos="top-left"] .igs-option-bubble,#igs-option-bubbles[data-igs-width="dialog"][data-igs-pos="top-right"] .igs-option-bubble{width:78%;}}
+/* 随文本宽度模式：气泡宽度跟随文字（旧行为），按位置贴左/居中/贴右；居中需 width:max-content，避免 left:50% 把窄屏可用宽度截成 50%。 */
 #igs-option-bubbles[data-igs-width="text"]{max-width:min(70%,420px);}
 #igs-option-bubbles[data-igs-width="text"][data-igs-pos="top-left"]{left:16px;align-items:flex-start;}
-#igs-option-bubbles[data-igs-width="text"][data-igs-pos="top-center"]{left:50%;transform:translateX(-50%);align-items:center;}
+#igs-option-bubbles[data-igs-width="text"][data-igs-pos="top-center"]{left:50%;width:max-content;transform:translateX(-50%);align-items:center;}
 #igs-option-bubbles[data-igs-width="text"][data-igs-pos="top-right"]{right:16px;align-items:flex-end;}
-/* 纵向定位：所有位置统一吊在对话框正上方。 */
+/* 纵向定位：所有位置统一吊在对话框正上方；高度同步扣掉顶部留白、底部偏移与姓名牌让位，放不下时列内滚动不顶出屏幕。 */
 #igs-option-bubbles[data-igs-pos]{bottom:calc(24px + var(--igs-dialog-h,220px) + var(--igs-toolbar-h,50px) + 12px);}
 #igs-overlay.igs-floating #igs-option-bubbles[data-igs-pos]{bottom:calc(14px + var(--igs-dialog-h,220px) + var(--igs-toolbar-h,50px) + 10px);}
+#igs-overlay:not(.igs-toolbar-top):not(.igs-mode-embedded) #igs-option-bubbles[data-igs-pos]{max-height:min(60%,calc(100% - max(16px, env(safe-area-inset-top, 0px) + 8px) - var(--igs-skin-plate-rise,0px) - (24px + var(--igs-dialog-h,220px) + var(--igs-toolbar-h,50px) + 12px)));}
+#igs-overlay:not(.igs-toolbar-top):not(.igs-mode-embedded).igs-floating #igs-option-bubbles[data-igs-pos]{max-height:min(60%,calc(100% - max(16px, env(safe-area-inset-top, 0px) + 8px) - var(--igs-skin-plate-rise,0px) - (14px + var(--igs-dialog-h,220px) + var(--igs-toolbar-h,50px) + 10px)));}
 /* 顶部固定工具栏：工具栏在屏幕顶端而非底部，气泡须避让顶部工具栏（加 top 下限，超出走滚动），底部不再为工具栏留空。 */
 #igs-overlay.igs-toolbar-top #igs-option-bubbles[data-igs-pos]{top:calc(var(--igs-toolbar-h,50px) + 14px + 12px);bottom:calc(24px + var(--igs-dialog-h,220px) + 12px);max-height:none;}
-.igs-option-bubble{pointer-events:auto;cursor:pointer;border:1px solid var(--igs-choice-border,rgba(207,204,198,.08));background:var(--igs-choice-bg,var(--igs-glass-bg,rgba(31,34,37,.62)));-webkit-backdrop-filter:var(--igs-choice-blur,none);backdrop-filter:var(--igs-choice-blur,none);border-radius:var(--igs-choice-radius,6px);padding:10px 16px;color:#d8d5cf;font-size:var(--igs-option-font-size,14px);line-height:1.5;text-shadow:none;box-shadow:none;max-width:100%;word-break:break-word;transition:border-color .15s,color .15s,transform .1s;}
+/* flex-shrink:0 防止各皮肤设置 min-height 后被纵向 flex 压扁导致多行选项重叠或裁切。 */
+.igs-option-bubble{flex-shrink:0;box-sizing:border-box;pointer-events:auto;cursor:pointer;border:1px solid var(--igs-choice-border,rgba(207,204,198,.08));background:var(--igs-choice-bg,var(--igs-glass-bg,rgba(31,34,37,.62)));-webkit-backdrop-filter:var(--igs-choice-blur,none);backdrop-filter:var(--igs-choice-blur,none);border-radius:var(--igs-choice-radius,6px);padding:10px 16px;color:#d8d5cf;font-size:var(--igs-option-font-size,14px);line-height:1.5;text-shadow:none;box-shadow:none;max-width:100%;word-break:break-word;transition:border-color .15s,color .15s,transform .1s;}
 .igs-option-bubble:hover{background:var(--igs-choice-bg,var(--igs-glass-bg,rgba(31,34,37,.62)));border-color:rgba(207,204,198,.16);color:#fff;}
 .igs-option-bubble:active{transform:scale(.97);}
-.igs-option-row{display:flex;flex-wrap:wrap;gap:6px;width:100%;}
-.igs-option-panel{display:flex;flex-direction:column;gap:6px;width:100%;}
+.igs-option-row{flex-shrink:0;display:flex;flex-wrap:wrap;gap:6px;width:100%;}
+.igs-option-panel{flex-shrink:0;display:flex;flex-direction:column;gap:6px;width:100%;}
 .igs-option-panel-title{font-size:var(--igs-option-font-size,14px);color:var(--igs-choice-text,#d8d5cf);padding:2px 4px;}
 .igs-option-panel-desc{font-size:calc(var(--igs-option-font-size,14px) - 2px);color:var(--igs-choice-text,#d8d5cf);opacity:.8;padding:0 4px;word-break:break-word;}
 .igs-option-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;}

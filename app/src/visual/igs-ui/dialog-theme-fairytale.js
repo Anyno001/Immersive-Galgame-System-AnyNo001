@@ -278,6 +278,7 @@ export const FAIRY_CHOICE_STYLE = [
     `${choiceScope}:hover{background:var(--ft-choice-hover-bg,#edf4e0);box-shadow:inset 0 0 0 1px var(--ft-choice-hover-ring,rgba(115,141,76,.62)),0 8px 22px rgba(58,52,34,.16);color:var(--ft-choice-hover-ink,#4a622e);}`,
     `${choiceScope}:hover::before{opacity:1;transform:scale(1);}`,
     `${choiceScope}:active{transform:translateY(1px);}`,
+    `@media (max-width:640px){${choiceScope}{min-height:40px;padding:8px 22px 8px 30px;letter-spacing:.04em;}${choiceScope}::before{left:12px;}}`,
 ].join('\n');
 
 const s = (value) => `calc(${value}px * var(--igs-hud-scale,1))`;

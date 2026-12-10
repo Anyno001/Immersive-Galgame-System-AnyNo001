@@ -305,6 +305,7 @@ export const QINGLV_CHOICE_STYLE = [
     `${choiceScope}:hover{background:${choiceLine('var(--qlv-choice-hover-line,rgba(60,130,112,.78))', 'top')},${choiceLine('var(--qlv-choice-hover-line,rgba(60,130,112,.78))', 'bottom')},${choiceBand('var(--qlv-choice-hover-bg,rgba(234,244,236,.96))')};color:var(--qlv-choice-hover-ink,#1d4a66);}`,
     `${choiceScope}:hover::before,${choiceScope}:hover::after{background:var(--qlv-lv,#3c8270);opacity:1;transform:rotate(45deg) scale(1.18);}`,
     `${choiceScope}:active{transform:translateY(1px);}`,
+    `@media (max-width:640px){${choiceScope}{min-height:40px;padding:8px 26px;letter-spacing:.06em;}${choiceScope}::before{left:11px;}${choiceScope}::after{right:11px;}}`,
 ].join('\n');
 
 const s = (value) => `calc(${value}px * var(--igs-hud-scale,1))`;
