@@ -27,9 +27,9 @@ export function tavernHeaders(globalObject) {
 }
 
 // 只确认本次固定路径的写入，不将上传响应丢失解释成“再上传一份”。
-async function mutationReceipt(globalObject, url, options, signal) {
+async function mutationReceipt(globalObject, url, options, signal, fileReceipt) {
     let body;
-    try { body = JSON.parse(options.body); } catch { return null; }
+    try { body = fileReceipt || JSON.parse(options.body); } catch { return null; }
     const upload = ['/api/images/upload', '/api/files/upload'].includes(url);
     const deletion = ['/api/images/delete', '/api/files/delete'].includes(url);
     if (!upload && !deletion) return null;
@@ -51,12 +51,17 @@ async function mutationReceipt(globalObject, url, options, signal) {
             const data = typeof response.arrayBuffer === 'function' ? await response.arrayBuffer()
                 : await (await response.blob()).arrayBuffer();
             const bytes = new Uint8Array(data);
-            const binary = (globalObject.atob || globalThis.atob)(expected);
-            matches = bytes.length === binary.length && bytes.every((byte, i) => byte === binary.charCodeAt(i));
+            if (fileReceipt) {
+                matches = bytes.length === body.bytes.length && bytes.every((byte, i) => byte === body.bytes[i]);
+            } else {
+                const binary = (globalObject.atob || globalThis.atob)(expected);
+                matches = bytes.length === binary.length && bytes.every((byte, i) => byte === binary.charCodeAt(i));
+            }
         } else if (url === '/api/files/upload' && typeof response.json === 'function') {
             // 仅用于返回结构化文件内容的宿主适配器；真实 HTTP 使用上方逐字节比较。
-            const binary = (globalObject.atob || globalThis.atob)(expected);
-            const text = new TextDecoder().decode(Uint8Array.from(binary, char => char.charCodeAt(0)));
+            const original = fileReceipt?.bytes
+                || Uint8Array.from((globalObject.atob || globalThis.atob)(expected), char => char.charCodeAt(0));
+            const text = new TextDecoder().decode(original);
             matches = JSON.stringify(await response.json()) === JSON.stringify(JSON.parse(text));
         }
         if (!matches) return null;
@@ -73,7 +78,7 @@ export async function mediaRequest(globalObject, url, options = {}, timeoutMs = 
     if (owner.stopped) throw new Error('media-request-aborted');
     const linked = linkRecoverySignals([options.signal, owner.controller.signal]);
     const originalSignal = linked.signal;
-    const { recover = true, onSlow, ...fetchOptions } = options;
+    const { recover = true, onSlow, fileReceipt, ...fetchOptions } = options;
     const fetchAttempt = async () => {
         const Abort = globalObject.AbortController || globalThis.AbortController;
         const controller = Abort ? new Abort() : null;
@@ -106,7 +111,7 @@ export async function mediaRequest(globalObject, url, options = {}, timeoutMs = 
     const readOnly = ['GET', 'HEAD'].includes(String(options.method || 'GET').toUpperCase())
         || url === '/api/images/list';
     const receipt = async () => {
-        try { return await mutationReceipt(globalObject, url, options, originalSignal); } catch { return null; }
+        try { return await mutationReceipt(globalObject, url, options, originalSignal, fileReceipt); } catch { return null; }
     };
     const observeRead = readOnly ? async () => ({ completed: true, value: await fetchAttempt() }) : undefined;
     try { attempt = readOnly && recover ? await recoverOperation(fetchAttempt, { signal: originalSignal, global: globalObject,

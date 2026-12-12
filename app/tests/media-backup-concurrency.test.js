@@ -190,3 +190,60 @@ test('上传期间的新引用尚未备份时，GC 不删除文件；下一轮�
     }
 });
 
+
+test('大备份连续写入合并到静默期，自动清理等待且不消耗失败次数，手动同步可立即提交', async t => {
+    const server = fakeMediaServer(), host = server.host();
+    server.files.set(fileName, { version: 2, records: {} });
+    const fetch = host.fetch;
+    host.fetch = async (...args) => {
+        const response = await fetch(...args);
+        if (String(args[0]).startsWith('/user/files/' + fileName)) response.headers = new Headers({ 'content-length': '2000000' });
+        return response;
+    };
+    const timers = new Map();
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    host.setTimeout = (fn, delay) => { timers.set(fn, now + delay); return fn; };
+    host.clearTimeout = fn => timers.delete(fn);
+    const { journal, write } = journalFixture(host);
+    const gc = mediaFileGcFor(host);
+    t.after(async () => { await gc.stop(); await stopMediaJournals(host); });
+    await gc.released({ dataUrl: 'user/images/igs-media/unused.png' }, null);
+    for (let i = 0; i < 6; i++) {
+        await write('one', { description: String(i) });
+        const waiting = await gc.drain({ automatic: true });
+        assert.equal(waiting.reason, 'media-backup-pending');
+        assert.equal((await gc.diagnostics()).pausedDeletes, 0);
+        assert.equal((await gc.diagnostics()).failedDeletes, 0);
+        now += 10000;
+    }
+    assert.equal(server.uploads.length, 0);
+    assert.equal(server.deletions.length, 0);
+    // 持续写入也不能无限推迟首轮上传。
+    for (const [fn, at] of [...timers]) if (at <= now && timers.delete(fn)) fn();
+    await settleMedia();
+    assert.equal(server.uploads.length, 1);
+    assert.equal(server.files.get(fileName).slots.one.description, '5');
+    await write('two', { description: 'manual' });
+    assert.equal((await journal.flush()).ok, true);
+    assert.equal(server.uploads.length, 2);
+    assert.equal((await gc.drain()).ok, true);
+    assert.equal(server.deletions.length, 1);
+});
+
+test('真正的备份请求失败仍按上限暂停自动清理，恢复后保留的任务可重试', async t => {
+    const server = fakeMediaServer(), host = server.host();
+    const { write, journal } = journalFixture(host);
+    const gc = mediaFileGcFor(host);
+    t.after(async () => { await gc.stop(); await stopMediaJournals(host); });
+    await write('key', { description: 'pending' });
+    await gc.released({ dataUrl: 'user/images/igs-media/old.png' }, null);
+    server.failBackup = true;
+    for (let n = 0; n < 3; n++) await assert.rejects(gc.drain({ automatic: true }), /media-backup-pending/);
+    assert.equal((await gc.diagnostics()).pausedDeletes, 1);
+    assert.equal(server.deletions.length, 0);
+    server.failBackup = false;
+    assert.equal((await journal.flush()).ok, true);
+    assert.equal((await gc.drain()).ok, true);
+    assert.equal(server.deletions.length, 1);
+});
