@@ -205,11 +205,18 @@ test('其他插件修改非 <origin> 正文不打断保存，保存失败不提�
     const floorIdx = f.game.ai('林间微风拂过。' + blk('积分|+10|探索'));
     await new Promise((resolve) => setImmediate(resolve));
     // 保存中插入插图标签到正文，但 <origin> 块不变
-    f.game.ctx.chat[floorIdx].mes = '[igs-img:forest]\n' + f.game.ctx.chat[floorIdx].mes;
-    releaseInsert?.();
+    assert.equal(typeof releaseInsert, 'function', '必须在数据库提交仍在等待时修改正文');
+    const message = f.game.ctx.chat[floorIdx];
+    const markers = Array.from({ length: 7 }, (_, i) => `[igs-img:${i + 1}]`).join('\n');
+    message.mes = message.swipes[0] = markers + '\n' + message.mes + '\n<StatusPlaceHolderImpl/>';
+    releaseInsert();
     await settle(f.runtime.engine);
     assert.equal(f.runtime.engine.isBlocked(), null);
     assert.equal(f.runtime.engine.getState().points, 10);
+
+    assert.equal(message.mes, markers + '\n林间微风拂过。<StatusPlaceHolderImpl/>');
+    assert.equal(message.swipes[0], message.mes);
+    assert.equal(message.extra.origin.blocks[0], '积分|+10|探索');
 
     // 2) 保存失败时不提前剥离正文里的 <origin> 块；重试成功后才剥离
     f.db.api.insertRow = () => false;

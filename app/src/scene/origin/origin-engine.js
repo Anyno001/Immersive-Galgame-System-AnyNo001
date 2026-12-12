@@ -950,8 +950,12 @@ export function createOriginEngine(host) {
             prose = sp.text;
             // 数据库模式下延迟到写库确认后再剥离正文里的 <origin> 块，防止保存失败并刷新后数据块永久丢失。
             const applyStrip = () => {
+                // 写库期间插图或其他插件可能已更新正文，只从同一消息的最新文本剥离已确认的数据块。
+                if (ctx()?.chat?.[idx] !== m || swipeOf(m) !== sw) return;
+                const live = splitBlock(m.mes);
+                if (live.block !== block) return;
                 blocksOf(m, true)[sw] = block;
-                m.mes = sp.text;
+                m.mes = live.text;
                 try { if (Array.isArray(m.swipes) && m.swipes[sw] != null) m.swipes[sw] = m.mes; } catch (e) { /* */ }
                 try { if (typeof c.updateMessageBlock === 'function') c.updateMessageBlock(idx, m); } catch (e) { /* */ }
             };
