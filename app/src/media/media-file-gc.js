@@ -119,7 +119,17 @@ export function mediaFileGcFor(globalObject = globalThis) {
             if (!tasks.length) return { ok: !paused, pending: paused, protected: 0,
                 ...(paused && { reason: 'media-gc-retry-exhausted' }) };
             // flush 自己持有 commit 锁，必须在最终引用检查锁之外执行。
-            if (!(await flushMediaJournals(globalObject, { automatic, onlyPending: true })).ok) throw new Error('media-backup-pending');
+            const backup = await flushMediaJournals(globalObject, { automatic, onlyPending: true });
+            if (!backup.ok) {
+                // 仅有待合并的新写入时继续等待。网络失败、像素未上传等仍走原来的有界重试。
+                const pending = backup.results.every(result => result.status === 'fulfilled'
+                    && (result.value?.ok || result.value?.reason === 'media-backup-pending'));
+                if (pending) {
+                    schedule();
+                    if (automatic) return { ok: false, reason: 'media-backup-pending', pending: tasks.length };
+                }
+                throw Object.assign(new Error('media-backup-pending'), { recorded: pending });
+            }
             const remote = await remoteReferences();
             // 锁内只做本机核对并把待删路径标成「删除中」；网络删除在锁外，保存不用排在整轮回收后面。
             const { claimed, protectedCount } = await withMediaLock(globalObject, 'commit', async () => {

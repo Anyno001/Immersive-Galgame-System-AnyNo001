@@ -1,11 +1,15 @@
 import { withMediaLock } from './media-lock.js';
 import { mediaStateStoreFor } from './media-state-store.js';
-import { mediaRequest, tavernHeaders, utf8Base64 } from './tavern-media-http.js';
+import { uploadMediaBackup, LARGE_BACKUP_BYTES } from './media-backup-upload.js';
+import { mediaRequest, tavernHeaders } from './tavern-media-http.js';
 import { IMAGE_FIELDS, isImageData, isImagePath, imagePaths } from './image-identity.js';
 import { RECOVERY_ATTEMPTS, trackRecovery } from '../storage/automatic-recovery.js';
 
 export const MEDIA_BACKUP_FILES = ['igs-cg-records.json', 'igs-asset-records.json', 'igs-photo-records.json', 'igs-map-records.json'];
 const journals = new WeakMap();
+// 连续生成时合并大备份，最多等待一分钟。手动同步仍立即执行。
+const BATCH_QUIET_MS = 20000;
+const BATCH_MAX_MS = 60000;
 const lean = value => {
     if (!value) return null;
     if (IMAGE_FIELDS.some(field => isImageData(value[field]))) return null;
@@ -33,15 +37,14 @@ const wireRow = row => ({
     value: row?.deleted ? null : (row?.value ?? null),
     ...(row?.previousValue ? { previousValue: row.previousValue } : {}),
 });
-function buildBackupUploadBody(fileName, legacyField, records, globalObject) {
+function serializeBackup(legacyField, records) {
     const backup = { version: 2, savedAt: Date.now(), records };
     if (legacyField !== 'records') {
         backup[legacyField] = Object.fromEntries(
             Object.entries(records).filter(([, row]) => !row.deleted && row.value).map(([key, row]) => [key, row.value]),
         );
     }
-    const encoded = utf8Base64(JSON.stringify(backup), globalObject);
-    return JSON.stringify({ name: fileName, data: encoded });
+    return JSON.stringify(backup);
 }
 
 export function parseMediaBackup(file, legacyField) {
@@ -58,6 +61,7 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
     let logicalTime = 0;
     let retryDelay = 2000;
     let retryAttempts = 0;
+    let largeBackup = false, batchDeadline = 0;
     const recoveryNotice = trackRecovery(globalObject);
     let migrationFailures = [];
     let remoteExists = null;
@@ -78,7 +82,10 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
         if (response.status === 404) { remoteExists = false; return {}; }
         if (!response.ok) throw new Error('media-backup-read-failed');
         remoteExists = true;
-        return parseMediaBackup(await response.json(), legacyField);
+        const records = parseMediaBackup(await response.json(), legacyField);
+        // 部分宿主对 JSON 开启响应压缩或不发送长度，记录数作为补充判断。
+        largeBackup = Number(response.headers?.get?.('content-length')) >= LARGE_BACKUP_BYTES || Object.keys(records).length >= 128;
+        return records;
     }
     async function apply(records) {
         // 一次读出本机日志再逐条比对：逐条 state.get 在记录多的手机上会把每次同步拖到数分钟。
@@ -96,7 +103,7 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
             await state.put({ ...incoming, id: prefix + key, kind: 'record', dirty: false });
         }
     }
-    function schedule() {
+    function schedule(delay = retryDelay) {
         if (stopped || timer) return;
         if (retryAttempts >= RECOVERY_ATTEMPTS) {
             const syncErr = lastError && !/^[a-z0-9_.:-]+$/i.test(String(lastError).trim()) ? lastError : '备份服务暂不可用';
@@ -107,8 +114,10 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
         timer = (globalObject.setTimeout || setTimeout)(() => {
             timer = null;
             const retry = () => { retryDelay = Math.min(60000, retryDelay * 2); schedule(); };
-            void track(flush({ automatic: true, onlyPending: true })).then(result => { if (!result.ok) retry(); }).catch(retry);
-        }, retryDelay);
+            void track(flush({ automatic: true, onlyPending: true })).then(result => {
+                if (!result.ok && result.reason !== 'media-backup-pending') retry();
+            }).catch(retry);
+        }, delay);
         timer?.unref?.();
     }
     function resetRetry() {
@@ -180,7 +189,11 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
             try { await state.put({ ...row, value: lean(result?.record || result?.photo || resolved), prepared: false }); }
             catch (error) { lastError = error.message || String(error); }
             resetRetry();
-            schedule();
+            if (largeBackup) {
+                const now = Date.now();
+                batchDeadline ||= now + BATCH_MAX_MS;
+                schedule(Math.min(BATCH_QUIET_MS, Math.max(0, batchDeadline - now)));
+            } else schedule();
             return result;
         });
     }
@@ -191,6 +204,9 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
     }
     async function flushOnce({ automatic = false, onlyPending = false } = {}) {
         if (stopped) throw new Error('media-stopped');
+        // 自动回收也会请求同步，不能让它抢先打断合并窗口。
+        if (automatic && timer && batchDeadline > Date.now()) return { ok: false, reason: 'media-backup-pending' };
+        batchDeadline = 0;
         if (automatic) {
             if (retryAttempts >= RECOVERY_ATTEMPTS) return { ok: false, reason: 'media-backup-retry-exhausted', recoveryStopped: true };
             retryAttempts += 1;
@@ -226,9 +242,7 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
             let verified = null;
             if (changed) {
                 if (stopped) throw new Error('media-stopped');
-                let uploadBody = buildBackupUploadBody(fileName, legacyField, records, globalObject);
-                const response = await mediaRequest(globalObject, '/api/files/upload', { method: 'POST', headers, body: uploadBody });
-                uploadBody = null;
+                const response = await uploadMediaBackup(globalObject, headers, fileName, serializeBackup(legacyField, records), () => stopped);
                 if (!response?.ok) throw new Error('media-backup-upload-failed');
                 verified = await readRemote();
                 if (!verified || Object.entries(records).some(([key, row]) => !verified[key] || newer(row, verified[key]))) throw new Error('media-backup-concurrent-write');
@@ -250,7 +264,12 @@ export function createMediaRecordJournal(globalObject, { fileName, legacyField =
             });
         });
         if (result.ok) resetRetry();
-        else { lastError = result.reason || 'media-backup-failed'; if (!automatic) schedule(); }
+        else if (result.reason === 'media-backup-pending') {
+            // 本轮已核验，上传期间又有新版本；继续同步，不把新写入算作网络失败。
+            retryAttempts = 0;
+            retryDelay = 2000;
+            schedule();
+        } else { lastError = result.reason || 'media-backup-failed'; if (!automatic) schedule(); }
         // 核验成功的同时可能有新提交，不能取消它安排的下一轮同步。
         if (result.ok && !stopped && Object.values(await localRows()).some(row => row.dirty || row.localOnly)) schedule();
         return result;

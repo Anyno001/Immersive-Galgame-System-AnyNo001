@@ -106,3 +106,48 @@ test('utf8Base64 分块编码大体积 UTF-8 文本与标准解码完全一致',
     const decoded = Buffer.from(b64, 'base64').toString('utf8');
     assert.equal(decoded, sample);
 });
+
+for (const mode of ['正常', '拒绝编码', '回执丢失', '网络中断']) {
+    test(`大备份 gzip 上传（${mode}）保留原始数据和版本校验，不盲目重发`, async t => {
+        const server = fakeMediaServer(), host = server.host();
+        Object.assign(host, { CompressionStream, ReadableStream, Response });
+        const fetch = host.fetch, attempts = [];
+        const fileName = 'igs-cg-records.json';
+        const text = '场景🌿、换装/光线、远景。'.repeat(18000);
+        const records = new Map();
+        const journal = createMediaRecordJournal(host, {
+            fileName, legacyField: 'slots', list: async () => [...records],
+            get: async key => records.get(key), put: async (key, value) => records.set(key, value),
+            remove: async key => records.delete(key),
+        });
+        t.after(() => stopMediaJournals(host));
+        host.fetch = async (url, options = {}) => {
+            if (url !== '/api/files/upload') return fetch(url, options);
+            attempts.push(options.headers['Content-Encoding'] || 'identity');
+            if (attempts.at(-1) === 'identity') return fetch(url, options);
+            assert.equal(options.headers['Content-Type'], 'application/json');
+            assert.equal('fileReceipt' in options, false);
+            if (mode === '拒绝编码') return { ok: false, status: 415 };
+            if (mode === '网络中断') throw new Error('offline');
+            const body = await new Response(options.body.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+            assert.ok(options.body.size < body.length);
+            const saved = await fetch(url, { ...options, body });
+            if (mode === '回执丢失') throw new Error('lost');
+            return saved;
+        };
+        const value = { description: text, dataUrl: 'user/images/igs-media/a.png' };
+        await journal.write('one', value, () => { records.set('one', value); });
+        if (mode === '网络中断') {
+            await assert.rejects(journal.flush(), /offline/);
+            assert.deepEqual(attempts, ['gzip']);
+            assert.equal((await journal.diagnostics()).dirty, 1);
+            return;
+        }
+        assert.equal((await journal.flush()).ok, true);
+        assert.deepEqual(attempts, mode === '拒绝编码' ? ['gzip', 'identity'] : ['gzip']);
+        const saved = server.files.get(fileName);
+        assert.deepEqual(saved.slots.one, value);
+        assert.deepEqual(saved.records.one.value, value);
+        assert.equal((await journal.diagnostics()).dirty, 0);
+    });
+}
